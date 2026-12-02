@@ -259,6 +259,30 @@ Same rule as site-publisher README **Dogfooding**: `pluginManagement { includeBu
 Central when it does not.
 Do **not** use `publishToMavenLocal` / `mavenLocal()` to try changes.
 
+== Verify this repo and checked-out consumers
+
+A change to plugin code, plugin application order, or the plugin jar is not done until this repo and every checked-out consumer have been tested.
+The point is to catch a plugin jar that configures and then fails in a consumer, and to catch plugin-order failures, before that change is called done.
+
+`./gradlew check` in this repo runs TestKit with `withPluginClasspath()`.
+That classpath is the class directories, not the jar `includeBuild` gives a consumer.
+A jar that contains only `META-INF/gradle-plugins/*.properties` still fails the consumer while applying `org.podval.conventions.settings`, with `Could not find implementation class`, after this repo's tests have passed.
+`java-gradle-plugin` only warns when the implementation class is missing from the jar.
+
+Find consumers by searching checked-out trees for `id 'org.podval.conventions.settings'`.
+Search `/home/dub/Podval`, `/home/dub/OpenTorah`, and `/home/dub/CognoMath`.
+Skip a directory that is not checked out.
+In this repo run `./gradlew check`.
+In each consumer that has its own `gradlew`, run `./gradlew test` from that checkout.
+If that project has no `test` task, run `./gradlew check`.
+One normal run in each checkout.
+Do not follow it with `--offline`, `--rerun-tasks`, or a second run with the cache off.
+A configuration failure is a failure.
+That includes a missing plugin implementation class and a plugin-order error (`Apply scala before org.podval.conventions.publish`, or `Apply java-gradle-plugin or com.gradle.plugin-publish before org.podval.conventions.publish`).
+
+Leave `podvalGradleDir` unset for this check.
+Pointing it at a missing directory skips `includeBuild` and resolves the plugins from Maven Central instead of this checkout.
+
 == Why this repo, not `dub.podval.org`
 
 `dub.podval.org` is a published notes site (and a site-publisher consumer).
