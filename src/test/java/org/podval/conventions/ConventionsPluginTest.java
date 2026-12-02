@@ -646,6 +646,26 @@ final class ConventionsPluginTest {
     assertTrue(kept.getOutput().contains("BUILD SUCCESSFUL"), kept.getOutput());
   }
 
+  @Test
+  void javaExcludeDirectoryDoesNotEnableCompileJava() throws IOException {
+    writeSettingsWithConventions();
+    writeJavaSource("src/main/java/generated/Foo.java");
+    writeBuild(
+      """
+      plugins {
+        id 'java-library'
+        id 'org.podval.conventions'
+      }
+      sourceSets.main.java.exclude('generated')
+      gradle.projectsEvaluated {
+        assert !tasks.named('compileJava').get().enabled
+      }
+      """
+    );
+    BuildResult result = runner("help").build();
+    assertTrue(result.getOutput().contains("BUILD SUCCESSFUL"), result.getOutput());
+  }
+
   // configurationCacheReusesCompileJavaEnabled rewrites build.gradle between its runs.
   @Test
   void configurationCacheInvalidatesWhenJavaFileAddedToExistingEmptyDir() throws IOException {

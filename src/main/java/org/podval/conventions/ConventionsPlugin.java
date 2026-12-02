@@ -137,15 +137,20 @@ public final class ConventionsPlugin implements Plugin<Project> {
     }
     File[] children = dir.listFiles();
     if (children == null) {
-      return false;
+      throw new GradleException("Could not list contents of directory '" + dir + "'.");
     }
     for (File child : children) {
       if (child.isDirectory()) {
+        // exclude 'generated' matches this directory, not generated/Foo.java.
+        ListedFile listed = new ListedFile(root, child, true);
+        if (!patternSpec.isSatisfiedBy(listed) || !filterSpec.isSatisfiedBy(listed)) {
+          continue;
+        }
         if (treeHasMatch(root, child, patternSpec, filterSpec, visiting)) {
           return true;
         }
       } else {
-        ListedFile listed = new ListedFile(root, child);
+        ListedFile listed = new ListedFile(root, child, false);
         if (patternSpec.isSatisfiedBy(listed) && filterSpec.isSatisfiedBy(listed)) {
           return true;
         }
@@ -210,13 +215,16 @@ public final class ConventionsPlugin implements Plugin<Project> {
 
   private static final class ListedFile implements FileTreeElement {
     private final File file;
+    private final boolean directory;
     private final RelativePath relativePath;
 
-    private ListedFile(File root, File child) {
+    private ListedFile(File root, File child, boolean directory) {
       this.file = child;
+      this.directory = directory;
       String relative = root.toPath().relativize(child.toPath()).toString()
         .replace(File.separatorChar, '/');
-      this.relativePath = RelativePath.parse(true, relative);
+      // The boolean is endsWithFile. parse(true) makes **/*.java reject a directory.
+      this.relativePath = RelativePath.parse(!directory, relative);
     }
 
     @Override
@@ -226,7 +234,7 @@ public final class ConventionsPlugin implements Plugin<Project> {
 
     @Override
     public boolean isDirectory() {
-      return false;
+      return directory;
     }
 
     @Override
