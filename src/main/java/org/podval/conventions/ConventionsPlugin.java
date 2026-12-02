@@ -3,22 +3,34 @@ package org.podval.conventions;
 import org.gradle.api.GradleException;
 import org.gradle.api.Plugin;
 import org.gradle.api.Project;
+import org.gradle.api.file.FilePermissions;
+import org.gradle.api.file.FileTreeElement;
+import org.gradle.api.file.RelativePath;
 import org.gradle.api.file.SourceDirectorySet;
 import org.gradle.api.plugins.JavaPlugin;
 import org.gradle.api.plugins.JavaPluginExtension;
 import org.gradle.api.plugins.scala.ScalaPluginExtension;
+import org.gradle.api.specs.Spec;
 import org.gradle.api.tasks.SourceSet;
 import org.gradle.api.tasks.compile.JavaCompile;
 import org.gradle.api.tasks.scala.ScalaCompile;
+import org.gradle.api.tasks.util.PatternSet;
 import org.gradle.jvm.toolchain.JavaLanguageVersion;
+import java.io.File;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * {@code podval} extension, Java toolchain convention when {@code java} is present
  * (covers {@code java-library} and {@code scala}), and Scala flags when {@code scala}
- * is present. Does not apply {@code java} or {@code scala}. Disables {@code compileJava}
- * when the main Java source set is empty; the check is read when that task is configured.
+ * is present. Does not apply {@code java} or {@code scala}. Presence is a {@code File.listFiles}
+ * walk of {@code sourceSets.main.java} that requires both the source set's string
+ * includes/excludes and {@code getFilter()} (including {@code **}{@code /}{@code *.java}), read
+ * when {@code compileJava} is configured, not {@code SourceDirectorySet.isEmpty()}.
  * When {@code java-gradle-plugin} is applied and {@code podval.compileJavaEnabled} is unset,
  * {@code compileJava} stays enabled. An explicit true or false still wins. Only the task
  * named {@code compileJava} changes. Does not call {@code allowJdkRestrictedAccess}.
@@ -85,11 +97,61 @@ public final class ConventionsPlugin implements Plugin<Project> {
       // Realized before java is applied: do not disable a task this plugin does not own.
       return true;
     }
-    SourceDirectorySet javaSourceSet = javaExtension
+    SourceDirectorySet javaSources = javaExtension
       .getSourceSets()
       .getByName(SourceSet.MAIN_SOURCE_SET_NAME)
       .getJava();
-    return !javaSourceSet.isEmpty();
+    // SourceDirectorySet is not a PatternSet. copyFrom(javaSources) checkcasts and throws.
+    // String includes/excludes live on the patterns field. **/*.java lives on getFilter().
+    PatternSet patterns = new PatternSet();
+    if (!javaSources.getIncludes().isEmpty()) {
+      patterns.setIncludes(javaSources.getIncludes());
+    }
+    if (!javaSources.getExcludes().isEmpty()) {
+      patterns.setExcludes(javaSources.getExcludes());
+    }
+    PatternSet typeFilter = new PatternSet();
+    typeFilter.copyFrom(javaSources.getFilter());
+    Spec<FileTreeElement> patternSpec = patterns.getAsSpec();
+    Spec<FileTreeElement> filterSpec = typeFilter.getAsSpec();
+    for (File dir : javaSources.getSrcDirs()) {
+      if (treeHasMatch(dir, dir, patternSpec, filterSpec, new HashSet<>())) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private static boolean treeHasMatch(
+    File root,
+    File dir,
+    Spec<FileTreeElement> patternSpec,
+    Spec<FileTreeElement> filterSpec,
+    Set<String> visiting
+  ) {
+    if (!dir.isDirectory()) {
+      return false;
+    }
+    if (!visiting.add(dir.getAbsolutePath())) {
+      return false;
+    }
+    File[] children = dir.listFiles();
+    if (children == null) {
+      return false;
+    }
+    for (File child : children) {
+      if (child.isDirectory()) {
+        if (treeHasMatch(root, child, patternSpec, filterSpec, visiting)) {
+          return true;
+        }
+      } else {
+        ListedFile listed = new ListedFile(root, child);
+        if (patternSpec.isSatisfiedBy(listed) && filterSpec.isSatisfiedBy(listed)) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   private static void applyScalaFlags(ScalaCompile scalaCompile, ConventionsExtension podval) {
@@ -144,5 +206,72 @@ public final class ConventionsPlugin implements Plugin<Project> {
     return "-new-syntax".equals(flag)
       || "-language:strictEquality".equals(flag)
       || "-source:future".equals(flag);
+  }
+
+  private static final class ListedFile implements FileTreeElement {
+    private final File file;
+    private final RelativePath relativePath;
+
+    private ListedFile(File root, File child) {
+      this.file = child;
+      String relative = root.toPath().relativize(child.toPath()).toString()
+        .replace(File.separatorChar, '/');
+      this.relativePath = RelativePath.parse(true, relative);
+    }
+
+    @Override
+    public File getFile() {
+      return file;
+    }
+
+    @Override
+    public boolean isDirectory() {
+      return false;
+    }
+
+    @Override
+    public long getLastModified() {
+      return file.lastModified();
+    }
+
+    @Override
+    public long getSize() {
+      return file.length();
+    }
+
+    @Override
+    public InputStream open() {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public void copyTo(OutputStream output) {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public boolean copyTo(File target) {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public String getName() {
+      return file.getName();
+    }
+
+    @Override
+    public String getPath() {
+      return relativePath.getPathString();
+    }
+
+    @Override
+    public RelativePath getRelativePath() {
+      return relativePath;
+    }
+
+    @Override
+    public FilePermissions getPermissions() {
+      throw new UnsupportedOperationException();
+    }
   }
 }

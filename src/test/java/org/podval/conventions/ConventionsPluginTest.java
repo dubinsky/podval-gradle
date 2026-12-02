@@ -590,6 +590,89 @@ final class ConventionsPluginTest {
   }
 
   @Test
+  void nonJavaFileInMainJavaTreeDoesNotEnableCompileJava() throws IOException {
+    writeSettingsWithConventions();
+    Path note = projectDir.resolve("src/main/java/note.txt");
+    Files.createDirectories(note.getParent());
+    Files.writeString(note, "note\n", StandardCharsets.UTF_8);
+    writeBuild(
+      """
+      plugins {
+        id 'java-library'
+        id 'org.podval.conventions'
+      }
+      gradle.projectsEvaluated {
+        assert !tasks.named('compileJava').get().enabled
+      }
+      """
+    );
+    BuildResult result = runner("help").build();
+    assertTrue(result.getOutput().contains("BUILD SUCCESSFUL"), result.getOutput());
+  }
+
+  @Test
+  void javaIncludeIgnoresNonMatchingFile() throws IOException {
+    writeSettingsWithConventions();
+    writeJavaSource("src/main/java/Drop.java");
+    writeBuild(
+      """
+      plugins {
+        id 'java-library'
+        id 'org.podval.conventions'
+      }
+      sourceSets.main.java.include('**/*Keep.java')
+      gradle.projectsEvaluated {
+        assert !tasks.named('compileJava').get().enabled
+      }
+      """
+    );
+    BuildResult dropped = runner("help").build();
+    assertTrue(dropped.getOutput().contains("BUILD SUCCESSFUL"), dropped.getOutput());
+
+    writeJavaSource("src/main/java/Keep.java");
+    writeBuild(
+      """
+      plugins {
+        id 'java-library'
+        id 'org.podval.conventions'
+      }
+      sourceSets.main.java.include('**/*Keep.java')
+      gradle.projectsEvaluated {
+        assert tasks.named('compileJava').get().enabled
+      }
+      """
+    );
+    BuildResult kept = runner("help").build();
+    assertTrue(kept.getOutput().contains("BUILD SUCCESSFUL"), kept.getOutput());
+  }
+
+  // configurationCacheReusesCompileJavaEnabled rewrites build.gradle between its runs.
+  @Test
+  void configurationCacheInvalidatesWhenJavaFileAddedToExistingEmptyDir() throws IOException {
+    writeSettingsWithConventions();
+    Files.createDirectories(projectDir.resolve("src/main/java"));
+    writeBuild(
+      """
+      plugins {
+        id 'java-library'
+        id 'org.podval.conventions'
+      }
+      tasks.register('printEnabled') {
+        def compileJavaEnabled = tasks.named('compileJava').get().enabled
+        doLast {
+          println 'COMPILE_JAVA_ENABLED=' + compileJavaEnabled
+        }
+      }
+      """
+    );
+    BuildResult first = runner("printEnabled", "--configuration-cache").build();
+    assertTrue(first.getOutput().contains("COMPILE_JAVA_ENABLED=false"), first.getOutput());
+    writeJavaSource("src/main/java/Hello.java");
+    BuildResult second = runner("printEnabled", "--configuration-cache").build();
+    assertTrue(second.getOutput().contains("COMPILE_JAVA_ENABLED=true"), second.getOutput());
+  }
+
+  @Test
   void scalaFlagsWhenScalaPresent() throws IOException {
     writeSettingsWithConventions();
     writeBuild(

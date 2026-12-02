@@ -11,6 +11,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
   `scalajs-gradle` schedules an empty `compileJava`, and `site-publisher/plugin` is covered.
   Explicit true or false still wins.
   Only the task named `compileJava` changes.
+- The non-plugin check lists directory children and matches `getFilter()`'s `**/*.java`.
+  Adding a `.java` file under an existing empty `src/main/java` invalidates a cached disable.
 
 ## [0.5.0] - 2026-11-24
 - A `javadocJar` that `withJavadocJar()` already created is switched to ScalaDoc.
