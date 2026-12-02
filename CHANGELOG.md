@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- Zinc `1.13.0` is the convention on `scala.zincVersion`.
 - Self-apply published `0.5.0`.
 - When `java-gradle-plugin` is applied and `podval.compileJavaEnabled` is unset, `compileJava` stays enabled even if
   `sourceSets.main.java` is empty.

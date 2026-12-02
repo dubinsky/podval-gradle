@@ -1380,7 +1380,7 @@ final class ConventionsPluginTest {
       }
       tasks.register('assertZinc') {
         doLast {
-          assert scala.zincVersion.get() == '1.12.1'
+          assert scala.zincVersion.get() == '1.13.0'
         }
       }
       """
@@ -1398,10 +1398,10 @@ final class ConventionsPluginTest {
         id 'scala'
         id 'org.podval.conventions'
       }
-      scala.zincVersion = '1.13.0'
+      scala.zincVersion = '1.12.1'
       tasks.register('assertZinc') {
         doLast {
-          assert scala.zincVersion.get() == '1.13.0'
+          assert scala.zincVersion.get() == '1.12.1'
         }
       }
       """

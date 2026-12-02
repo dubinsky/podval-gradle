@@ -34,7 +34,7 @@ If `scala` is present: compiler parameters from `podval.scalaCompilerParameters`
 Scala 2 gets `-feature` and `-release:N`.
 It does not get `-new-syntax`, `-language:strictEquality`, `-source:future`, or `-java-output-version`.
 `scala.scalaVersion` from the `scalaVersion` Gradle property when that property is set, and `scala.zincVersion`
-conventioned to `1.12.1`.
+conventioned to `1.13.0`.
 `compileJava` is enabled when `sourceSets.main.java` is not empty, read when `compileJava` is configured.
 When `java-gradle-plugin` is applied and `podval.compileJavaEnabled` is not set, `compileJava` stays enabled even if
 that source set is empty: `scalajs-gradle` schedules an empty `compileJava`, and `site-publisher/plugin` is covered.
@@ -193,7 +193,7 @@ this project's `JavaExec` tasks (except `run`) and `Test` tasks, and merges them
 Calling it again does not duplicate an argument that is already present.
 The plugin does not call it.
 
-When `scala` is applied, `scala.zincVersion` is conventioned to `1.12.1` (Gradle 9.8.x conventions `1.12.0`).
+When `scala` is applied, `scala.zincVersion` is conventioned to `1.13.0` (Gradle still defaults to `1.12.0`).
 A build-script assignment still wins, whether it runs before or after this plugin.
 Delete local `scala.zincVersion` pins after upgrading to this version.
 `scala.scalaVersion` still comes from the `scalaVersion` Gradle property when that property is set.

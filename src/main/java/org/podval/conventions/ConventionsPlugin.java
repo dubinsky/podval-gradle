@@ -72,7 +72,7 @@ public final class ConventionsPlugin implements Plugin<Project> {
     project.getPluginManager().withPlugin("scala", unused -> {
       ScalaPluginExtension scala = project.getExtensions().getByType(ScalaPluginExtension.class);
       scala.getScalaVersion().convention(project.getProviders().gradleProperty("scalaVersion"));
-      scala.getZincVersion().convention("1.12.1");
+      scala.getZincVersion().convention("1.13.0");
     });
 
     // After the build script edits the list, including when compileScala is already realized.
