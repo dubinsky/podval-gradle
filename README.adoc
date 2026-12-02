@@ -36,6 +36,8 @@ It does not get `-new-syntax`, `-language:strictEquality`, `-source:future`, or 
 `scala.scalaVersion` from the `scalaVersion` Gradle property when that property is set, and `scala.zincVersion`
 conventioned to `1.12.1`.
 `compileJava` is enabled when `sourceSets.main.java` is not empty, read when `compileJava` is configured.
+When `java-gradle-plugin` is applied and `podval.compileJavaEnabled` is not set, `compileJava` stays enabled even if
+that source set is empty: `scalajs-gradle` schedules an empty `compileJava`, and `site-publisher/plugin` is covered.
 Explicit `podval.compileJavaEnabled = true` and `= false` win.
 `compileTestJava` is not affected, and the build's excluded-task list is not changed.
 Generated directories count only if their files are visible before `compileJava` is realized; otherwise set
@@ -201,6 +203,8 @@ The Java toolchain `languageVersion` is conventioned to `podval.jvmLanguageVersi
 A prior or later `java.toolchain.languageVersion.set` wins for compilation and does not write back into the extension.
 
 `compileJava` is enabled when `sourceSets.main.java` is not empty.
+When `java-gradle-plugin` is applied and `podval.compileJavaEnabled` is not set, `compileJava` stays enabled even if
+that source set is empty: `scalajs-gradle` schedules an empty `compileJava`, and `site-publisher/plugin` is covered.
 That convention is read when `compileJava` is configured.
 Explicit `podval.compileJavaEnabled = true` and `= false` win.
 `compileTestJava` is not affected.

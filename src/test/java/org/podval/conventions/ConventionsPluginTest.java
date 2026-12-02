@@ -7,6 +7,7 @@ import org.gradle.testkit.runner.TaskOutcome;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -19,6 +20,7 @@ import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 import java.util.jar.JarOutputStream;
 import java.util.stream.Stream;
@@ -342,6 +344,139 @@ final class ConventionsPluginTest {
     );
     BuildResult result = runner("help").build();
     assertTrue(result.getOutput().contains("BUILD SUCCESSFUL"), result.getOutput());
+  }
+
+  @Test
+  void javaGradlePluginKeepsCompileJavaEnabledWhenMainJavaEmpty() throws IOException {
+    writeSettingsWithConventions();
+    writeBuild(
+      """
+      plugins {
+        id 'java-gradle-plugin'
+        id 'org.podval.conventions'
+      }
+      gradlePlugin {
+        plugins {
+          example {
+            id = 'conventions.test.example'
+            implementationClass = 'com.example.ExamplePlugin'
+          }
+        }
+      }
+      gradle.projectsEvaluated {
+        assert tasks.named('compileJava').get().enabled
+        assert tasks.named('compileTestJava').get().enabled
+      }
+      """
+    );
+    BuildResult result = runner("help").build();
+    assertTrue(result.getOutput().contains("BUILD SUCCESSFUL"), result.getOutput());
+  }
+
+  @Test
+  void compileJavaExplicitFalseDisablesPluginProject() throws IOException {
+    writeSettingsWithConventions();
+    writeExamplePlugin();
+    writeBuild(
+      """
+      plugins {
+        id 'java-gradle-plugin'
+        id 'org.podval.conventions'
+      }
+      podval.compileJavaEnabled = false
+      gradlePlugin {
+        plugins {
+          example {
+            id = 'conventions.test.example'
+            implementationClass = 'com.example.ExamplePlugin'
+          }
+        }
+      }
+      gradle.projectsEvaluated {
+        assert !tasks.named('compileJava').get().enabled
+        assert tasks.named('compileTestJava').get().enabled
+      }
+      """
+    );
+    BuildResult result = runner("help").build();
+    assertTrue(result.getOutput().contains("BUILD SUCCESSFUL"), result.getOutput());
+  }
+
+  @Test
+  void compileJavaExplicitTrueEnablesEmptyPluginProject() throws IOException {
+    writeSettingsWithConventions();
+    writeBuild(
+      """
+      plugins {
+        id 'java-gradle-plugin'
+        id 'org.podval.conventions'
+      }
+      podval.compileJavaEnabled = true
+      gradlePlugin {
+        plugins {
+          example {
+            id = 'conventions.test.example'
+            implementationClass = 'com.example.ExamplePlugin'
+          }
+        }
+      }
+      gradle.projectsEvaluated {
+        assert tasks.named('compileJava').get().enabled
+      }
+      """
+    );
+    BuildResult result = runner("help").build();
+    assertTrue(result.getOutput().contains("BUILD SUCCESSFUL"), result.getOutput());
+  }
+
+  @Test
+  void pluginJarContainsDescriptorImplementationClass() throws IOException {
+    writeSettingsWithConventions();
+    writeExamplePlugin();
+    writeBuild(
+      """
+      plugins {
+        id 'java-gradle-plugin'
+        id 'org.podval.conventions'
+      }
+      version = '0.0.1'
+      gradlePlugin {
+        plugins {
+          example {
+            id = 'conventions.test.example'
+            implementationClass = 'com.example.ExamplePlugin'
+          }
+        }
+      }
+      """
+    );
+    BuildResult result = runner("jar").build();
+    assertNotNull(result.task(":compileJava"));
+    assertEquals(TaskOutcome.SUCCESS, result.task(":compileJava").getOutcome());
+    Path jar = projectDir.resolve("build/libs/conventions-test-0.0.1.jar");
+    assertTrue(Files.isRegularFile(jar), jar.toString());
+    try (JarFile jarFile = new JarFile(jar.toFile())) {
+      List<String> descriptorNames = jarFile.stream()
+        .map(JarEntry::getName)
+        .filter(name -> name.startsWith("META-INF/gradle-plugins/") && name.endsWith(".properties"))
+        .toList();
+      assertTrue(
+        descriptorNames.contains("META-INF/gradle-plugins/conventions.test.example.properties"),
+        descriptorNames.toString()
+      );
+      for (String name : descriptorNames) {
+        Properties properties = new Properties();
+        try (InputStream in = jarFile.getInputStream(jarFile.getJarEntry(name))) {
+          properties.load(in);
+        }
+        String implementationClass = properties.getProperty("implementation-class");
+        assertNotNull(implementationClass, name);
+        assertFalse(implementationClass.isEmpty(), name);
+      }
+      JarEntry pluginClass = jarFile.getJarEntry("com/example/ExamplePlugin.class");
+      assertNotNull(pluginClass);
+      assertTrue(pluginClass.getSize() > 0);
+    }
   }
 
   @Test
@@ -1873,6 +2008,27 @@ final class ConventionsPluginTest {
     Path source = projectDir.resolve(relativePath);
     Files.createDirectories(source.getParent());
     Files.writeString(source, "class Hello {}\n", StandardCharsets.UTF_8);
+  }
+
+  private void writeExamplePlugin() throws IOException {
+    Path source = projectDir.resolve("src/main/java/com/example/ExamplePlugin.java");
+    Files.createDirectories(source.getParent());
+    Files.writeString(
+      source,
+      """
+      package com.example;
+
+      import org.gradle.api.Plugin;
+      import org.gradle.api.Project;
+
+      public class ExamplePlugin implements Plugin<Project> {
+        @Override
+        public void apply(Project project) {
+        }
+      }
+      """,
+      StandardCharsets.UTF_8
+    );
   }
 
   private GradleRunner runner(String... arguments) {

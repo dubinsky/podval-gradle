@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 - Self-apply published `0.5.0`.
+- When `java-gradle-plugin` is applied and `podval.compileJavaEnabled` is unset, `compileJava` stays enabled even if
+  `sourceSets.main.java` is empty.
+  `scalajs-gradle` schedules an empty `compileJava`, and `site-publisher/plugin` is covered.
+  Explicit true or false still wins.
+  Only the task named `compileJava` changes.
 
 ## [0.5.0] - 2026-11-24
 - A `javadocJar` that `withJavadocJar()` already created is switched to ScalaDoc.

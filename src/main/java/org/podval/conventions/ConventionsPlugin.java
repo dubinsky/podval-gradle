@@ -19,8 +19,9 @@ import java.util.List;
  * (covers {@code java-library} and {@code scala}), and Scala flags when {@code scala}
  * is present. Does not apply {@code java} or {@code scala}. Disables {@code compileJava}
  * when the main Java source set is empty; the check is read when that task is configured.
- * An explicit {@code compileJavaEnabled} still wins and only that project's
- * {@code compileJava} changes. Does not call {@code allowJdkRestrictedAccess}.
+ * When {@code java-gradle-plugin} is applied and {@code podval.compileJavaEnabled} is unset,
+ * {@code compileJava} stays enabled. An explicit true or false still wins. Only the task
+ * named {@code compileJava} changes. Does not call {@code allowJdkRestrictedAccess}.
  * {@code dependencyUpdates} comes from {@code org.podval.conventions.settings}.
  */
 public final class ConventionsPlugin implements Plugin<Project> {
@@ -36,7 +37,7 @@ public final class ConventionsPlugin implements Plugin<Project> {
       podval.getJvmLanguageVersion().map(JavaLanguageVersion::asInt)
     );
     podval.getCompileJavaEnabled().convention(project.provider(
-      () -> mainJavaSourcesPresent(project)
+      () -> compileJavaEnabledByConvention(project)
     ));
 
     project.getPluginManager().withPlugin("java", unused -> {
@@ -48,6 +49,10 @@ public final class ConventionsPlugin implements Plugin<Project> {
         }
         if (!podval.getCompileJavaEnabled().get()) {
           task.setEnabled(false);
+          project.getLogger().info(
+            "podval: disabled compileJava on {} because podval.compileJavaEnabled is false",
+            project.getPath()
+          );
         }
       });
     });
@@ -63,6 +68,15 @@ public final class ConventionsPlugin implements Plugin<Project> {
     project.afterEvaluate(ignored -> project.getTasks().withType(ScalaCompile.class).configureEach(
       scalaCompile -> applyScalaFlags(scalaCompile, podval)
     ));
+  }
+
+  private static boolean compileJavaEnabledByConvention(Project project) {
+    // Checked when compileJava is configured, after plugins {} and afterEvaluate.
+    // com.gradle.plugin-publish applies this id before it returns.
+    if (project.getPluginManager().hasPlugin("java-gradle-plugin")) {
+      return true;
+    }
+    return mainJavaSourcesPresent(project);
   }
 
   private static boolean mainJavaSourcesPresent(Project project) {
