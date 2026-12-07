@@ -36,6 +36,8 @@ public abstract class ConventionsExtension {
 
   public abstract Property<Boolean> getCompileJavaEnabled();
 
+  public abstract Property<Boolean> getFormatScala();
+
   public List<String> getScalaCompilerParameters() {
     return scalaCompilerParameters;
   }

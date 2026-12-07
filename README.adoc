@@ -2,8 +2,8 @@
 :toc:
 :toclevels: 3
 
-Shared Gradle setup for Podval (and other) projects: toolchain, Scala 3 flags, `dependencyUpdates` filters, Maven
-Central publishing.
+Shared Gradle setup for Podval (and other) projects: toolchain, Scala 3 flags, scalafmt, `dependencyUpdates` filters,
+Maven Central publishing.
 Not the site-publisher plugin (that stays in `site-publisher`).
 
 Java binary plugins (`java-gradle-plugin`), same shape as `org.podval.tools.site-publisher`.
@@ -35,6 +35,10 @@ Scala 2 gets `-feature` and `-release:N`.
 It does not get `-new-syntax`, `-language:strictEquality`, `-source:future`, or `-java-output-version`.
 `scala.scalaVersion` from the `scalaVersion` Gradle property when that property is set, and `scala.zincVersion`
 conventioned to `1.13.0`.
+When `scala` is applied, applies Spotless 8.12.0 and scalafmt unless `podval.formatScala` is false.
+The shared `.scalafmt.conf` is written to the repository root and gitignored when a project still formats.
+A local checkout of this repository supplies it.
+Otherwise it is downloaded from `master` of `dubinsky/podval-gradle`.
 `compileJava` is enabled when `sourceSets.main.java` is not empty, read when `compileJava` is configured.
 When `java-gradle-plugin` is applied and `podval.compileJavaEnabled` is not set, `compileJava` stays enabled even if
 that source set is empty: `scalajs-gradle` schedules an empty `compileJava`, and `site-publisher/plugin` is covered.
@@ -210,6 +214,42 @@ Explicit `podval.compileJavaEnabled = true` and `= false` win.
 `compileTestJava` is not affected.
 Generated directories count only if their files are visible before `compileJava` is realized; otherwise set
 `podval.compileJavaEnabled = true`.
+
+== Scala formatting
+
+When `scala` is applied and `podval.formatScala` is not false, this plugin applies `com.diffplug.spotless` 8.12.0 and
+formats `.scala` and `.sc` files in the Scala source sets.
+`podval.formatScala` is per project and defaults to true.
+`podval { formatScala = false }` skips Spotless on that project only.
+The plugin does not apply Spotless and then disable its tasks.
+It reads the flag after that project's build script has run, so an assignment in the `podval` block is visible.
+It does not add a license header.
+`enforceCheck` stays on, so `check` runs `spotlessCheck`.
+The scalafmt version is the `version` field in the conf.
+The build script does not set it.
+
+The conf is `.scalafmt.conf` at the repository root, so a subproject and IntelliJ see the same file.
+IntelliJ uses it when the Scala formatter is scalafmt.
+That choice is stored per IDE project.
+
+The plugin writes the file when an opted-in project is configured.
+It adds `.scalafmt.conf` to the root `.gitignore`.
+The file is still written, and `.gitignore` still gains that line, when any other project in the build still formats.
+If every project that applies `scala` sets `formatScala` to false, the conf is not written and `.gitignore` is left
+unchanged.
+A file that git already tracks stays tracked until `git rm --cached .scalafmt.conf`.
+
+A local checkout of this repository supplies the bytes.
+The Gradle property `podvalGradleDir` is that directory, the same property `settings.gradle` passes to `includeBuild`.
+When the property is unset, the plugin tries `../podval-gradle`, `../../Podval/podval-gradle`, and
+`../../../podval-gradle`, and uses the first directory that contains `settings.gradle` and `.scalafmt.conf`.
+When no checkout is present, the build downloads
+`https://raw.githubusercontent.com/dubinsky/podval-gradle/master/.scalafmt.conf`.
+`podvalScalafmtConfUrl` replaces that URL.
+This repository's `.scalafmt.conf` is that file.
+Push it to `master` before a consumer without the checkout can download it.
+
+A project that does not apply `scala` does not apply Spotless and does not write the conf.
 
 == Publish extension
 

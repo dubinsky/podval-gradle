@@ -34,6 +34,8 @@ import java.util.Set;
  * When {@code java-gradle-plugin} is applied and {@code podval.compileJavaEnabled} is unset,
  * {@code compileJava} stays enabled. An explicit true or false still wins. Only the task
  * named {@code compileJava} changes. Does not call {@code allowJdkRestrictedAccess}.
+ * When {@code scala} is applied, writes the shared {@code .scalafmt.conf} and applies Spotless
+ * unless {@code podval.formatScala} is false. That flag is read in {@code afterEvaluate}.
  * {@code dependencyUpdates} comes from {@code org.podval.conventions.settings}.
  */
 public final class ConventionsPlugin implements Plugin<Project> {
@@ -51,6 +53,7 @@ public final class ConventionsPlugin implements Plugin<Project> {
     podval.getCompileJavaEnabled().convention(project.provider(
       () -> compileJavaEnabledByConvention(project)
     ));
+    podval.getFormatScala().convention(true);
 
     project.getPluginManager().withPlugin("java", unused -> {
       JavaPluginExtension java = project.getExtensions().getByType(JavaPluginExtension.class);
@@ -73,6 +76,12 @@ public final class ConventionsPlugin implements Plugin<Project> {
       ScalaPluginExtension scala = project.getExtensions().getByType(ScalaPluginExtension.class);
       scala.getScalaVersion().convention(project.getProviders().gradleProperty("scalaVersion"));
       scala.getZincVersion().convention("1.13.0");
+      // plugins {} returns before the build script assigns formatScala.
+      project.afterEvaluate(ignored -> {
+        if (podval.getFormatScala().get()) {
+          ScalafmtConf.install(project);
+        }
+      });
     });
 
     // After the build script edits the list, including when compileScala is already realized.

@@ -19,6 +19,7 @@ dependencies {
   implementation 'io.github.ben-manes:gradle-versions-plugin:0.67.0'
   implementation 'org.gradle.toolchains:foojay-resolver:1.0.0'
   implementation 'com.gradleup.nmcp:nmcp:1.6.2'
+  implementation 'com.diffplug.spotless:spotless-plugin-gradle:8.12.0'
   testImplementation 'org.junit.jupiter:junit-jupiter:6.1.3'
   testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
@@ -35,7 +36,7 @@ gradlePlugin {
       id = 'org.podval.conventions'
       implementationClass = 'org.podval.conventions.ConventionsPlugin'
       displayName = 'Podval project conventions'
-      description = 'Java 25 toolchain and Scala 3 compiler flags'
+      description = 'Java 25 toolchain, Scala 3 compiler flags, and scalafmt'
     }
     publishConventions {
       id = 'org.podval.conventions.publish'

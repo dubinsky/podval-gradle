@@ -1,5 +1,6 @@
 package org.podval.conventions;
 
+import com.sun.net.httpserver.HttpServer;
 import groovy.json.JsonSlurper;
 import org.gradle.testkit.runner.BuildResult;
 import org.gradle.testkit.runner.GradleRunner;
@@ -9,6 +10,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -1916,6 +1918,238 @@ final class ConventionsPluginTest {
   }
 
   @Test
+  void javaProjectDoesNotApplySpotless() throws IOException {
+    writeSettingsWithConventions();
+    Files.writeString(projectDir.resolve(".gitignore"), "build/\n", StandardCharsets.UTF_8);
+    writeBuild(
+      """
+      plugins {
+        id 'java'
+        id 'org.podval.conventions'
+      }
+      assert !pluginManager.hasPlugin('com.diffplug.spotless')
+      """
+    );
+    BuildResult result = runner("help").build();
+    assertTrue(result.getOutput().contains("BUILD SUCCESSFUL"), result.getOutput());
+    assertFalse(Files.exists(projectDir.resolve(".scalafmt.conf")));
+    assertEquals("build/\n", Files.readString(projectDir.resolve(".gitignore")));
+  }
+
+  @Test
+  void spotlessChecksScalaAgainstSharedConf() throws IOException {
+    writeSettings(
+      """
+      plugins {
+        id 'org.podval.conventions.settings'
+      }
+      include 'publisher'
+      rootProject.name = 'site'
+      """
+    );
+    writeBuild("plugins { id 'java' }\n");
+    Path publisher = projectDir.resolve("publisher");
+    Files.createDirectories(publisher);
+    Files.writeString(
+      publisher.resolve("build.gradle"),
+      """
+      plugins {
+        id 'scala'
+        id 'org.podval.conventions'
+      }
+      scala.scalaVersion = '3.9.0'
+      repositories {
+        mavenCentral()
+      }
+      """,
+      StandardCharsets.UTF_8
+    );
+    Path source = publisher.resolve("src/main/scala/Demo.scala");
+    Files.createDirectories(source.getParent());
+    Files.writeString(
+      source,
+      "object   Demo { def add( x:Int,y:Int ) = x + y }\n",
+      StandardCharsets.UTF_8
+    );
+
+    BuildResult failed = runner(":publisher:spotlessCheck").buildAndFail();
+    assertEquals(TaskOutcome.FAILED, failed.task(":publisher:spotlessScalaCheck").getOutcome());
+    assertEquals(
+      Files.readString(repoRoot().resolve(".scalafmt.conf")),
+      Files.readString(projectDir.resolve(".scalafmt.conf"))
+    );
+    assertTrue(
+      Files.readString(projectDir.resolve(".gitignore")).lines().anyMatch(".scalafmt.conf"::equals),
+      Files.readString(projectDir.resolve(".gitignore"))
+    );
+
+    BuildResult applied = runner(":publisher:spotlessApply").build();
+    assertEquals(TaskOutcome.SUCCESS, applied.task(":publisher:spotlessScalaApply").getOutcome());
+    String formatted = Files.readString(source);
+    assertFalse(formatted.contains("object   Demo"), formatted);
+    assertFalse(formatted.contains("x:Int"), formatted);
+
+    BuildResult passed = runner(":publisher:spotlessCheck").build();
+    assertEquals(TaskOutcome.SUCCESS, passed.task(":publisher:spotlessScalaCheck").getOutcome());
+  }
+
+  @Test
+  void downloadsScalafmtConfWhenCheckoutIsAbsent() throws IOException {
+    String body = "version = 3.11.5\nrunner.dialect = scala3\nmaxColumn = 80\n";
+    HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    server.createContext("/.scalafmt.conf", exchange -> {
+      byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+      exchange.sendResponseHeaders(200, bytes.length);
+      try (OutputStream out = exchange.getResponseBody()) {
+        out.write(bytes);
+      }
+    });
+    server.start();
+    try {
+      writeSettingsWithConventions();
+      Files.writeString(projectDir.resolve(".gitignore"), "build/\n", StandardCharsets.UTF_8);
+      Files.writeString(projectDir.resolve(".scalafmt.conf"), "version = 0\n", StandardCharsets.UTF_8);
+      writeBuild(
+        """
+        plugins {
+          id 'scala'
+          id 'org.podval.conventions'
+        }
+        """
+      );
+      int port = server.getAddress().getPort();
+      GradleRunner.create()
+        .withProjectDir(projectDir.toFile())
+        .withPluginClasspath()
+        .withArguments(
+          "help",
+          "-PpodvalGradleDir=" + projectDir.resolve("missing-checkout"),
+          "-PpodvalScalafmtConfUrl=http://127.0.0.1:" + port + "/.scalafmt.conf"
+        )
+        .forwardOutput()
+        .build();
+      GradleRunner.create()
+        .withProjectDir(projectDir.toFile())
+        .withPluginClasspath()
+        .withArguments(
+          "help",
+          "-PpodvalGradleDir=" + projectDir.resolve("missing-checkout"),
+          "-PpodvalScalafmtConfUrl=http://127.0.0.1:" + port + "/.scalafmt.conf"
+        )
+        .forwardOutput()
+        .build();
+      assertEquals(body, Files.readString(projectDir.resolve(".scalafmt.conf")));
+      String gitignore = Files.readString(projectDir.resolve(".gitignore"));
+      assertEquals(1, gitignore.lines().filter(".scalafmt.conf"::equals).count(), gitignore);
+    } finally {
+      server.stop(0);
+    }
+  }
+
+  @Test
+  void formatScalaFalseSkipsSpotless() throws IOException {
+    writeSettingsWithConventions();
+    Files.writeString(projectDir.resolve(".gitignore"), "build/\n", StandardCharsets.UTF_8);
+    writeBuild(
+      """
+      plugins {
+        id 'scala'
+        id 'org.podval.conventions'
+      }
+      podval {
+        formatScala = false
+      }
+      gradle.projectsEvaluated {
+        assert !rootProject.pluginManager.hasPlugin('com.diffplug.spotless')
+      }
+      """
+    );
+    BuildResult result = runner("help").build();
+    assertTrue(result.getOutput().contains("BUILD SUCCESSFUL"), result.getOutput());
+    assertFalse(Files.exists(projectDir.resolve(".scalafmt.conf")));
+    assertEquals("build/\n", Files.readString(projectDir.resolve(".gitignore")));
+  }
+
+  @Test
+  void formatScalaFalseOnOneProjectStillFormatsTheOther() throws IOException {
+    writeSettings(
+      """
+      plugins {
+        id 'org.podval.conventions.settings'
+      }
+      include 'skipped', 'formatted'
+      rootProject.name = 'site'
+      """
+    );
+    writeBuild(
+      """
+      gradle.projectsEvaluated {
+        assert !rootProject.project(':skipped').pluginManager.hasPlugin('com.diffplug.spotless')
+        assert rootProject.project(':formatted').pluginManager.hasPlugin('com.diffplug.spotless')
+      }
+      """
+    );
+    Path skipped = projectDir.resolve("skipped");
+    Files.createDirectories(skipped);
+    Files.writeString(
+      skipped.resolve("build.gradle"),
+      """
+      plugins {
+        id 'scala'
+        id 'org.podval.conventions'
+      }
+      podval {
+        formatScala = false
+      }
+      """,
+      StandardCharsets.UTF_8
+    );
+    Path formatted = projectDir.resolve("formatted");
+    Files.createDirectories(formatted);
+    Files.writeString(
+      formatted.resolve("build.gradle"),
+      """
+      plugins {
+        id 'scala'
+        id 'org.podval.conventions'
+      }
+      scala.scalaVersion = '3.9.0'
+      repositories {
+        mavenCentral()
+      }
+      """,
+      StandardCharsets.UTF_8
+    );
+    Path source = formatted.resolve("src/main/scala/Demo.scala");
+    Files.createDirectories(source.getParent());
+    Files.writeString(
+      source,
+      "object   Demo { def add( x:Int,y:Int ) = x + y }\n",
+      StandardCharsets.UTF_8
+    );
+
+    BuildResult failed = runner(":formatted:spotlessCheck").buildAndFail();
+    assertEquals(TaskOutcome.FAILED, failed.task(":formatted:spotlessScalaCheck").getOutcome());
+    assertEquals(
+      Files.readString(repoRoot().resolve(".scalafmt.conf")),
+      Files.readString(projectDir.resolve(".scalafmt.conf"))
+    );
+    assertTrue(
+      Files.readString(projectDir.resolve(".gitignore")).lines().anyMatch(".scalafmt.conf"::equals),
+      Files.readString(projectDir.resolve(".gitignore"))
+    );
+
+    BuildResult applied = runner(":formatted:spotlessApply").build();
+    assertEquals(TaskOutcome.SUCCESS, applied.task(":formatted:spotlessScalaApply").getOutcome());
+    String formattedSource = Files.readString(source);
+    assertFalse(formattedSource.contains("object   Demo"), formattedSource);
+    assertFalse(formattedSource.contains("x:Int"), formattedSource);
+
+    BuildResult passed = runner(":formatted:spotlessCheck").build();
+    assertEquals(TaskOutcome.SUCCESS, passed.task(":formatted:spotlessScalaCheck").getOutcome());
+  }
+
+  @Test
   void acceptVersionIfAnySpecKeepsTheVersion() {
     ConventionsSettingsExtension extension = new ConventionsSettingsExtension();
     assertFalse(extension.accepted("1.0.0-RC1"));
@@ -2135,11 +2369,31 @@ final class ConventionsPluginTest {
   }
 
   private GradleRunner runner(String... arguments) {
+    String[] withConf = new String[arguments.length + 1];
+    withConf[0] = "-PpodvalGradleDir=" + repoRoot();
+    System.arraycopy(arguments, 0, withConf, 1, arguments.length);
     return GradleRunner.create()
       .withProjectDir(projectDir.toFile())
       .withPluginClasspath()
-      .withArguments(arguments)
+      .withArguments(withConf)
       .forwardOutput();
+  }
+
+  private static Path repoRoot() {
+    try {
+      Path dir = Path.of(
+        ConventionsPluginTest.class.getProtectionDomain().getCodeSource().getLocation().toURI()
+      );
+      while (dir != null && !Files.isRegularFile(dir.resolve("settings.gradle"))) {
+        dir = dir.getParent();
+      }
+      if (dir == null) {
+        throw new IllegalStateException("settings.gradle not found from the test classes");
+      }
+      return dir;
+    } catch (java.net.URISyntaxException e) {
+      throw new IllegalStateException(e);
+    }
   }
 
   private void writeSigningProperties(String key, String passphrase) throws IOException {
