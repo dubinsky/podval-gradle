@@ -1,0 +1,834 @@
+import os
+import subprocess
+import tempfile
+import unittest
+from unittest import mock
+
+import composites
+
+
+def hx(n: int) -> str:
+    return f"{n:02x}" * 20
+
+
+PG = "dubinsky/podval-gradle"
+XML = "dubinsky/xml"
+SP = "dubinsky/site-publisher"
+SJ = "dubinsky/scalajs-gradle"
+PU = "dubinsky/pulumi"
+CC = "dubinsky/cross-compile-example"
+GP = "dubinsky/gphoto-sync"
+DU = "dubinsky/dubinsky"
+WWW = "dubinsky/www.podval.org"
+PI = "dubinsky/podval-infra"
+OP = "opentorah/opentorah"
+AR = "opentorah/alter-rebbe.org"
+CQ = "opentorah/chumashquestions.org"
+OI = "opentorah/infra"
+MW = "cognomath/mathworlds-site"
+CI = "cognomath/infra"
+
+PATH = {
+    PG: "Podval/podval-gradle",
+    XML: "Podval/xml",
+    SP: "Podval/site-publisher",
+    SJ: "Podval/scalajs-gradle",
+    PU: "Podval/pulumi",
+    CC: "Podval/cross-compile-example",
+    GP: "Podval/gphoto-sync",
+    DU: "Podval/dub.podval.org",
+    WWW: "Podval/www.podval.org",
+    PI: "Podval/infra",
+    OP: "OpenTorah/opentorah.org",
+    AR: "OpenTorah/alter-rebbe.org",
+    CQ: "OpenTorah/chumashquestions.org",
+    OI: "OpenTorah/infra",
+    MW: "CognoMath/mathworlds-site",
+    CI: "CognoMath/infra",
+}
+
+INCLUDES = {
+    PG: [],
+    XML: [PG],
+    SJ: [PG],
+    PU: [PG],
+    SP: [PG, XML],
+    CC: [PG, SJ],
+    GP: [PG],
+    DU: [PG, SP],
+    WWW: [PG, SP],
+    PI: [PG, PU],
+    OP: [PG, SP, XML],
+    AR: [PG, SP],
+    CQ: [PG, SP],
+    OI: [PG, PU],
+    MW: [PG, SP],
+    CI: [PG, PU],
+}
+
+
+def render(repo: str, includes: list[str]) -> str:
+    lines = [f"repo: {repo}", f"self: {PATH[repo]}"]
+    if not includes:
+        lines.append("includes: []")
+    else:
+        lines.append("includes:")
+        for dep in includes:
+            lines.append(f"  - repo: {dep}")
+            lines.append(f"    path: {PATH[dep]}")
+    return "\n".join(lines) + "\n"
+
+
+def closure() -> dict[str, str]:
+    return {repo: render(repo, includes) for repo, includes in INCLUDES.items()}
+
+
+class Fake:
+    def __init__(self, shas=None, errors=None):
+        self.shas = dict(shas or {})
+        self.errors = dict(errors or {})
+        self.calls = []
+
+    def __call__(self, repo: str, branch: str):
+        self.calls.append((repo, branch))
+        if repo in self.errors:
+            raise composites.RemoteError(self.errors[repo])
+        return self.shas.get(repo)
+
+
+def repos(plan) -> list[str]:
+    return [item.repo for item in plan.checkouts]
+
+
+class WalkerTest(unittest.TestCase):
+    def test_branch_all_absent_is_primary_only(self):
+        head = hx(1)
+        fake = Fake()
+        plan = composites.walk(
+            primary_repo=OP,
+            manifests=closure(),
+            ls_remote=fake,
+            mode="branch",
+            primary_sha=head,
+            join_key="feature-x",
+            default_branch="master",
+        )
+        self.assertEqual(plan.mode, "branch")
+        self.assertEqual(repos(plan), [OP])
+        self.assertEqual(plan.checkouts[0].sha, head)
+        self.assertEqual(plan.checkouts[0].path, "OpenTorah/opentorah.org")
+        self.assertEqual(plan.joined, [])
+        self.assertEqual(fake.calls, [(PG, "feature-x"), (SP, "feature-x"), (XML, "feature-x")])
+
+    def test_branch_xml_only_skips_listed_site_publisher(self):
+        head = hx(1)
+        xml_sha = hx(4)
+        fake = Fake({XML: xml_sha})
+        plan = composites.walk(
+            primary_repo=OP,
+            manifests=closure(),
+            ls_remote=fake,
+            mode="branch",
+            primary_sha=head,
+            join_key="feature-x",
+            default_branch="master",
+        )
+        self.assertEqual(repos(plan), [OP, XML])
+        xml = plan.checkouts[1]
+        self.assertEqual(xml.path, "Podval/xml")
+        self.assertEqual(xml.sha, xml_sha)
+        self.assertNotEqual(xml.sha, head)
+        self.assertNotEqual(xml.sha, "master")
+        self.assertNotIn(SP, repos(plan))
+        self.assertEqual(plan.joined, [XML])
+
+    def test_branch_walks_transitive_xml_from_site_publisher(self):
+        head = hx(1)
+        sp_sha = hx(5)
+        xml_sha = hx(6)
+        fake = Fake({SP: sp_sha, XML: xml_sha})
+        plan = composites.walk(
+            primary_repo=AR,
+            manifests=closure(),
+            ls_remote=fake,
+            mode="branch",
+            primary_sha=head,
+            join_key="feature-x",
+            default_branch="master",
+        )
+        self.assertEqual(repos(plan), [AR, SP, XML])
+        self.assertNotIn(PG, repos(plan))
+        self.assertEqual(plan.checkouts[1].sha, sp_sha)
+        self.assertEqual(plan.checkouts[2].sha, xml_sha)
+        self.assertNotEqual(sp_sha, head)
+        self.assertNotEqual(xml_sha, "master")
+        self.assertEqual(plan.joined, [SP, XML])
+
+    def test_weekly_alter_rebbe_includes_transitive_xml_not_pulumi(self):
+        consumer = hx(2)
+        shas = {AR: hx(11), PG: hx(12), SP: hx(13), XML: hx(14), PU: hx(15), SJ: hx(16)}
+        fake = Fake(shas)
+        plan = composites.walk(
+            primary_repo=AR,
+            manifests=closure(),
+            ls_remote=fake,
+            mode="weekly",
+            primary_sha=consumer,
+            join_key="ignored",
+            default_branch="master",
+            triggering_repo=PG,
+            ref="master",
+            github_sha=consumer,
+            github_ref_name="master",
+        )
+        self.assertEqual(repos(plan), [AR, PG, SP, XML])
+        self.assertNotIn(PU, repos(plan))
+        self.assertNotIn((PU, "master"), fake.calls)
+        for item in plan.checkouts:
+            self.assertEqual(item.sha, shas[item.repo])
+            self.assertNotEqual(item.sha, consumer)
+            self.assertNotEqual(item.sha, "master")
+        self.assertEqual(plan.joined, [PG, SP, XML])
+
+    def test_weekly_cross_compile_includes_scalajs_and_xml_does_not(self):
+        consumer = hx(2)
+        shas = {CC: hx(21), PG: hx(22), SJ: hx(23), XML: hx(24)}
+        cross = composites.walk(
+            primary_repo=CC,
+            manifests=closure(),
+            ls_remote=Fake(shas),
+            mode="weekly",
+            primary_sha=consumer,
+            triggering_repo=PG,
+            ref="master",
+            github_sha=consumer,
+            github_ref_name="master",
+            default_branch="master",
+        )
+        scalajs = next(item for item in cross.checkouts if item.repo == SJ)
+        self.assertEqual(scalajs.sha, shas[SJ])
+        self.assertNotEqual(scalajs.sha, consumer)
+        self.assertNotEqual(scalajs.sha, "master")
+        self.assertEqual(cross.checkouts[0].sha, shas[CC])
+        xml_fake = Fake(shas)
+        xml = composites.walk(
+            primary_repo=XML,
+            manifests=closure(),
+            ls_remote=xml_fake,
+            mode="weekly",
+            primary_sha=consumer,
+            triggering_repo=PG,
+            ref="master",
+            github_sha=consumer,
+            github_ref_name="master",
+            default_branch="master",
+        )
+        self.assertEqual(repos(xml), [XML, PG])
+        self.assertNotIn(SJ, repos(xml))
+        self.assertNotIn(SJ, [repo for repo, _branch in xml_fake.calls])
+        self.assertEqual(xml.checkouts[0].sha, shas[XML])
+        self.assertEqual(xml.checkouts[1].sha, shas[PG])
+        self.assertNotEqual(xml.checkouts[1].sha, consumer)
+
+    def test_join_key_master_or_default_branch_is_pins(self):
+        head = hx(1)
+        shas = {PG: hx(3), SP: hx(4), XML: hx(5)}
+        for join, default in (("master", ""), ("trunk", "trunk")):
+            fake = Fake(shas)
+            plan = composites.walk(
+                primary_repo=OP,
+                manifests=closure(),
+                ls_remote=fake,
+                mode="branch",
+                primary_sha=head,
+                join_key=join,
+                default_branch=default,
+            )
+            self.assertEqual(plan.mode, "pins", join)
+            self.assertEqual(repos(plan), [OP])
+            self.assertEqual(plan.joined, [])
+            self.assertEqual(fake.calls, [], join)
+
+    def test_explicit_pins_does_not_call_ls_remote(self):
+        fake = Fake({XML: hx(4), SP: hx(5), PG: hx(6)})
+        plan = composites.walk(
+            primary_repo=OP,
+            manifests=closure(),
+            ls_remote=fake,
+            mode="pins",
+            primary_sha=hx(1),
+            join_key="feature-x",
+            default_branch="master",
+        )
+        self.assertEqual(plan.mode, "pins")
+        self.assertEqual(repos(plan), [OP])
+        self.assertEqual(fake.calls, [])
+
+    def test_path_conflict_names_both_paths_and_shas_and_does_not_check_out_twice(self):
+        primary = hx(1)
+        xml_sha = hx(7)
+        sp_sha = hx(8)
+        manifests = {
+            OP: render(OP, [XML, SP]),
+            XML: render(XML, []),
+            SP: "\n".join(
+                [
+                    f"repo: {SP}",
+                    f"self: {PATH[SP]}",
+                    "includes:",
+                    f"  - repo: {XML}",
+                    "    path: Podval/other",
+                    "",
+                ]
+            ),
+        }
+        fake = Fake({XML: xml_sha, SP: sp_sha})
+        with self.assertRaises(composites.WalkError) as caught:
+            composites.walk(
+                primary_repo=OP,
+                manifests=manifests,
+                ls_remote=fake,
+                mode="branch",
+                primary_sha=primary,
+                join_key="feature-x",
+                default_branch="master",
+            )
+        message = str(caught.exception)
+        self.assertIn("Podval/xml", message)
+        self.assertIn("Podval/other", message)
+        self.assertIn(xml_sha, message)
+        self.assertIn(sp_sha, message)
+        xml_paths = [item.path for item in caught.exception.checkouts if item.repo == XML]
+        self.assertEqual(xml_paths, ["Podval/xml"])
+        self.assertNotIn("Podval/other", [item.path for item in caught.exception.checkouts])
+
+    def test_self_path_mismatch_names_both_and_does_not_move(self):
+        parent = hx(1)
+        dep = hx(9)
+        renamed = "\n".join(
+            [
+                f"repo: {XML}",
+                "self: Podval/xml-renamed",
+                "includes: []",
+                "",
+            ]
+        )
+        parsed = composites.parse_manifest(renamed)
+        self.assertEqual(parsed.self_path, "Podval/xml-renamed")
+        manifests = {SP: render(SP, [XML]), XML: renamed}
+        with self.assertRaises(composites.WalkError) as caught:
+            composites.walk(
+                primary_repo=SP,
+                manifests=manifests,
+                ls_remote=Fake({XML: dep}),
+                mode="branch",
+                primary_sha=parent,
+                join_key="feature-x",
+                default_branch="master",
+            )
+        message = str(caught.exception)
+        self.assertIn("Podval/xml", message)
+        self.assertIn("Podval/xml-renamed", message)
+        self.assertIn(parent, message)
+        self.assertIn(dep, message)
+        self.assertNotIn("Podval/xml-renamed", [item.path for item in caught.exception.checkouts])
+        self.assertEqual(
+            [item.path for item in caught.exception.checkouts if item.repo == XML],
+            ["Podval/xml"],
+        )
+
+    def test_weekly_same_repo_uses_github_sha_and_rejects_ref_or_other_branch(self):
+        github_sha = hx(30)
+        remote_sha = hx(31)
+        manifests = closure()
+        ok = Fake({PG: remote_sha, XML: remote_sha})
+        plan = composites.walk(
+            primary_repo=XML,
+            manifests=manifests,
+            ls_remote=ok,
+            mode="weekly",
+            primary_sha=hx(99),
+            triggering_repo=XML,
+            ref="",
+            github_sha=github_sha,
+            github_ref_name="master",
+            default_branch="master",
+        )
+        self.assertEqual(plan.checkouts[0].sha, github_sha)
+        self.assertNotIn((XML, "master"), ok.calls)
+        dependency = next(item for item in plan.checkouts if item.repo == PG)
+        self.assertEqual(dependency.sha, remote_sha)
+        self.assertIn((PG, "master"), ok.calls)
+        self.assertNotEqual(dependency.sha, github_sha)
+
+        for ref_name, default, ref, text in (
+            ("master", "master", "master", "same-repo weekly primary is github.sha; do not pass ref"),
+            (
+                "feature",
+                "master",
+                "",
+                "same-repo weekly primary is github.sha only because this event is the default branch "
+                "(github.ref_name=feature, default_branch=master)",
+            ),
+            (
+                "master",
+                "",
+                "",
+                "same-repo weekly primary is github.sha only because this event is the default branch "
+                "(github.ref_name=master, default_branch=)",
+            ),
+        ):
+            fake = Fake({PG: remote_sha, XML: remote_sha})
+            with self.assertRaises(composites.WalkError) as caught:
+                composites.walk(
+                    primary_repo=XML,
+                    manifests=manifests,
+                    ls_remote=fake,
+                    mode="weekly",
+                    triggering_repo=XML,
+                    ref=ref,
+                    github_sha=github_sha,
+                    github_ref_name=ref_name,
+                    default_branch=default,
+                )
+            self.assertIn(text, str(caught.exception))
+            self.assertEqual(fake.calls, [])
+
+    def test_weekly_different_primary_uses_ls_remote_not_event_sha(self):
+        event_sha = hx(2)
+        xml_sha = hx(40)
+        pg_sha = hx(41)
+        fake = Fake({XML: xml_sha, PG: pg_sha})
+        plan = composites.walk(
+            primary_repo=XML,
+            manifests=closure(),
+            ls_remote=fake,
+            mode="weekly",
+            primary_sha=event_sha,
+            triggering_repo=PG,
+            ref="master",
+            github_sha=event_sha,
+            github_ref_name="master",
+            default_branch="master",
+        )
+        self.assertEqual(plan.checkouts[0].sha, xml_sha)
+        self.assertEqual(plan.checkouts[1].sha, pg_sha)
+        self.assertNotEqual(xml_sha, event_sha)
+        self.assertNotEqual(pg_sha, event_sha)
+        self.assertNotEqual(xml_sha, "master")
+        self.assertIn((XML, "master"), fake.calls)
+        self.assertIn((PG, "master"), fake.calls)
+
+    def test_missing_dependency_manifest(self):
+        sha = hx(8)
+        manifests = closure()
+        del manifests[XML]
+        with self.assertRaises(composites.WalkError) as caught:
+            composites.walk(
+                primary_repo=OP,
+                manifests=manifests,
+                ls_remote=Fake({XML: sha}),
+                mode="branch",
+                primary_sha=hx(1),
+                join_key="feature-x",
+                default_branch="master",
+            )
+        self.assertEqual(
+            str(caught.exception),
+            f"checked out {XML} at feature-x {sha} but .podval/composites.yml is missing",
+        )
+
+    def test_cycle_with_agreeing_paths_checks_out_once(self):
+        left = "dubinsky/cycle-a"
+        right = "dubinsky/cycle-b"
+        manifests = {
+            left: "\n".join(
+                [
+                    f"repo: {left}",
+                    "self: Podval/cycle-a",
+                    "includes:",
+                    f"  - repo: {right}",
+                    "    path: Podval/cycle-b",
+                    "",
+                ]
+            ),
+            right: "\n".join(
+                [
+                    f"repo: {right}",
+                    "self: Podval/cycle-b",
+                    "includes:",
+                    f"  - repo: {left}",
+                    "    path: Podval/cycle-a",
+                    "",
+                ]
+            ),
+        }
+        plan = composites.walk(
+            primary_repo=left,
+            manifests=manifests,
+            ls_remote=Fake({right: hx(17), left: hx(18)}),
+            mode="branch",
+            primary_sha=hx(1),
+            join_key="feature-x",
+            default_branch="master",
+        )
+        self.assertEqual(repos(plan), [left, right])
+        self.assertEqual([item.path for item in plan.checkouts], ["Podval/cycle-a", "Podval/cycle-b"])
+
+    def test_duplicate_repo_is_a_parse_error(self):
+        text = "\n".join(
+            [
+                f"repo: {PG}",
+                f"self: {PATH[PG]}",
+                "includes:",
+                f"  - repo: {XML}",
+                f"    path: {PATH[XML]}",
+                f"  - repo: {XML}",
+                "    path: Podval/other",
+                "",
+            ]
+        )
+        with self.assertRaises(composites.ParseError) as caught:
+            composites.parse_manifest(text)
+        self.assertIn(XML, str(caught.exception))
+
+    def test_owner_outside_allowlist_is_a_parse_error(self):
+        text = "repo: evil/xml\nself: Podval/xml\nincludes: []\n"
+        with self.assertRaises(composites.ParseError) as caught:
+            composites.parse_manifest(text)
+        self.assertIn("evil/xml", str(caught.exception))
+
+    def test_parent_path_is_a_parse_error(self):
+        text = f"repo: {XML}\nself: ../xml\nincludes: []\n"
+        with self.assertRaises(composites.ParseError) as caught:
+            composites.parse_manifest(text)
+        self.assertIn("../xml", str(caught.exception))
+
+    def test_empty_includes_is_primary_only_in_every_mode(self):
+        text = f"repo: {PG}\nself: {PATH[PG]}\nincludes: []\n"
+        self.assertEqual(composites.parse_manifest(text).includes, [])
+        manifests = {PG: text}
+        head = hx(1)
+        github_sha = hx(2)
+        for mode, kwargs in (
+            ("pins", {"primary_sha": head, "join_key": "feature-x"}),
+            ("branch", {"primary_sha": head, "join_key": "feature-x", "default_branch": "master"}),
+            (
+                "weekly",
+                {
+                    "primary_sha": hx(99),
+                    "triggering_repo": PG,
+                    "ref": "",
+                    "github_sha": github_sha,
+                    "github_ref_name": "master",
+                    "default_branch": "master",
+                },
+            ),
+        ):
+            fake = Fake({PG: hx(50), XML: hx(51)})
+            plan = composites.walk(primary_repo=PG, manifests=manifests, ls_remote=fake, mode=mode, **kwargs)
+            self.assertEqual(repos(plan), [PG], mode)
+            self.assertEqual(plan.joined, [], mode)
+            self.assertEqual(fake.calls, [], mode)
+            expected = github_sha if mode == "weekly" else head
+            self.assertEqual(plan.checkouts[0].sha, expected, mode)
+
+    def test_other_flow_collections_fail_at_parse(self):
+        for value in ("[dubinsky/xml]", "[a, b]", "{}", "{ }", "{a: 1}"):
+            text = f"repo: {PG}\nself: {PATH[PG]}\nincludes: {value}\n"
+            with self.assertRaises(composites.ParseError):
+                composites.parse_manifest(text)
+
+    def test_anchors_multiline_and_unknown_keys_fail_at_parse(self):
+        samples = [
+            f"repo: &id {XML}\nself: {PATH[XML]}\nincludes: []\n",
+            f"repo: {XML}\nself: |\n  {PATH[XML]}\nincludes: []\n",
+            f"repo: {XML}\nself: {PATH[XML]}\nnote: extra\nincludes: []\n",
+        ]
+        for text in samples:
+            with self.assertRaises(composites.ParseError):
+                composites.parse_manifest(text)
+
+    def test_design_example_parses(self):
+        text = """\
+# opentorah/opentorah — OpenTorah/opentorah.org
+repo: opentorah/opentorah
+self: OpenTorah/opentorah.org
+includes:
+  - repo: dubinsky/podval-gradle
+    path: Podval/podval-gradle
+  - repo: dubinsky/site-publisher
+    path: Podval/site-publisher
+  - repo: dubinsky/xml
+    path: Podval/xml
+"""
+        manifest = composites.parse_manifest(text)
+        self.assertEqual([item.repo for item in manifest.includes], [PG, SP, XML])
+
+    def test_ls_remote_exit_2_is_not_a_missing_branch(self):
+        for mode, ref, kwargs in (
+            ("branch", "refs/heads/feature-x", {"primary_sha": hx(1), "join_key": "feature-x", "default_branch": "master"}),
+            (
+                "weekly",
+                "refs/heads/master",
+                {
+                    "primary_sha": hx(2),
+                    "triggering_repo": PG,
+                    "ref": "master",
+                    "github_sha": hx(2),
+                    "github_ref_name": "master",
+                    "default_branch": "master",
+                },
+            ),
+        ):
+            fake = Fake({OP: hx(3)}, errors={PG: 2})
+            with self.assertRaises(composites.WalkError) as caught:
+                composites.walk(
+                    primary_repo=OP,
+                    manifests=closure(),
+                    ls_remote=fake,
+                    mode=mode,
+                    **kwargs,
+                )
+            message = str(caught.exception)
+            self.assertIn("https://github.com/dubinsky/podval-gradle.git", message)
+            self.assertIn(ref, message)
+            self.assertIn("exit code 2", message)
+            self.assertNotIn("has no", message)
+            self.assertNotIn(PG, [item.repo for item in caught.exception.checkouts])
+
+    def test_weekly_absent_master_names_the_ref(self):
+        fake = Fake({AR: hx(3)})
+        with self.assertRaises(composites.WalkError) as caught:
+            composites.walk(
+                primary_repo=AR,
+                manifests=closure(),
+                ls_remote=fake,
+                mode="weekly",
+                triggering_repo=PG,
+                ref="master",
+                github_sha=hx(2),
+                github_ref_name="master",
+                default_branch="master",
+            )
+        self.assertEqual(str(caught.exception), f"{PG} has no refs/heads/master")
+
+    def test_cap_refuses_a_ninth_repository(self):
+        repos_in_chain = [f"dubinsky/n{index}" for index in range(9)]
+        manifests = {}
+        shas = {}
+        for index, repo in enumerate(repos_in_chain):
+            nxt = [] if index == len(repos_in_chain) - 1 else [repos_in_chain[index + 1]]
+            body = [f"repo: {repo}", f"self: Podval/n{index}"]
+            if nxt:
+                body.extend(["includes:", f"  - repo: {nxt[0]}", f"    path: Podval/n{index + 1}"])
+            else:
+                body.append("includes: []")
+            manifests[repo] = "\n".join(body) + "\n"
+            shas[repo] = hx(60 + index)
+        manifest = composites.parse_manifest(manifests[repos_in_chain[0]])
+        state = composites.init_state(manifest, shas[repos_in_chain[0]], "weekly", "master")
+
+        def load(repo: str, _path: str):
+            return manifests.get(repo)
+
+        with self.assertRaises(composites.WalkError) as caught:
+            while not state.done:
+                composites.advance(state, load, Fake(shas), cap=composites.CHECKOUT_CAP)
+        self.assertIn("9th", str(caught.exception))
+        self.assertEqual([item.repo for item in caught.exception.checkouts], repos_in_chain[:8])
+        self.assertNotIn(repos_in_chain[8], [item.repo for item in caught.exception.checkouts])
+
+
+class ActionHelperTest(unittest.TestCase):
+    def test_git_ls_remote_is_unauthenticated(self):
+        completed = subprocess.CompletedProcess(args=[], returncode=0, stdout=hx(4) + "\trefs/heads/master\n", stderr="")
+        with mock.patch.dict(os.environ, {"GIT_ASKPASS": "print-secret"}, clear=False):
+            with mock.patch("composites.subprocess.run", return_value=completed) as run:
+                found = composites.git_ls_remote("dubinsky/xml", "master")
+        self.assertEqual(found, hx(4))
+        argv = run.call_args.args[0]
+        self.assertEqual(
+            argv,
+            [
+                "git",
+                "-c",
+                "credential.helper=",
+                "-c",
+                "http.extraheader=",
+                "ls-remote",
+                "https://github.com/dubinsky/xml.git",
+                "refs/heads/master",
+            ],
+        )
+        self.assertNotIn("GIT_ASKPASS", run.call_args.kwargs["env"])
+        self.assertNotIn("print-secret", argv)
+        self.assertNotIn("@", argv[-2])
+
+    def test_git_ls_remote_exit_codes(self):
+        def run(returncode, stdout):
+            completed = subprocess.CompletedProcess(args=[], returncode=returncode, stdout=stdout, stderr="nope")
+            with mock.patch("composites.subprocess.run", return_value=completed):
+                return composites.git_ls_remote("dubinsky/xml", "master")
+
+        self.assertIsNone(run(0, ""))
+        with self.assertRaises(composites.RemoteError) as caught:
+            run(2, "")
+        self.assertEqual(caught.exception.code, 2)
+        with self.assertRaises(composites.WalkError):
+            run(0, hx(1) + "\trefs/heads/master\n" + hx(2) + "\trefs/heads/master\n")
+
+    def test_checked_out_output_uses_heredoc(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "output")
+            composites.write_github_output("checked-out", "a\tb\tc\nd\te\tf", path)
+            composites.write_github_output("mode", "pins", path)
+            with open(path, encoding="utf-8") as handle:
+                text = handle.read()
+        self.assertEqual(text, "checked-out<<EOF\na\tb\tc\nd\te\tf\nEOF\nmode=pins\n")
+
+    def test_path_must_stay_in_the_workspace(self):
+        with tempfile.TemporaryDirectory() as workspace:
+            composites.assert_within_workspace(workspace, "Podval/xml")
+            with self.assertRaises(composites.WalkError):
+                composites.assert_within_workspace(workspace, "../outside")
+            with self.assertRaises(composites.WalkError):
+                composites.assert_within_workspace(workspace, "/etc/passwd")
+
+    def test_preflight_rejects_an_existing_git_dir_before_ls_remote(self):
+        calls = []
+
+        def ls_remote(repo, branch):
+            calls.append((repo, branch))
+            return hx(4)
+
+        with tempfile.TemporaryDirectory() as workspace:
+            os.mkdir(os.path.join(workspace, ".git"))
+            with self.assertRaises(composites.WalkError) as caught:
+                composites.preflight(_env(workspace, mode="weekly", repository=XML, ref="master"), ls_remote)
+        self.assertIn(".git exists", str(caught.exception))
+        self.assertEqual(calls, [])
+
+    def test_preflight_weekly_same_repo_ref_is_before_ls_remote(self):
+        calls = []
+
+        def ls_remote(repo, branch):
+            calls.append((repo, branch))
+            return hx(4)
+
+        with tempfile.TemporaryDirectory() as workspace:
+            with self.assertRaises(composites.WalkError) as caught:
+                composites.preflight(
+                    _env(workspace, mode="weekly", repository=PG, ref="master", ref_name="master"),
+                    ls_remote,
+                )
+        self.assertIn("do not pass ref", str(caught.exception))
+        self.assertEqual(calls, [])
+
+    def test_preflight_weekly_other_repository_uses_ls_remote(self):
+        def ls_remote(repo, branch):
+            self.assertEqual((repo, branch), (XML, "master"))
+            return hx(4)
+
+        with tempfile.TemporaryDirectory() as workspace:
+            result = composites.preflight(
+                _env(workspace, mode="weekly", repository=XML, ref="master", sha=hx(9)),
+                ls_remote,
+            )
+        self.assertEqual(result["primary_sha"], hx(4))
+        self.assertEqual(result["primary_repo"], XML)
+        self.assertEqual(result["mode"], "weekly")
+        self.assertNotEqual(result["primary_sha"], hx(9))
+
+    def test_preflight_pull_request_uses_the_head_and_ignores_repository_input(self):
+        calls = []
+
+        def ls_remote(repo, branch):
+            calls.append((repo, branch))
+            return hx(4)
+
+        with tempfile.TemporaryDirectory() as workspace:
+            result = composites.preflight(
+                _env(
+                    workspace,
+                    event="pull_request",
+                    mode="auto",
+                    repository=XML,
+                    sha=hx(9),
+                    ref_name="7/merge",
+                    head_ref="feature-x",
+                    pr_repo=OP,
+                    pr_sha=hx(5),
+                ),
+                ls_remote,
+            )
+        self.assertEqual(result["primary_repo"], OP)
+        self.assertEqual(result["primary_sha"], hx(5))
+        self.assertEqual(result["mode"], "branch")
+        self.assertEqual(result["join_key"], "feature-x")
+        self.assertEqual(calls, [])
+
+    def test_preflight_push_of_default_branch_is_pins(self):
+        calls = []
+
+        def ls_remote(repo, branch):
+            calls.append((repo, branch))
+            return hx(4)
+
+        with tempfile.TemporaryDirectory() as workspace:
+            master = composites.preflight(
+                _env(workspace, event="push", mode="auto", repository=PG, sha=hx(7), ref_name="master"),
+                ls_remote,
+            )
+            feature = composites.preflight(
+                _env(workspace, event="push", mode="auto", repository=PG, sha=hx(7), ref_name="feature-x"),
+                ls_remote,
+            )
+        self.assertEqual(master["mode"], "pins")
+        self.assertEqual(master["primary_sha"], hx(7))
+        self.assertEqual(feature["mode"], "branch")
+        self.assertEqual(feature["join_key"], "feature-x")
+        self.assertEqual(calls, [])
+
+    def test_repository_manifest_parses(self):
+        root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+        with open(os.path.join(root, ".podval", "composites.yml"), encoding="utf-8") as handle:
+            manifest = composites.parse_manifest(handle.read())
+        self.assertEqual(manifest.repo, PG)
+        self.assertEqual(manifest.self_path, PATH[PG])
+        self.assertEqual(manifest.includes, [])
+
+
+def _env(
+    workspace: str,
+    *,
+    event: str = "schedule",
+    mode: str = "auto",
+    repository: str = PG,
+    ref: str = "",
+    sha: str = "",
+    ref_name: str = "master",
+    head_ref: str = "",
+    pr_repo: str = "",
+    pr_sha: str = "",
+    default_branch: str = "master",
+) -> dict[str, str]:
+    return {
+        "GITHUB_WORKSPACE": workspace,
+        "GITHUB_EVENT_NAME": event,
+        "GITHUB_REPOSITORY": PG,
+        "GITHUB_SHA": sha,
+        "GITHUB_REF_NAME": ref_name,
+        "GITHUB_HEAD_REF": head_ref,
+        "INPUT_MODE": mode,
+        "INPUT_REPOSITORY": repository,
+        "INPUT_REF": ref,
+        "INPUT_BRANCH": "",
+        "DEFAULT_BRANCH": default_branch,
+        "PR_HEAD_SHA": pr_sha,
+        "PR_HEAD_REPO": pr_repo,
+    }
+
+
+if __name__ == "__main__":
+    unittest.main()

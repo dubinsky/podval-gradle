@@ -1,0 +1,760 @@
+"""Parse .podval/composites.yml and plan composite checkouts.
+
+The Action sequences actions/checkout. This module is the only copy of the rules.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import posixpath
+import re
+import subprocess
+import sys
+from dataclasses import asdict, dataclass, field
+
+
+OWNERS = ("dubinsky", "opentorah", "cognomath")
+ROOTS = ("Podval", "OpenTorah", "CognoMath")
+_NAME = re.compile(r"[A-Za-z0-9._-]+")
+_KEY = re.compile(r"[A-Za-z][A-Za-z0-9_-]*")
+_SHA = re.compile(r"[0-9a-fA-F]{40}")
+TOP_KEYS = ("repo", "self", "includes")
+INCLUDE_KEYS = ("repo", "path")
+CHECKOUT_CAP = 8
+STATE_NAME = "podval-composite-checkout.json"
+
+
+class ParseError(Exception):
+    pass
+
+
+class RemoteError(Exception):
+    def __init__(self, code: int):
+        super().__init__(f"exit code {code}")
+        self.code = code
+
+
+class WalkError(Exception):
+    def __init__(self, message: str, checkouts: list[Checkout] | None = None):
+        super().__init__(message)
+        self.checkouts = list(checkouts or [])
+
+
+@dataclass
+class Include:
+    repo: str
+    path: str
+
+
+@dataclass
+class Manifest:
+    repo: str
+    self_path: str
+    includes: list[Include]
+
+
+@dataclass
+class Checkout:
+    repo: str
+    sha: str
+    path: str
+
+
+@dataclass
+class Edge:
+    repo: str
+    path: str
+    declared_sha: str
+    declared_by: str
+
+
+@dataclass
+class Pending:
+    repo: str
+    sha: str
+    path: str
+    branch: str
+    declared_sha: str
+    declared_by: str
+
+
+@dataclass
+class State:
+    mode: str
+    join_key: str
+    self_path: str
+    visited: dict[str, dict[str, str]] = field(default_factory=dict)
+    queue: list[Edge] = field(default_factory=list)
+    checkouts: list[Checkout] = field(default_factory=list)
+    joined: list[str] = field(default_factory=list)
+    pending: Pending | None = None
+    done: bool = False
+    checkout_count: int = 0
+
+
+@dataclass
+class Plan:
+    mode: str
+    join_key: str
+    checkouts: list[Checkout]
+    joined: list[str]
+
+    def lines(self) -> list[str]:
+        return [f"{item.repo}\t{item.sha}\t{item.path}" for item in self.checkouts]
+
+
+def parse_manifest(text: str) -> Manifest:
+    if text.startswith("\ufeff"):
+        raise ParseError("BOM is not allowed")
+    scalars: dict[str, str] = {}
+    includes: list[dict[str, str]] = []
+    current: dict[str, str] | None = None
+    saw_includes = False
+    block_includes = False
+    includes_closed = False
+
+    def finish_item() -> None:
+        nonlocal current
+        if current is None:
+            return
+        for key in current:
+            if key not in INCLUDE_KEYS:
+                raise ParseError(f"unknown key: {key}")
+        if "repo" not in current or "path" not in current:
+            raise ParseError("include is missing repo or path")
+        includes.append(current)
+        current = None
+
+    for lineno, raw in enumerate(text.splitlines(), 1):
+        if "\t" in raw:
+            raise ParseError(f"line {lineno}: tabs are not allowed")
+        if raw.strip() == "" or raw.lstrip().startswith("#"):
+            continue
+        indent = len(raw) - len(raw.lstrip(" "))
+        content = raw[indent:]
+        if content in ("---", "...") or content.startswith("--- ") or content.startswith("..."):
+            raise ParseError(f"line {lineno}: multiple documents are not supported")
+        if indent not in (0, 2, 4):
+            raise ParseError(f"line {lineno}: expected two-space indent")
+        if indent == 0:
+            finish_item()
+            key, value = _split_key(content, lineno)
+            if key in scalars or (key == "includes" and saw_includes):
+                raise ParseError(f"duplicate key: {key}")
+            if key == "includes":
+                saw_includes = True
+                if value is None:
+                    block_includes = True
+                    includes_closed = False
+                elif value == "[]":
+                    block_includes = False
+                    includes_closed = True
+                else:
+                    raise ParseError(f"flow collection is not allowed: {value}")
+            else:
+                if value is None:
+                    raise ParseError(f"line {lineno}: missing value")
+                _reject_scalar(value, lineno)
+                if key not in TOP_KEYS:
+                    raise ParseError(f"unknown key: {key}")
+                scalars[key] = value
+        elif indent == 2:
+            if not saw_includes or includes_closed or not block_includes:
+                raise ParseError(f"line {lineno}: unexpected list item")
+            if not content.startswith("- "):
+                raise ParseError(f"line {lineno}: expected a list item")
+            finish_item()
+            key, value = _split_key(content[2:], lineno)
+            if value is None:
+                raise ParseError(f"line {lineno}: missing value")
+            _reject_scalar(value, lineno)
+            current = {key: value}
+        else:
+            if current is None:
+                raise ParseError(f"line {lineno}: unexpected indent")
+            key, value = _split_key(content, lineno)
+            if key in current:
+                raise ParseError(f"duplicate key: {key}")
+            if value is None:
+                raise ParseError(f"line {lineno}: missing value")
+            _reject_scalar(value, lineno)
+            current[key] = value
+    finish_item()
+    if "repo" not in scalars:
+        raise ParseError("missing key: repo")
+    if "self" not in scalars:
+        raise ParseError("missing key: self")
+    if not saw_includes:
+        raise ParseError("missing key: includes")
+    if block_includes and not includes:
+        raise ParseError("includes: [] is the only empty list")
+    return _validate_manifest(scalars["repo"], scalars["self"], includes)
+
+
+def _split_key(content: str, lineno: int) -> tuple[str, str | None]:
+    if ":" not in content:
+        raise ParseError(f"line {lineno}: expected key")
+    key, rest = content.split(":", 1)
+    if not _KEY.fullmatch(key):
+        raise ParseError(f"line {lineno}: invalid key")
+    if rest == "":
+        return key, None
+    if not rest.startswith(" "):
+        raise ParseError(f"line {lineno}: expected a space after the colon")
+    value = _strip_comment(rest.strip())
+    if value == "":
+        return key, None
+    return key, value
+
+
+def _strip_comment(value: str) -> str:
+    if " #" in value:
+        value = value.split(" #", 1)[0].rstrip()
+    return value
+
+
+def _reject_scalar(value: str, lineno: int) -> None:
+    if value[0] in "|>!&*'\"@%`":
+        raise ParseError(f"line {lineno}: plain scalars only")
+    if "&" in value or "*" in value:
+        raise ParseError(f"line {lineno}: anchors are not supported")
+    if any(char in value for char in "{}[]"):
+        raise ParseError(f"line {lineno}: flow collection is not allowed")
+
+
+def _validate_manifest(repo: str, self_path: str, includes: list[dict[str, str]]) -> Manifest:
+    _validate_repo(repo)
+    _validate_path(self_path)
+    seen_repos: set[str] = set()
+    seen_paths: set[str] = set()
+    parsed: list[Include] = []
+    for item in includes:
+        include_repo = item["repo"]
+        include_path = item["path"]
+        _validate_repo(include_repo)
+        _validate_path(include_path)
+        if include_repo == repo:
+            raise ParseError(f"includes repo equals repo: {include_repo}")
+        if include_path == self_path:
+            raise ParseError(f"includes path equals self: {include_path}")
+        if include_repo in seen_repos:
+            raise ParseError(f"duplicate repo: {include_repo}")
+        if include_path in seen_paths:
+            raise ParseError(f"duplicate path: {include_path}")
+        seen_repos.add(include_repo)
+        seen_paths.add(include_path)
+        parsed.append(Include(include_repo, include_path))
+    return Manifest(repo, self_path, parsed)
+
+
+def _validate_repo(repo: str) -> None:
+    parts = repo.split("/")
+    if len(parts) != 2 or parts[0] not in OWNERS or not _NAME.fullmatch(parts[1]):
+        raise ParseError(f"invalid repo: {repo}")
+
+
+def _validate_path(path: str) -> None:
+    parts = path.split("/")
+    if (
+        "\\" in path
+        or path.startswith("/")
+        or path.endswith("/")
+        or len(parts) != 2
+        or parts[0] not in ROOTS
+        or any(part in ("", ".", "..") for part in parts)
+        or not _NAME.fullmatch(parts[1])
+        or posixpath.normpath(path) != path
+        or path == ".podval-scratch"
+    ):
+        raise ParseError(f"invalid path: {path}")
+
+
+def remote_failure(repo: str, branch: str, code: int) -> str:
+    return (
+        f"ls-remote https://github.com/{repo}.git refs/heads/{branch} "
+        f"failed with exit code {code}"
+    )
+
+
+def git_ls_remote(repo: str, branch: str) -> str | None:
+    remote = f"https://github.com/{repo}.git"
+    ref = f"refs/heads/{branch}"
+    env = os.environ.copy()
+    env.pop("GIT_ASKPASS", None)
+    # Do not hang the job if a helper would have prompted.
+    env["GIT_TERMINAL_PROMPT"] = "0"
+    proc = subprocess.run(
+        ["git", "-c", "credential.helper=", "-c", "http.extraheader=", "ls-remote", remote, ref],
+        capture_output=True,
+        text=True,
+        env=env,
+        stdin=subprocess.DEVNULL,
+        check=False,
+    )
+    if proc.returncode != 0:
+        raise RemoteError(proc.returncode)
+    lines = [line for line in proc.stdout.splitlines() if line.strip()]
+    if not lines:
+        return None
+    if len(lines) > 1:
+        raise WalkError(f"ls-remote {remote} {ref} returned more than one line")
+    sha = lines[0].split()[0]
+    if not _SHA.fullmatch(sha):
+        raise WalkError(f"ls-remote {remote} {ref} returned an invalid SHA")
+    return sha
+
+
+def effective_mode(mode: str, join_key: str, default_branch: str) -> str:
+    if mode not in ("auto", "pins", "branch", "weekly"):
+        raise WalkError(f"unknown mode: {mode}")
+    if mode == "weekly":
+        return "weekly"
+    if mode == "pins":
+        return "pins"
+    # Literal master is never a join key, even when the default-branch field is empty.
+    if join_key == "master" or join_key == default_branch:
+        return "pins"
+    return "branch"
+
+
+def resolve_primary_sha(
+    *,
+    mode: str,
+    primary_repo: str,
+    triggering_repo: str | None,
+    ref: str,
+    github_sha: str | None,
+    github_ref_name: str,
+    default_branch: str,
+    event_sha: str | None,
+    ls_remote,
+) -> str:
+    ref = (ref or "").strip()
+    github_ref_name = github_ref_name or ""
+    default_branch = default_branch or ""
+    if mode != "weekly":
+        if ref:
+            if not _SHA.fullmatch(ref):
+                raise WalkError("ref must be empty or a commit SHA")
+            return ref
+        if not event_sha:
+            raise WalkError("primary SHA is missing")
+        return event_sha
+    if primary_repo == triggering_repo:
+        # These checks are before any ls-remote, including of dependencies.
+        if ref:
+            raise WalkError("same-repo weekly primary is github.sha; do not pass ref")
+        if not default_branch or github_ref_name != default_branch:
+            raise WalkError(
+                "same-repo weekly primary is github.sha only because this event is the default branch "
+                f"(github.ref_name={github_ref_name}, default_branch={default_branch})"
+            )
+        if not github_sha:
+            raise WalkError("github.sha is missing")
+        return github_sha
+    if ref not in ("", "master"):
+        raise WalkError("weekly primary of another repository is the ls-remote SHA of refs/heads/master")
+    return _required_remote(ls_remote, primary_repo, "master")
+
+
+def _lookup(ls_remote, repo: str, branch: str) -> str | None:
+    try:
+        return ls_remote(repo, branch)
+    except RemoteError as exc:
+        raise WalkError(remote_failure(repo, branch, exc.code)) from exc
+
+
+def _required_remote(ls_remote, repo: str, branch: str) -> str:
+    sha = _lookup(ls_remote, repo, branch)
+    if sha is None:
+        raise WalkError(f"{repo} has no refs/heads/master")
+    return sha
+
+
+def _missing(repo: str, branch: str, sha: str) -> str:
+    return f"checked out {repo} at {branch} {sha} but .podval/composites.yml is missing"
+
+
+def init_state(manifest: Manifest, primary_sha: str, mode: str, join_key: str) -> State:
+    state = State(mode=mode, join_key=join_key, self_path=manifest.self_path, checkout_count=1)
+    state.visited[manifest.repo] = {"path": manifest.self_path, "sha": primary_sha}
+    state.checkouts.append(Checkout(manifest.repo, primary_sha, manifest.self_path))
+    for include in manifest.includes:
+        state.queue.append(Edge(include.repo, include.path, primary_sha, manifest.repo))
+    return state
+
+
+def advance(state: State, load, ls_remote, cap: int | None = None, schedule: bool = True) -> Checkout | None:
+    if state.done:
+        return None
+    if state.pending is not None:
+        pending = state.pending
+        state.pending = None
+        text = load(pending.repo, pending.path)
+        if text is None:
+            raise WalkError(_missing(pending.repo, pending.branch, pending.sha), state.checkouts)
+        manifest = parse_manifest(text)
+        if manifest.repo != pending.repo:
+            raise WalkError(
+                f"manifest repo {manifest.repo} does not match {pending.repo}",
+                state.checkouts,
+            )
+        if manifest.self_path != pending.path:
+            raise WalkError(
+                "self/path mismatch for "
+                f"{pending.repo}: {pending.declared_by} .podval/composites.yml "
+                f"path {pending.path} at {pending.declared_sha} vs "
+                f"{pending.repo} .podval/composites.yml self {manifest.self_path} at {pending.sha}",
+                state.checkouts,
+            )
+        for include in manifest.includes:
+            state.queue.append(Edge(include.repo, include.path, pending.sha, pending.repo))
+    while state.queue:
+        edge = state.queue.pop(0)
+        if edge.repo in state.visited:
+            visited = state.visited[edge.repo]
+            if visited["path"] != edge.path:
+                raise WalkError(
+                    f"path conflict for {edge.repo}: {visited['path']} at {visited['sha']} "
+                    f"vs {edge.path} at {edge.declared_sha}",
+                    state.checkouts,
+                )
+            continue
+        if state.mode == "pins":
+            continue
+        branch = "master" if state.mode == "weekly" else state.join_key
+        try:
+            sha = _lookup(ls_remote, edge.repo, branch)
+        except WalkError as exc:
+            raise WalkError(str(exc), state.checkouts) from exc
+        if sha is None:
+            if state.mode == "weekly":
+                raise WalkError(f"{edge.repo} has no refs/heads/master", state.checkouts)
+            continue
+        if not schedule or (cap is not None and state.checkout_count >= cap):
+            raise WalkError("refusing a 9th repository checkout", state.checkouts)
+        state.checkout_count += 1
+        state.visited[edge.repo] = {"path": edge.path, "sha": sha}
+        checkout = Checkout(edge.repo, sha, edge.path)
+        state.checkouts.append(checkout)
+        state.joined.append(edge.repo)
+        state.pending = Pending(edge.repo, sha, edge.path, branch, edge.declared_sha, edge.declared_by)
+        return checkout
+    state.done = True
+    return None
+
+
+def walk(
+    *,
+    primary_repo: str,
+    manifests: dict[str, str | None],
+    ls_remote,
+    mode: str,
+    primary_sha: str | None = None,
+    join_key: str = "",
+    default_branch: str = "",
+    triggering_repo: str | None = None,
+    ref: str = "",
+    github_sha: str | None = None,
+    github_ref_name: str = "",
+) -> Plan:
+    join_key = join_key or ""
+    default_branch = default_branch or ""
+    resolved = effective_mode(mode, "master" if mode == "weekly" else join_key, default_branch)
+    if resolved == "branch" and not join_key:
+        raise WalkError("join key is empty")
+    shown_join = "master" if resolved == "weekly" else join_key
+    sha = resolve_primary_sha(
+        mode=resolved,
+        primary_repo=primary_repo,
+        triggering_repo=triggering_repo,
+        ref=ref,
+        github_sha=github_sha,
+        github_ref_name=github_ref_name,
+        default_branch=default_branch,
+        event_sha=primary_sha,
+        ls_remote=ls_remote,
+    )
+    text = manifests.get(primary_repo)
+    if text is None:
+        raise WalkError(_missing(primary_repo, shown_join or "primary", sha))
+    manifest = parse_manifest(text)
+    if manifest.repo != primary_repo:
+        raise WalkError(f"manifest repo {manifest.repo} does not match {primary_repo}")
+    state = init_state(manifest, sha, resolved, shown_join if resolved == "weekly" else join_key)
+
+    def load(repo: str, _path: str) -> str | None:
+        if repo not in manifests:
+            return None
+        return manifests[repo]
+
+    while not state.done:
+        advance(state, load, ls_remote)
+    return Plan(resolved, shown_join, state.checkouts, state.joined)
+
+
+def assert_within_workspace(workspace: str, rel: str) -> None:
+    if not rel or os.path.isabs(rel) or rel.startswith(("/", "\\")) or "\\" in rel:
+        raise WalkError(f"path escapes the workspace: {rel}")
+    root = os.path.realpath(workspace)
+    target = os.path.realpath(os.path.join(root, rel))
+    if os.path.commonpath([root, target]) != root:
+        raise WalkError(f"path escapes the workspace: {rel}")
+
+
+def _join_key(mode_input: str, event: str, branch_input: str, head_ref: str, ref_name: str) -> str:
+    event_key = head_ref if event == "pull_request" else ref_name
+    if mode_input == "weekly":
+        return "master"
+    if mode_input == "pins":
+        return event_key or ""
+    return branch_input or event_key or ""
+
+
+def preflight(env: dict[str, str], ls_remote=git_ls_remote) -> dict[str, str]:
+    workspace = env.get("GITHUB_WORKSPACE") or ""
+    if not workspace:
+        raise WalkError("GITHUB_WORKSPACE is missing")
+    # Before any git command, including a same-repo weekly ls-remote that must not run.
+    if os.path.lexists(os.path.join(workspace, ".git")):
+        raise WalkError(f"{workspace}/.git exists")
+    event = env.get("GITHUB_EVENT_NAME") or ""
+    mode_input = (env.get("INPUT_MODE") or "auto").strip()
+    repository_input = (env.get("INPUT_REPOSITORY") or "").strip()
+    ref = env.get("INPUT_REF") or ""
+    branch_input = (env.get("INPUT_BRANCH") or "").strip()
+    default_branch = env.get("DEFAULT_BRANCH") or ""
+    github_repository = (env.get("GITHUB_REPOSITORY") or "").strip()
+    github_sha = env.get("GITHUB_SHA") or ""
+    github_ref_name = env.get("GITHUB_REF_NAME") or ""
+    head_ref = env.get("GITHUB_HEAD_REF") or ""
+    pr_head_sha = env.get("PR_HEAD_SHA") or ""
+    pr_head_repo = (env.get("PR_HEAD_REPO") or "").strip()
+    if event == "pull_request":
+        if not pr_head_repo:
+            raise WalkError("pull_request head repository is missing")
+        if not pr_head_sha:
+            raise WalkError("pull_request head sha is missing")
+        primary_repo = pr_head_repo
+        event_sha = pr_head_sha
+    else:
+        primary_repo = repository_input or github_repository
+        event_sha = github_sha
+        if not primary_repo:
+            raise WalkError("primary repository is missing")
+    join_key = _join_key(mode_input, event, branch_input, head_ref, github_ref_name)
+    resolved = effective_mode(mode_input, join_key, default_branch)
+    if resolved == "branch" and not join_key:
+        raise WalkError("join key is empty")
+    sha = resolve_primary_sha(
+        mode=resolved,
+        primary_repo=primary_repo,
+        triggering_repo=github_repository,
+        ref=ref,
+        github_sha=github_sha,
+        github_ref_name=github_ref_name,
+        default_branch=default_branch,
+        event_sha=event_sha,
+        ls_remote=ls_remote,
+    )
+    shown_join = "master" if resolved == "weekly" else join_key
+    return {
+        "mode": resolved,
+        "join_key": shown_join,
+        "primary_repo": primary_repo,
+        "primary_sha": sha,
+    }
+
+
+def _state_file() -> str:
+    root = os.environ.get("RUNNER_TEMP")
+    if not root:
+        raise WalkError("RUNNER_TEMP is not set")
+    return os.path.join(root, STATE_NAME)
+
+
+def _write_state(payload: dict) -> None:
+    path = _state_file()
+    with open(path, "w", encoding="utf-8") as handle:
+        json.dump(payload, handle)
+
+
+def _read_state() -> dict:
+    path = _state_file()
+    if not os.path.isfile(path):
+        raise WalkError("walk state is missing")
+    with open(path, encoding="utf-8") as handle:
+        return json.load(handle)
+
+
+def _dump_state(state: State) -> dict:
+    payload = asdict(state)
+    payload["phase"] = "walk"
+    return payload
+
+
+def _load_walk_state(payload: dict) -> State:
+    if payload.get("phase") != "walk":
+        raise WalkError("walk state is missing")
+    pending = payload.get("pending")
+    return State(
+        mode=payload["mode"],
+        join_key=payload["join_key"],
+        self_path=payload["self_path"],
+        visited=payload["visited"],
+        queue=[Edge(**item) for item in payload["queue"]],
+        checkouts=[Checkout(**item) for item in payload["checkouts"]],
+        joined=list(payload["joined"]),
+        pending=Pending(**pending) if pending else None,
+        done=payload["done"],
+        checkout_count=payload["checkout_count"],
+    )
+
+
+def write_github_output(name: str, value: str, path: str) -> None:
+    with open(path, "a", encoding="utf-8") as handle:
+        if name == "checked-out" or "\n" in value:
+            handle.write(f"{name}<<EOF\n")
+            handle.write(value)
+            if value and not value.endswith("\n"):
+                handle.write("\n")
+            handle.write("EOF\n")
+        else:
+            handle.write(f"{name}={value}\n")
+
+
+def _output(name: str, value: str) -> None:
+    path = os.environ.get("GITHUB_OUTPUT")
+    if not path:
+        raise WalkError("GITHUB_OUTPUT is not set")
+    write_github_output(name, value, path)
+
+
+def _summary(text: str) -> None:
+    path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if not path:
+        return
+    with open(path, "a", encoding="utf-8") as handle:
+        handle.write(text)
+        if not text.endswith("\n"):
+            handle.write("\n")
+
+
+def _checked_out_text(checkouts: list[Checkout]) -> str:
+    return "\n".join(f"{item.repo}\t{item.sha}\t{item.path}" for item in checkouts)
+
+
+def _publish(state: State) -> None:
+    _output("working-directory", state.self_path)
+    _output("mode", state.mode)
+    _output("joined", "\n".join(state.joined))
+    _output("checked-out", _checked_out_text(state.checkouts))
+    _summary(f"mode: {state.mode}\njoin key: {state.join_key}\nchecked-out:\n{_checked_out_text(state.checkouts)}\n")
+
+
+def _workspace_manifest(repo_path: str) -> str | None:
+    workspace = os.environ["GITHUB_WORKSPACE"]
+    assert_within_workspace(workspace, repo_path)
+    manifest_path = os.path.join(workspace, repo_path, ".podval", "composites.yml")
+    root = os.path.realpath(workspace)
+    target = os.path.realpath(manifest_path)
+    if os.path.commonpath([root, target]) != root:
+        raise WalkError(f"path escapes the workspace: {repo_path}")
+    if not os.path.isfile(manifest_path):
+        return None
+    with open(manifest_path, encoding="utf-8") as handle:
+        return handle.read()
+
+
+def _cmd_preflight() -> None:
+    partial = preflight(dict(os.environ))
+    _write_state({"phase": "preflight", **partial})
+    _output("primary-repository", partial["primary_repo"])
+    _output("primary-sha", partial["primary_sha"])
+    _output("mode", partial["mode"])
+    _output("join-key", partial["join_key"])
+
+
+def _cmd_read_primary() -> None:
+    payload = _read_state()
+    if payload.get("phase") != "preflight":
+        raise WalkError("walk state is missing")
+    workspace = os.environ["GITHUB_WORKSPACE"]
+    scratch = os.path.join(workspace, ".podval-scratch", ".podval", "composites.yml")
+    if not os.path.isfile(scratch):
+        raise WalkError(
+            _missing(payload["primary_repo"], payload["join_key"] or "primary", payload["primary_sha"])
+        )
+    with open(scratch, encoding="utf-8") as handle:
+        manifest = parse_manifest(handle.read())
+    if manifest.repo != payload["primary_repo"]:
+        raise WalkError(f"manifest repo {manifest.repo} does not match {payload['primary_repo']}")
+    assert_within_workspace(workspace, manifest.self_path)
+    if manifest.self_path == ".podval-scratch":
+        raise WalkError("self cannot be .podval-scratch")
+    state = init_state(manifest, payload["primary_sha"], payload["mode"], payload["join_key"])
+    _write_state(_dump_state(state))
+    _output("self", manifest.self_path)
+
+
+def _cmd_next() -> None:
+    state = _load_walk_state(_read_state())
+    checkout = advance(state, _workspace_manifest, git_ls_remote, cap=CHECKOUT_CAP)
+    _write_state(_dump_state(state))
+    if checkout is None:
+        _output("continue", "false")
+        return
+    assert_within_workspace(os.environ["GITHUB_WORKSPACE"], checkout.path)
+    _output("continue", "true")
+    _output("repository", checkout.repo)
+    _output("sha", checkout.sha)
+    _output("path", checkout.path)
+
+
+def _cmd_finish() -> None:
+    state = _load_walk_state(_read_state())
+    # The last checkout's manifest is read here. A further repository would be a 9th slot.
+    checkout = advance(state, _workspace_manifest, git_ls_remote, cap=CHECKOUT_CAP, schedule=False)
+    if checkout is not None:
+        raise WalkError("refusing a 9th repository checkout", state.checkouts)
+    _write_state(_dump_state(state))
+    _publish(state)
+
+
+def _cmd_cleanup() -> None:
+    root = os.environ.get("RUNNER_TEMP")
+    if not root:
+        return
+    path = os.path.join(root, STATE_NAME)
+    if os.path.isfile(path):
+        os.remove(path)
+
+
+def _fail(message: str) -> None:
+    print(message, file=sys.stderr)
+    _summary(message)
+    sys.exit(1)
+
+
+def main(argv: list[str]) -> None:
+    if len(argv) != 2:
+        _fail("usage: composites.py preflight|read-primary|next|finish|cleanup")
+    command = argv[1]
+    commands = {
+        "preflight": _cmd_preflight,
+        "read-primary": _cmd_read_primary,
+        "next": _cmd_next,
+        "finish": _cmd_finish,
+        "cleanup": _cmd_cleanup,
+    }
+    if command not in commands:
+        _fail(f"unknown command: {command}")
+    try:
+        commands[command]()
+    except (WalkError, ParseError) as exc:
+        _fail(str(exc))
+
+
+if __name__ == "__main__":
+    main(sys.argv)

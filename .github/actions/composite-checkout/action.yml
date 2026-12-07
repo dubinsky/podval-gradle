@@ -1,0 +1,237 @@
+name: Composite checkout
+description: Check out a repository and its includeBuild dependencies from .podval/composites.yml.
+
+inputs:
+  mode:
+    description: auto, pins, branch, or weekly.
+    required: false
+    default: auto
+  repository:
+    description: Primary owner/name. Ignored for pull_request.
+    required: false
+    default: ${{ github.repository }}
+  ref:
+    description: >-
+      Primary git ref. Empty means the event SHA. A weekly job passes master only when
+      repository is not github.repository.
+    required: false
+    default: ""
+  branch:
+    description: Join key override. Empty means head_ref or ref_name. Ignored in pins and weekly.
+    required: false
+    default: ""
+  token:
+    description: Passed to actions/checkout. Not used for ls-remote.
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  working-directory:
+    description: self, relative to GITHUB_WORKSPACE.
+    value: ${{ steps.finish.outputs.working-directory }}
+  mode:
+    description: pins, branch, or weekly.
+    value: ${{ steps.finish.outputs.mode }}
+  checked-out:
+    description: owner/name, SHA, and path, primary first.
+    value: ${{ steps.finish.outputs.checked-out }}
+  joined:
+    description: Repositories checked out because the join key matched.
+    value: ${{ steps.finish.outputs.joined }}
+
+runs:
+  using: composite
+  steps:
+    - name: Preflight
+      id: preflight
+      shell: bash
+      env:
+        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        INPUT_MODE: ${{ inputs.mode }}
+        INPUT_REPOSITORY: ${{ inputs.repository }}
+        INPUT_REF: ${{ inputs.ref }}
+        INPUT_BRANCH: ${{ inputs.branch }}
+        PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+      run: python3 "${{ github.action_path }}/composites.py" preflight
+
+    - name: Check out primary scratch
+      uses: actions/checkout@v6
+      with:
+        repository: ${{ steps.preflight.outputs.primary-repository }}
+        ref: ${{ steps.preflight.outputs.primary-sha }}
+        path: .podval-scratch
+        fetch-depth: 1
+        submodules: false
+        persist-credentials: true
+        token: ${{ inputs.token }}
+
+    - name: Read primary manifest
+      id: manifest
+      shell: bash
+      env:
+        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      run: python3 "${{ github.action_path }}/composites.py" read-primary
+
+    # A leftover second tree with the same coordinates is a second Gradle build.
+    - name: Delete scratch checkout
+      if: always()
+      shell: bash
+      run: rm -rf -- "$GITHUB_WORKSPACE/.podval-scratch"
+
+    - name: Check out primary
+      uses: actions/checkout@v6
+      with:
+        repository: ${{ steps.preflight.outputs.primary-repository }}
+        ref: ${{ steps.preflight.outputs.primary-sha }}
+        path: ${{ steps.manifest.outputs.self }}
+        fetch-depth: 1
+        submodules: false
+        persist-credentials: true
+        token: ${{ inputs.token }}
+
+    # composite uses cannot loop
+    - name: Next checkout 1
+      id: next1
+      shell: bash
+      env:
+        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      run: python3 "${{ github.action_path }}/composites.py" next
+
+    - name: Check out dependency 1
+      if: success() && steps.next1.outputs.continue == 'true'
+      uses: actions/checkout@v6
+      with:
+        repository: ${{ steps.next1.outputs.repository }}
+        ref: ${{ steps.next1.outputs.sha }}
+        path: ${{ steps.next1.outputs.path }}
+        fetch-depth: 1
+        submodules: false
+        persist-credentials: true
+        token: ${{ inputs.token }}
+
+    - name: Next checkout 2
+      id: next2
+      shell: bash
+      env:
+        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      run: python3 "${{ github.action_path }}/composites.py" next
+
+    - name: Check out dependency 2
+      if: success() && steps.next2.outputs.continue == 'true'
+      uses: actions/checkout@v6
+      with:
+        repository: ${{ steps.next2.outputs.repository }}
+        ref: ${{ steps.next2.outputs.sha }}
+        path: ${{ steps.next2.outputs.path }}
+        fetch-depth: 1
+        submodules: false
+        persist-credentials: true
+        token: ${{ inputs.token }}
+
+    - name: Next checkout 3
+      id: next3
+      shell: bash
+      env:
+        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      run: python3 "${{ github.action_path }}/composites.py" next
+
+    - name: Check out dependency 3
+      if: success() && steps.next3.outputs.continue == 'true'
+      uses: actions/checkout@v6
+      with:
+        repository: ${{ steps.next3.outputs.repository }}
+        ref: ${{ steps.next3.outputs.sha }}
+        path: ${{ steps.next3.outputs.path }}
+        fetch-depth: 1
+        submodules: false
+        persist-credentials: true
+        token: ${{ inputs.token }}
+
+    - name: Next checkout 4
+      id: next4
+      shell: bash
+      env:
+        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      run: python3 "${{ github.action_path }}/composites.py" next
+
+    - name: Check out dependency 4
+      if: success() && steps.next4.outputs.continue == 'true'
+      uses: actions/checkout@v6
+      with:
+        repository: ${{ steps.next4.outputs.repository }}
+        ref: ${{ steps.next4.outputs.sha }}
+        path: ${{ steps.next4.outputs.path }}
+        fetch-depth: 1
+        submodules: false
+        persist-credentials: true
+        token: ${{ inputs.token }}
+
+    - name: Next checkout 5
+      id: next5
+      shell: bash
+      env:
+        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      run: python3 "${{ github.action_path }}/composites.py" next
+
+    - name: Check out dependency 5
+      if: success() && steps.next5.outputs.continue == 'true'
+      uses: actions/checkout@v6
+      with:
+        repository: ${{ steps.next5.outputs.repository }}
+        ref: ${{ steps.next5.outputs.sha }}
+        path: ${{ steps.next5.outputs.path }}
+        fetch-depth: 1
+        submodules: false
+        persist-credentials: true
+        token: ${{ inputs.token }}
+
+    - name: Next checkout 6
+      id: next6
+      shell: bash
+      env:
+        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      run: python3 "${{ github.action_path }}/composites.py" next
+
+    - name: Check out dependency 6
+      if: success() && steps.next6.outputs.continue == 'true'
+      uses: actions/checkout@v6
+      with:
+        repository: ${{ steps.next6.outputs.repository }}
+        ref: ${{ steps.next6.outputs.sha }}
+        path: ${{ steps.next6.outputs.path }}
+        fetch-depth: 1
+        submodules: false
+        persist-credentials: true
+        token: ${{ inputs.token }}
+
+    - name: Next checkout 7
+      id: next7
+      shell: bash
+      env:
+        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      run: python3 "${{ github.action_path }}/composites.py" next
+
+    - name: Check out dependency 7
+      if: success() && steps.next7.outputs.continue == 'true'
+      uses: actions/checkout@v6
+      with:
+        repository: ${{ steps.next7.outputs.repository }}
+        ref: ${{ steps.next7.outputs.sha }}
+        path: ${{ steps.next7.outputs.path }}
+        fetch-depth: 1
+        submodules: false
+        persist-credentials: true
+        token: ${{ inputs.token }}
+
+    - name: Publish outputs
+      id: finish
+      shell: bash
+      env:
+        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      run: python3 "${{ github.action_path }}/composites.py" finish
+
+    - name: Delete walk state
+      if: always()
+      shell: bash
+      run: python3 "${{ github.action_path }}/composites.py" cleanup
