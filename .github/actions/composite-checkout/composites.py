@@ -237,7 +237,8 @@ def _validate_manifest(repo: str, self_path: str, includes: list[dict[str, str]]
         _validate_repo(include_repo)
         _validate_path(include_path)
         if include_property is not None:
-            _validate_property(include_property)
+            if len(include_property) > 64 or not _PROPERTY.fullmatch(include_property):
+                raise ParseError(f"invalid property: {include_property}")
         if include_repo == repo:
             raise ParseError(f"includes repo equals repo: {include_repo}")
         if include_path == self_path:
@@ -260,11 +261,6 @@ def _validate_repo(repo: str) -> None:
     parts = repo.split("/")
     if len(parts) != 2 or parts[0] not in OWNERS or not _NAME.fullmatch(parts[1]):
         raise ParseError(f"invalid repo: {repo}")
-
-
-def _validate_property(value: str) -> None:
-    if len(value) > 64 or not _PROPERTY.fullmatch(value):
-        raise ParseError(f"invalid property: {value}")
 
 
 def _validate_path(path: str) -> None:
