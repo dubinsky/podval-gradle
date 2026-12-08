@@ -1,0 +1,512 @@
+# Drift alarm for master composite builds. Not the pull-request gate.
+# Status is append-only marker comments. The issue body is fixed and is not the record.
+# A green public run does not close the issue while an infra marker is missing.
+name: Composite integration
+
+on:
+  schedule:
+    - cron: "0 12 * * 2"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: composite-integration
+  cancel-in-progress: true
+
+jobs:
+  public:
+    name: ${{ matrix.id }}
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ matrix.timeout }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: podval-gradle
+            repository: dubinsky/podval-gradle
+            timeout: 45
+            kind: build
+            production: false
+            playwright: false
+          - id: xml
+            repository: dubinsky/xml
+            timeout: 45
+            kind: build
+            production: false
+            playwright: false
+          - id: site-publisher
+            repository: dubinsky/site-publisher
+            timeout: 60
+            kind: build
+            production: false
+            playwright: false
+          - id: scalajs-gradle
+            repository: dubinsky/scalajs-gradle
+            timeout: 60
+            kind: build
+            production: false
+            playwright: false
+          - id: pulumi
+            repository: dubinsky/pulumi
+            timeout: 60
+            kind: pulumi
+            production: false
+            playwright: false
+          # No clang install. cross-compile-example has no toolchain step yet.
+          - id: cross-compile-example
+            repository: dubinsky/cross-compile-example
+            timeout: 60
+            kind: build
+            production: false
+            playwright: false
+          - id: gphoto-sync
+            repository: dubinsky/gphoto-sync
+            timeout: 45
+            kind: build
+            production: false
+            playwright: false
+          - id: opentorah
+            repository: opentorah/opentorah
+            timeout: 60
+            kind: build
+            production: false
+            playwright: false
+          - id: opentorah-docs
+            repository: opentorah/opentorah
+            timeout: 120
+            kind: docs
+            production: true
+            playwright: true
+          - id: dub-podval-org
+            repository: dubinsky/dubinsky
+            timeout: 120
+            kind: site
+            production: true
+            playwright: true
+          - id: www-podval-org
+            repository: dubinsky/www.podval.org
+            timeout: 120
+            kind: site
+            production: true
+            playwright: true
+          - id: alter-rebbe
+            repository: opentorah/alter-rebbe.org
+            timeout: 120
+            kind: site
+            production: true
+            playwright: true
+          - id: chumashquestions
+            repository: opentorah/chumashquestions.org
+            timeout: 120
+            kind: chumash
+            production: true
+            playwright: true
+          - id: mathworlds
+            repository: cognomath/mathworlds-site
+            timeout: 120
+            kind: site
+            production: false
+            playwright: true
+    steps:
+      - name: Check out composite
+        id: composites
+        if: ${{ matrix.id != 'podval-gradle' }}
+        uses: dubinsky/podval-gradle/.github/actions/composite-checkout@f2773d7c648fc432d98ac7c3baec6461c4de177c
+        with:
+          mode: weekly
+          repository: ${{ matrix.repository }}
+          ref: master
+
+      - name: Check out composite
+        id: composites-self
+        if: ${{ matrix.id == 'podval-gradle' }}
+        uses: dubinsky/podval-gradle/.github/actions/composite-checkout@f2773d7c648fc432d98ac7c3baec6461c4de177c
+        with:
+          mode: weekly
+          repository: ${{ matrix.repository }}
+
+      - name: Set up Java 25
+        if: ${{ success() }}
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Set up Gradle
+        if: ${{ success() }}
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Build
+        if: ${{ success() && (matrix.kind == 'build' || matrix.kind == 'pulumi') }}
+        working-directory: ${{ steps.composites.outputs.working-directory || steps.composites-self.outputs.working-directory }}
+        run: ./gradlew build
+
+      - name: Compile the sample
+        if: ${{ success() && matrix.kind == 'pulumi' }}
+        working-directory: ${{ steps.composites.outputs.working-directory || steps.composites-self.outputs.working-directory }}
+        run: ./gradlew -p domain-infra/besom compileScala
+
+      - name: Test
+        if: ${{ success() && matrix.kind == 'chumash' }}
+        working-directory: ${{ steps.composites.outputs.working-directory || steps.composites-self.outputs.working-directory }}
+        run: ./gradlew --no-daemon test
+
+      - name: Cache Playwright browsers
+        if: ${{ success() && matrix.playwright }}
+        uses: actions/cache@v4
+        with:
+          path: ~/.gradle/ms-playwright
+          key: playwright-${{ runner.os }}-ms-playwright
+
+      - name: Generate docs site
+        if: ${{ success() && matrix.kind == 'docs' }}
+        working-directory: ${{ steps.composites.outputs.working-directory || steps.composites-self.outputs.working-directory }}
+        env:
+          SITE_PUBLISHER_PRODUCTION: "true"
+        run: ./gradlew --no-daemon :docs:generateSite
+
+      - name: Generate site
+        if: ${{ success() && (matrix.kind == 'site' || matrix.kind == 'chumash') && matrix.production }}
+        working-directory: ${{ steps.composites.outputs.working-directory || steps.composites-self.outputs.working-directory }}
+        env:
+          SITE_PUBLISHER_PRODUCTION: "true"
+        run: ./gradlew --no-daemon generateSite
+
+      - name: Generate site
+        if: ${{ success() && matrix.kind == 'site' && !matrix.production }}
+        working-directory: ${{ steps.composites.outputs.working-directory || steps.composites-self.outputs.working-directory }}
+        run: ./gradlew --no-daemon generateSite
+
+      - name: Record checkout
+        if: ${{ always() && !cancelled() }}
+        env:
+          CHECKED_OUT: ${{ steps.composites.outputs.checked-out || steps.composites-self.outputs.checked-out }}
+        run: |
+          set -euo pipefail
+          mkdir -p composite-record
+          if [[ -n "${CHECKED_OUT-}" ]]; then
+            printf '%s\n' "$CHECKED_OUT" > composite-record/checked-out.txt
+          else
+            printf '%s\n' checkout-failed > composite-record/checked-out.txt
+          fi
+
+      - name: Upload checkout record
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: composite-record-${{ matrix.id }}
+          path: composite-record/checked-out.txt
+          if-no-files-found: error
+          retention-days: 5
+
+  report:
+    name: Report
+    needs: public
+    if: ${{ always() && !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download composite records
+        uses: actions/download-artifact@v4
+        with:
+          pattern: composite-record-*
+          path: composite-records
+          merge-multiple: false
+
+      - name: Report composite drift
+        if: ${{ always() && !cancelled() }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          import subprocess
+          import sys
+          import tempfile
+
+          REPO = "dubinsky/podval-gradle"
+          TITLE = "Composite build drift"
+          BODY = (
+              "Weekly composite status is the latest comment for each marker on a UTC date.\n"
+              "Markers: public, podval-infra, opentorah-infra, cognomath-infra.\n"
+              "This body is not the status record.\n"
+          )
+          MARKERS = ("public", "podval-infra", "opentorah-infra", "cognomath-infra")
+          JOBS = (
+              "podval-gradle",
+              "xml",
+              "site-publisher",
+              "scalajs-gradle",
+              "pulumi",
+              "cross-compile-example",
+              "gphoto-sync",
+              "opentorah",
+              "opentorah-docs",
+              "dub-podval-org",
+              "www-podval-org",
+              "alter-rebbe",
+              "chumashquestions",
+              "mathworlds",
+          )
+          MARKER_RE = re.compile(
+              r"^<!-- marker (public|podval-infra|opentorah-infra|cognomath-infra) "
+              r"date=(\d{4}-\d{2}-\d{2}) status=(ok|fail) run=\S+ -->$"
+          )
+          CLOSE_COMMENT = "Composite build is green on the latest run. Closing automatically."
+          RECORD_DIR = "composite-records"
+
+
+          def run(args, check=True):
+              result = subprocess.run(args, text=True, capture_output=True)
+              if check and result.returncode != 0:
+                  sys.stderr.write(result.stderr)
+                  sys.stderr.write(result.stdout)
+                  raise SystemExit(result.returncode)
+              return result
+
+
+          def gh_json(args):
+              result = run(["gh", *args])
+              if not result.stdout.strip():
+                  return None
+              return json.loads(result.stdout)
+
+
+          def list_open_numbers():
+              data = gh_json([
+                  "issue", "list",
+                  "--repo", REPO,
+                  "--state", "open",
+                  "--limit", "50",
+                  "--json", "number,title",
+              ]) or []
+              numbers = [item["number"] for item in data if item.get("title") == TITLE]
+              numbers.sort()
+              return numbers
+
+
+          def dedupe(numbers):
+              if not numbers:
+                  return None
+              keep = numbers[0]
+              for number in numbers[1:]:
+                  # Closing comment is not a marker. Do not edit either issue body.
+                  run([
+                      "gh", "issue", "close", str(number),
+                      "--repo", REPO,
+                      "--duplicate-of", str(keep),
+                  ])
+              return keep
+
+
+          def fetch_comments(number):
+              pages = gh_json([
+                  "api", "--paginate", "--slurp",
+                  f"repos/{REPO}/issues/{number}/comments?per_page=100",
+              ]) or []
+              comments = []
+              for page in pages:
+                  if isinstance(page, list):
+                      comments.extend(page)
+                  elif isinstance(page, dict) and "body" in page:
+                      comments.append(page)
+              return comments
+
+
+          def comment_present(comments, marker):
+              for comment in comments:
+                  body = comment.get("body") or ""
+                  first = body.splitlines()[0] if body else ""
+                  if first == marker:
+                      return True
+              return False
+
+
+          def latest_today(comments, today):
+              ordered = sorted(comments, key=lambda c: (c.get("created_at") or "", c.get("id") or 0))
+              latest = {}
+              for comment in ordered:
+                  body = comment.get("body") or ""
+                  first = body.splitlines()[0] if body else ""
+                  match = MARKER_RE.match(first)
+                  if not match:
+                      continue
+                  name, date, status = match.group(1), match.group(2), match.group(3)
+                  if date != today:
+                      continue
+                  latest[name] = status
+              return latest
+
+
+          def all_ok(latest):
+              return all(latest.get(name) == "ok" for name in MARKERS)
+
+
+          def any_fail(latest):
+              return any(status == "fail" for status in latest.values())
+
+
+          def issue_state(number):
+              data = gh_json(["issue", "view", str(number), "--repo", REPO, "--json", "state"])
+              return (data.get("state") or "").upper()
+
+
+          def post_comment(number, body):
+              with tempfile.NamedTemporaryFile("w", encoding="utf-8", delete=False) as handle:
+                  handle.write(body)
+                  path = handle.name
+              try:
+                  run(["gh", "issue", "comment", str(number), "--repo", REPO, "--body-file", path])
+              finally:
+                  os.remove(path)
+
+
+          def create_issue():
+              with tempfile.NamedTemporaryFile("w", encoding="utf-8", delete=False) as handle:
+                  handle.write(BODY)
+                  path = handle.name
+              try:
+                  result = run([
+                      "gh", "issue", "create",
+                      "--repo", REPO,
+                      "--title", TITLE,
+                      "--body-file", path,
+                  ])
+              finally:
+                  os.remove(path)
+              return result.stdout.strip()
+
+
+          def checkout_lines(job_name):
+              path = os.path.join(RECORD_DIR, f"composite-record-{job_name}", "checked-out.txt")
+              if not os.path.isfile(path):
+                  return "checkout-failed"
+              with open(path, encoding="utf-8") as handle:
+                  text = handle.read().strip()
+              if not text:
+                  return "checkout-failed"
+              return text
+
+
+          def job_map(jobs):
+              found = {}
+              for job in jobs:
+                  name = job.get("name")
+                  if name not in JOBS:
+                      continue
+                  previous = found.get(name)
+                  if previous is None or (job.get("id") or 0) >= (previous.get("id") or 0):
+                      found[name] = job
+              return found
+
+
+          def public_status(found):
+              if len(found) != len(JOBS):
+                  return "fail"
+              for name in JOBS:
+                  if found[name].get("conclusion") != "success":
+                      return "fail"
+              return "ok"
+
+
+          def section(status, date, run_url, found):
+              # Checkout lines come from composite-record artifacts. The jobs API has no SHAs.
+              lines = [
+                  f"<!-- marker public date={date} status={status} run={run_url} -->",
+                  "",
+                  "## public",
+                  "",
+              ]
+              for name in JOBS:
+                  job = found.get(name)
+                  conclusion = (job or {}).get("conclusion") or "missing"
+                  job_url = (job or {}).get("html_url") or run_url
+                  lines.append(f"### {name}")
+                  lines.append(f"conclusion: {conclusion}")
+                  lines.append(f"run: {job_url}")
+                  lines.append(checkout_lines(name))
+                  lines.append("")
+              return "\n".join(lines).rstrip() + "\n"
+
+
+          def flatten_jobs(pages):
+              jobs = []
+              for page in pages or []:
+                  if isinstance(page, dict):
+                      jobs.extend(page.get("jobs") or [])
+                  elif isinstance(page, list):
+                      jobs.extend(page)
+              return jobs
+
+
+          def main():
+              repository = os.environ["GITHUB_REPOSITORY"]
+              run_id = os.environ["GITHUB_RUN_ID"]
+              run_url = f"https://github.com/{repository}/actions/runs/{run_id}"
+              run_info = gh_json(["api", f"repos/{repository}/actions/runs/{run_id}"]) or {}
+              started = run_info.get("run_started_at") or ""
+              if len(started) < 10 or started[4] != "-" or started[7] != "-":
+                  sys.stderr.write("missing run_started_at\n")
+                  raise SystemExit(1)
+              today = started[:10]
+              pages = gh_json([
+                  "api", "--paginate", "--slurp",
+                  f"repos/{repository}/actions/runs/{run_id}/jobs?per_page=100",
+              ])
+              found = job_map(flatten_jobs(pages))
+              status = public_status(found)
+              marker = f"<!-- marker public date={today} status={status} run={run_url} -->"
+              body = section(status, today, run_url, found)
+
+              number = dedupe(list_open_numbers())
+              if number is None:
+                  if status == "ok":
+                      print("Public legs are green and no drift issue is open. Not opening one.")
+                      return
+                  create_issue()
+                  number = dedupe(list_open_numbers())
+                  if number is None:
+                      sys.stderr.write("drift issue was not created\n")
+                      raise SystemExit(1)
+
+              posted = False
+              for _ in range(5):
+                  post_comment(number, body)
+                  comments = fetch_comments(number)
+                  if comment_present(comments, marker):
+                      posted = True
+                      break
+              if not posted:
+                  sys.stderr.write("status comment is absent after five posts\n")
+                  raise SystemExit(1)
+
+              comments = fetch_comments(number)
+              latest = latest_today(comments, today)
+              if all_ok(latest):
+                  comments = fetch_comments(number)
+                  latest = latest_today(comments, today)
+                  if all_ok(latest) and issue_state(number) == "OPEN":
+                      run([
+                          "gh", "issue", "close", str(number),
+                          "--repo", REPO,
+                          "--comment", CLOSE_COMMENT,
+                      ])
+                  comments = fetch_comments(number)
+                  latest = latest_today(comments, today)
+
+              # One repair. A missing infra marker is not a fail and does not close the issue.
+              if any_fail(latest) and issue_state(number) == "CLOSED":
+                  run(["gh", "issue", "reopen", str(number), "--repo", REPO])
+
+              print(f"status={status} date={today} issue={number}")
+
+
+          if __name__ == "__main__":
+              main()
+          PY
+
