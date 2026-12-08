@@ -19,8 +19,9 @@ ROOTS = ("Podval", "OpenTorah", "CognoMath")
 _NAME = re.compile(r"[A-Za-z0-9._-]+")
 _KEY = re.compile(r"[A-Za-z][A-Za-z0-9_-]*")
 _SHA = re.compile(r"[0-9a-fA-F]{40}")
+_PROPERTY = re.compile(r"[A-Za-z][A-Za-z0-9]*Dir")
 TOP_KEYS = ("repo", "self", "includes")
-INCLUDE_KEYS = ("repo", "path")
+INCLUDE_KEYS = ("repo", "path", "property")
 CHECKOUT_CAP = 8
 STATE_NAME = "podval-composite-checkout.json"
 
@@ -45,6 +46,7 @@ class WalkError(Exception):
 class Include:
     repo: str
     path: str
+    property: str | None = None
 
 
 @dataclass
@@ -226,12 +228,16 @@ def _validate_manifest(repo: str, self_path: str, includes: list[dict[str, str]]
     _validate_path(self_path)
     seen_repos: set[str] = set()
     seen_paths: set[str] = set()
+    seen_properties: set[str] = set()
     parsed: list[Include] = []
     for item in includes:
         include_repo = item["repo"]
         include_path = item["path"]
+        include_property = item.get("property")
         _validate_repo(include_repo)
         _validate_path(include_path)
+        if include_property is not None:
+            _validate_property(include_property)
         if include_repo == repo:
             raise ParseError(f"includes repo equals repo: {include_repo}")
         if include_path == self_path:
@@ -240,9 +246,13 @@ def _validate_manifest(repo: str, self_path: str, includes: list[dict[str, str]]
             raise ParseError(f"duplicate repo: {include_repo}")
         if include_path in seen_paths:
             raise ParseError(f"duplicate path: {include_path}")
+        if include_property is not None and include_property in seen_properties:
+            raise ParseError(f"duplicate property: {include_property}")
         seen_repos.add(include_repo)
         seen_paths.add(include_path)
-        parsed.append(Include(include_repo, include_path))
+        if include_property is not None:
+            seen_properties.add(include_property)
+        parsed.append(Include(include_repo, include_path, property=include_property))
     return Manifest(repo, self_path, parsed)
 
 
@@ -250,6 +260,11 @@ def _validate_repo(repo: str) -> None:
     parts = repo.split("/")
     if len(parts) != 2 or parts[0] not in OWNERS or not _NAME.fullmatch(parts[1]):
         raise ParseError(f"invalid repo: {repo}")
+
+
+def _validate_property(value: str) -> None:
+    if len(value) > 64 or not _PROPERTY.fullmatch(value):
+        raise ParseError(f"invalid property: {value}")
 
 
 def _validate_path(path: str) -> None:

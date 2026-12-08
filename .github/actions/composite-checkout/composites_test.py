@@ -546,6 +546,89 @@ class WalkerTest(unittest.TestCase):
             composites.parse_manifest(text)
         self.assertIn(XML, str(caught.exception))
 
+    def test_include_property_is_accepted(self):
+        without = render(OP, [PG])
+        with_property = (
+            f"repo: {OP}\n"
+            f"self: {PATH[OP]}\n"
+            "includes:\n"
+            f"  - repo: {PG}\n"
+            f"    path: {PATH[PG]}\n"
+            "    property: podvalGradleDir\n"
+        )
+        parsed = composites.parse_manifest(with_property)
+        self.assertEqual(parsed.includes[0].repo, PG)
+        self.assertEqual(parsed.includes[0].path, PATH[PG])
+        self.assertEqual(parsed.includes[0].property, "podvalGradleDir")
+        self.assertIsNone(composites.parse_manifest(without).includes[0].property)
+
+        def walked(text: str):
+            plan = composites.walk(
+                primary_repo=OP,
+                manifests={OP: text, PG: render(PG, [])},
+                ls_remote=Fake({PG: hx(4)}),
+                mode="branch",
+                primary_sha=hx(1),
+                join_key="feature-x",
+                default_branch="master",
+            )
+            return [(item.repo, item.sha, item.path) for item in plan.checkouts]
+
+        expected = [(OP, hx(1), PATH[OP]), (PG, hx(4), PATH[PG])]
+        self.assertEqual(walked(with_property), expected)
+        self.assertEqual(walked(without), expected)
+
+    def test_invalid_property_is_a_parse_error(self):
+        long_name = "A" * 62 + "Dir"
+        self.assertGreater(len(long_name), 64)
+        for value in (
+            "../podval-gradle",
+            "podval-gradle",
+            "xml.Dir",
+            "Dir",
+            "1podvalGradleDir",
+            long_name,
+        ):
+            text = "\n".join(
+                [
+                    f"repo: {OP}",
+                    f"self: {PATH[OP]}",
+                    "includes:",
+                    f"  - repo: {PG}",
+                    f"    path: {PATH[PG]}",
+                    f"    property: {value}",
+                    "",
+                ]
+            )
+            with self.assertRaises(composites.ParseError) as caught:
+                composites.parse_manifest(text)
+            self.assertEqual(str(caught.exception), f"invalid property: {value}")
+
+    def test_duplicate_property_is_a_parse_error(self):
+        text = "\n".join(
+            [
+                f"repo: {OP}",
+                f"self: {PATH[OP]}",
+                "includes:",
+                f"  - repo: {PG}",
+                f"    path: {PATH[PG]}",
+                "    property: podvalGradleDir",
+                f"  - repo: {XML}",
+                f"    path: {PATH[XML]}",
+                "    property: podvalGradleDir",
+                "",
+            ]
+        )
+        with self.assertRaises(composites.ParseError) as caught:
+            composites.parse_manifest(text)
+        self.assertEqual(str(caught.exception), "duplicate property: podvalGradleDir")
+
+    def test_top_level_property_is_rejected(self):
+        text = f"repo: {PG}\nself: {PATH[PG]}\nproperty: podvalGradleDir\nincludes: []\n"
+        with self.assertRaises(composites.ParseError) as caught:
+            composites.parse_manifest(text)
+        self.assertEqual(str(caught.exception), "unknown key: property")
+
     def test_owner_outside_allowlist_is_a_parse_error(self):
         text = "repo: evil/xml\nself: Podval/xml\nincludes: []\n"
         with self.assertRaises(composites.ParseError) as caught:
@@ -602,6 +685,17 @@ class WalkerTest(unittest.TestCase):
         for text in samples:
             with self.assertRaises(composites.ParseError):
                 composites.parse_manifest(text)
+        include_note = (
+            f"repo: {XML}\n"
+            f"self: {PATH[XML]}\n"
+            "includes:\n"
+            f"  - repo: {PG}\n"
+            f"    path: {PATH[PG]}\n"
+            "    note: extra\n"
+        )
+        with self.assertRaises(composites.ParseError) as caught:
+            composites.parse_manifest(include_note)
+        self.assertEqual(str(caught.exception), "unknown key: note")
 
     def test_design_example_parses(self):
         text = """\
