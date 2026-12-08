@@ -249,6 +249,22 @@ class WalkerTest(unittest.TestCase):
             self.assertEqual(plan.joined, [])
             self.assertEqual(fake.calls, [], join)
 
+    def test_empty_join_key_is_not_pins(self):
+        for default in ("", "master"):
+            fake = Fake({XML: hx(4), SP: hx(5), PG: hx(6)})
+            with self.assertRaises(composites.WalkError) as caught:
+                composites.walk(
+                    primary_repo=OP,
+                    manifests=closure(),
+                    ls_remote=fake,
+                    mode="branch",
+                    primary_sha=hx(1),
+                    join_key="",
+                    default_branch=default,
+                )
+            self.assertEqual(str(caught.exception), "join key is empty")
+            self.assertEqual(fake.calls, [])
+
     def test_explicit_pins_does_not_call_ls_remote(self):
         fake = Fake({XML: hx(4), SP: hx(5), PG: hx(6)})
         plan = composites.walk(
@@ -301,6 +317,44 @@ class WalkerTest(unittest.TestCase):
         xml_paths = [item.path for item in caught.exception.checkouts if item.repo == XML]
         self.assertEqual(xml_paths, ["Podval/xml"])
         self.assertNotIn("Podval/other", [item.path for item in caught.exception.checkouts])
+
+    def test_path_taken_by_another_repo_fails_before_ls_remote(self):
+        primary = hx(1)
+        xml_sha = hx(7)
+        sp_sha = hx(8)
+        manifests = {
+            OP: render(OP, [XML, SP]),
+            XML: render(XML, []),
+            SP: "\n".join(
+                [
+                    f"repo: {SP}",
+                    f"self: {PATH[SP]}",
+                    "includes:",
+                    f"  - repo: {PG}",
+                    f"    path: {PATH[XML]}",
+                    "",
+                ]
+            ),
+        }
+        fake = Fake({XML: xml_sha, SP: sp_sha, PG: hx(9)})
+        with self.assertRaises(composites.WalkError) as caught:
+            composites.walk(
+                primary_repo=OP,
+                manifests=manifests,
+                ls_remote=fake,
+                mode="branch",
+                primary_sha=primary,
+                join_key="feature-x",
+                default_branch="master",
+            )
+        message = str(caught.exception)
+        self.assertIn(XML, message)
+        self.assertIn(PG, message)
+        self.assertIn(PATH[XML], message)
+        self.assertIn(xml_sha, message)
+        self.assertIn(sp_sha, message)
+        self.assertNotIn(PG, [item.repo for item in caught.exception.checkouts])
+        self.assertNotIn(PG, [repo for repo, _branch in fake.calls])
 
     def test_self_path_mismatch_names_both_and_does_not_move(self):
         parent = hx(1)
@@ -788,6 +842,31 @@ class ActionHelperTest(unittest.TestCase):
         self.assertEqual(master["primary_sha"], hx(7))
         self.assertEqual(feature["mode"], "branch")
         self.assertEqual(feature["join_key"], "feature-x")
+        self.assertEqual(calls, [])
+
+    def test_preflight_empty_join_key_is_not_pins(self):
+        calls = []
+
+        def ls_remote(repo, branch):
+            calls.append((repo, branch))
+            return hx(4)
+
+        for default in ("", "master"):
+            with tempfile.TemporaryDirectory() as workspace:
+                with self.assertRaises(composites.WalkError) as caught:
+                    composites.preflight(
+                        _env(
+                            workspace,
+                            event="push",
+                            mode="branch",
+                            repository=PG,
+                            sha=hx(7),
+                            ref_name="",
+                            default_branch=default,
+                        ),
+                        ls_remote,
+                    )
+            self.assertEqual(str(caught.exception), "join key is empty")
         self.assertEqual(calls, [])
 
     def test_repository_manifest_parses(self):

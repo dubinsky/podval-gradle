@@ -91,6 +91,7 @@ class State:
     pending: Pending | None = None
     done: bool = False
     checkout_count: int = 0
+    paths: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass
@@ -99,9 +100,6 @@ class Plan:
     join_key: str
     checkouts: list[Checkout]
     joined: list[str]
-
-    def lines(self) -> list[str]:
-        return [f"{item.repo}\t{item.sha}\t{item.path}" for item in self.checkouts]
 
 
 def parse_manifest(text: str) -> Manifest:
@@ -313,7 +311,8 @@ def effective_mode(mode: str, join_key: str, default_branch: str) -> str:
     if mode == "pins":
         return "pins"
     # Literal master is never a join key, even when the default-branch field is empty.
-    if join_key == "master" or join_key == default_branch:
+    # An empty join key is not equal to an empty default branch.
+    if join_key and (join_key == "master" or join_key == default_branch):
         return "pins"
     return "branch"
 
@@ -379,6 +378,7 @@ def _missing(repo: str, branch: str, sha: str) -> str:
 def init_state(manifest: Manifest, primary_sha: str, mode: str, join_key: str) -> State:
     state = State(mode=mode, join_key=join_key, self_path=manifest.self_path, checkout_count=1)
     state.visited[manifest.repo] = {"path": manifest.self_path, "sha": primary_sha}
+    state.paths[manifest.self_path] = manifest.repo
     state.checkouts.append(Checkout(manifest.repo, primary_sha, manifest.self_path))
     for include in manifest.includes:
         state.queue.append(Edge(include.repo, include.path, primary_sha, manifest.repo))
@@ -421,6 +421,15 @@ def advance(state: State, load, ls_remote, cap: int | None = None, schedule: boo
                     state.checkouts,
                 )
             continue
+        owner = state.paths.get(edge.path)
+        if owner is not None and owner != edge.repo:
+            visited = state.visited[owner]
+            raise WalkError(
+                "path conflict: "
+                f"{owner} {visited['path']} at {visited['sha']} vs "
+                f"{edge.repo} {edge.path} at {edge.declared_sha}",
+                state.checkouts,
+            )
         if state.mode == "pins":
             continue
         branch = "master" if state.mode == "weekly" else state.join_key
@@ -436,6 +445,7 @@ def advance(state: State, load, ls_remote, cap: int | None = None, schedule: boo
             raise WalkError("refusing a 9th repository checkout", state.checkouts)
         state.checkout_count += 1
         state.visited[edge.repo] = {"path": edge.path, "sha": sha}
+        state.paths[edge.path] = edge.repo
         checkout = Checkout(edge.repo, sha, edge.path)
         state.checkouts.append(checkout)
         state.joined.append(edge.repo)
@@ -609,6 +619,7 @@ def _load_walk_state(payload: dict) -> State:
         pending=Pending(**pending) if pending else None,
         done=payload["done"],
         checkout_count=payload["checkout_count"],
+        paths=dict(payload.get("paths") or {}),
     )
 
 
@@ -672,8 +683,6 @@ def _cmd_preflight() -> None:
     _write_state({"phase": "preflight", **partial})
     _output("primary-repository", partial["primary_repo"])
     _output("primary-sha", partial["primary_sha"])
-    _output("mode", partial["mode"])
-    _output("join-key", partial["join_key"])
 
 
 def _cmd_read_primary() -> None:
@@ -715,9 +724,7 @@ def _cmd_next() -> None:
 def _cmd_finish() -> None:
     state = _load_walk_state(_read_state())
     # The last checkout's manifest is read here. A further repository would be a 9th slot.
-    checkout = advance(state, _workspace_manifest, git_ls_remote, cap=CHECKOUT_CAP, schedule=False)
-    if checkout is not None:
-        raise WalkError("refusing a 9th repository checkout", state.checkouts)
+    advance(state, _workspace_manifest, git_ls_remote, cap=CHECKOUT_CAP, schedule=False)
     _write_state(_dump_state(state))
     _publish(state)
 
