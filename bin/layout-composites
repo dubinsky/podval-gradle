@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 # Do not guess clone paths.
+# Listing Build bld-20261208-ec2ee3d6-f906-49b4-955f-381d0594f46d cloned the closure
+# under /agent/repos. A later Build runs this script from the podval-gradle checkout,
+# and HOME (/home/ubuntu) does not contain those clones, so /agent is searched too.
 set -euo pipefail
 unset CDPATH
 
@@ -46,7 +49,70 @@ normalize_origin() {
   return 1
 }
 
-print_layout() {
+# Lexical normalization. Do not realpath: a symlink the agent will not cd into is not a hit.
+normpath() {
+  local path="$1"
+  local absolute=0
+  local -a stack=()
+  local seg rest
+  [[ "$path" == /* ]] && absolute=1
+  rest="$path"
+  while [[ -n "$rest" ]]; do
+    seg="${rest%%/*}"
+    if [[ "$rest" == */* ]]; then
+      rest="${rest#*/}"
+    else
+      rest=""
+    fi
+    if [[ -z "$seg" || "$seg" == "." ]]; then
+      continue
+    fi
+    if [[ "$seg" == ".." ]]; then
+      if [[ ${#stack[@]} -gt 0 && "${stack[-1]}" != ".." ]]; then
+        unset 'stack[-1]'
+      elif [[ $absolute -eq 0 ]]; then
+        stack+=("..")
+      fi
+      continue
+    fi
+    stack+=("$seg")
+  done
+  local result="" s
+  for s in "${stack[@]+"${stack[@]}"}"; do
+    result+="/$s"
+  done
+  if [[ $absolute -eq 1 ]]; then
+    [[ -z "$result" ]] && result="/"
+  else
+    result="${result#/}"
+    [[ -z "$result" ]] && result="."
+  fi
+  printf '%s\n' "$result"
+}
+
+declare -A CLONES=()
+declare -A PATH_OWNER=()
+declare -A SEEN=()
+declare -A WANT=()
+
+PROPERTIES=(podvalGradleDir xmlDir sitePublisherDir pulumiDir scalajsGradleDir)
+
+add_clone() {
+  local name="$1" path="$2"
+  path=$(normpath "$path")
+  if [[ -n "${CLONES[$name]+x}" && "${CLONES[$name]}" != "$path" ]]; then
+    echo "layout-composites: $name is ${CLONES[$name]} and $path" >&2
+    exit 1
+  fi
+  if [[ -n "${PATH_OWNER[$path]+x}" && "${PATH_OWNER[$path]}" != "$name" ]]; then
+    echo "layout-composites: $path is ${PATH_OWNER[$path]} and $name" >&2
+    exit 1
+  fi
+  CLONES["$name"]=$path
+  PATH_OWNER["$path"]=$name
+}
+
+read_layout() {
   local file="$1"
   local line owner path
   while IFS= read -r line || [[ -n "$line" ]]; do
@@ -55,12 +121,10 @@ print_layout() {
     if [[ "$line" =~ ^[[:space:]]*([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)[[:space:]]+(/[^[:space:]]+)[[:space:]]*$ ]]; then
       owner="${BASH_REMATCH[1]}"
       path="${BASH_REMATCH[2]}"
-      printf '%s %s\n' "$owner" "$path"
+      add_clone "$owner" "$path"
     fi
   done < "$file"
 }
-
-declare -A SEEN=()
 
 search_root() {
   local root="$1"
@@ -78,8 +142,148 @@ search_root() {
     url=$(git -C "$abs" remote get-url origin 2>/dev/null || true)
     [[ -n "$url" ]] || continue
     name=$(normalize_origin "$url") || continue
-    printf '%s %s\n' "$name" "$abs"
+    add_clone "$name" "$abs"
   done < <(find -H "$root" -name .git \( -type d -o -type f \) -prune -print || true)
+}
+
+print_clones() {
+  local name
+  [[ ${#CLONES[@]} -eq 0 ]] && return 0
+  while IFS= read -r name; do
+    [[ -n "$name" ]] || continue
+    printf '%s %s\n' "$name" "${CLONES[$name]}"
+  done < <(printf '%s\n' "${!CLONES[@]}" | sort)
+}
+
+# A miss on any consumer sets the property. Gradle reads one user file for every build.
+consider_dir() {
+  local settings_dir="$1" relative="$2" dep="$3" property="$4"
+  local resolved dep_path
+  [[ -n "${CLONES[$dep]+x}" ]] || return 0
+  resolved=$(normpath "$settings_dir/$relative")
+  dep_path=$(normpath "${CLONES[$dep]}")
+  [[ "$resolved" == "$dep_path" ]] && return 0
+  if [[ -n "${WANT[$property]+x}" && "${WANT[$property]}" != "$dep_path" ]]; then
+    echo "layout-composites: $property resolves to more than one clone" >&2
+    exit 1
+  fi
+  WANT["$property"]=$dep_path
+}
+
+consider() {
+  local consumer="$1"
+  [[ -n "${CLONES[$consumer]+x}" ]] || return 0
+  consider_dir "${CLONES[$consumer]}" "$2" "$3" "$4"
+}
+
+apply_get_or_else() {
+  consider dubinsky/xml ../podval-gradle dubinsky/podval-gradle podvalGradleDir
+  consider dubinsky/scalajs-gradle ../podval-gradle dubinsky/podval-gradle podvalGradleDir
+  consider dubinsky/pulumi ../podval-gradle dubinsky/podval-gradle podvalGradleDir
+  consider dubinsky/site-publisher ../podval-gradle dubinsky/podval-gradle podvalGradleDir
+  consider dubinsky/cross-compile-example ../podval-gradle dubinsky/podval-gradle podvalGradleDir
+  consider dubinsky/gphoto-sync ../podval-gradle dubinsky/podval-gradle podvalGradleDir
+  consider dubinsky/dubinsky ../podval-gradle dubinsky/podval-gradle podvalGradleDir
+  consider dubinsky/www.podval.org ../podval-gradle dubinsky/podval-gradle podvalGradleDir
+  consider dubinsky/podval-infra ../podval-gradle dubinsky/podval-gradle podvalGradleDir
+  consider opentorah/opentorah ../../Podval/podval-gradle dubinsky/podval-gradle podvalGradleDir
+  consider opentorah/alter-rebbe.org ../../Podval/podval-gradle dubinsky/podval-gradle podvalGradleDir
+  consider opentorah/chumashquestions.org ../../Podval/podval-gradle dubinsky/podval-gradle podvalGradleDir
+  consider opentorah/infra ../../Podval/podval-gradle dubinsky/podval-gradle podvalGradleDir
+  consider cognomath/mathworlds-site ../../Podval/podval-gradle dubinsky/podval-gradle podvalGradleDir
+  consider cognomath/infra ../../Podval/podval-gradle dubinsky/podval-gradle podvalGradleDir
+
+  consider dubinsky/site-publisher ../xml dubinsky/xml xmlDir
+  consider opentorah/opentorah ../../Podval/xml dubinsky/xml xmlDir
+
+  consider dubinsky/dubinsky ../site-publisher dubinsky/site-publisher sitePublisherDir
+  consider dubinsky/www.podval.org ../site-publisher dubinsky/site-publisher sitePublisherDir
+  consider opentorah/opentorah ../../Podval/site-publisher dubinsky/site-publisher sitePublisherDir
+  consider opentorah/alter-rebbe.org ../../Podval/site-publisher dubinsky/site-publisher sitePublisherDir
+  consider opentorah/chumashquestions.org ../../Podval/site-publisher dubinsky/site-publisher sitePublisherDir
+  consider cognomath/mathworlds-site ../../Podval/site-publisher dubinsky/site-publisher sitePublisherDir
+
+  consider dubinsky/podval-infra ../pulumi dubinsky/pulumi pulumiDir
+  consider opentorah/infra ../../Podval/pulumi dubinsky/pulumi pulumiDir
+  consider cognomath/infra ../../Podval/pulumi dubinsky/pulumi pulumiDir
+
+  consider dubinsky/cross-compile-example ../scalajs-gradle dubinsky/scalajs-gradle scalajsGradleDir
+
+  if [[ -n "${CLONES[dubinsky/pulumi]+x}" ]]; then
+    local besom="${CLONES[dubinsky/pulumi]}/domain-infra/besom"
+    if [[ -f "$besom/settings.gradle" ]]; then
+      consider_dir "$besom" ../../../podval-gradle dubinsky/podval-gradle podvalGradleDir
+      consider_dir "$besom" ../.. dubinsky/pulumi pulumiDir
+    fi
+  fi
+}
+
+is_managed_key() {
+  case "$1" in
+    podvalGradleDir|xmlDir|sitePublisherDir|pulumiDir|scalajsGradleDir) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+update_properties() {
+  local file="$HOME/.gradle/gradle.properties"
+  local -A unmarked=()
+  local -a kept=()
+  local -a lines=()
+  local line key
+  local have_file=0
+  local i j
+  [[ -f "$file" ]] && have_file=1
+  if [[ $have_file -eq 1 ]]; then
+    while IFS= read -r line || [[ -n "$line" ]]; do
+      lines+=("${line%$'\r'}")
+    done < "$file"
+  fi
+  i=0
+  while [[ $i -lt ${#lines[@]} ]]; do
+    line="${lines[$i]}"
+    if [[ "$line" =~ ^#[[:space:]]*layout-composites[[:space:]]+([A-Za-z0-9]+)[[:space:]]*$ ]]; then
+      key="${BASH_REMATCH[1]}"
+      j=$((i + 1))
+      if is_managed_key "$key" && [[ $j -lt ${#lines[@]} && "${lines[$j]}" =~ ^[[:space:]]*"$key"[[:space:]]*= ]]; then
+        i=$((j + 1))
+        continue
+      fi
+    fi
+    if [[ "$line" =~ ^[[:space:]]*(podvalGradleDir|xmlDir|sitePublisherDir|pulumiDir|scalajsGradleDir)[[:space:]]*= ]]; then
+      unmarked["${BASH_REMATCH[1]}"]=1
+    fi
+    kept+=("$line")
+    i=$((i + 1))
+  done
+
+  for key in "${PROPERTIES[@]}"; do
+    if [[ -n "${unmarked[$key]+x}" ]]; then
+      echo "layout-composites: leaving unmarked $key in $file" >&2
+      continue
+    fi
+    if [[ -n "${WANT[$key]+x}" ]]; then
+      kept+=("# layout-composites $key")
+      kept+=("$key=${WANT[$key]}")
+    fi
+  done
+
+  if [[ $have_file -eq 0 && ${#kept[@]} -eq 0 ]]; then
+    return 0
+  fi
+  local tmp
+  mkdir -p -- "$HOME/.gradle"
+  tmp=$(mktemp "$HOME/.gradle/gradle.properties.tmp.XXXXXX")
+  if [[ ${#kept[@]} -eq 0 ]]; then
+    : > "$tmp"
+  else
+    printf '%s\n' "${kept[@]}" > "$tmp"
+  fi
+  if [[ $have_file -eq 1 ]] && cmp -s "$tmp" "$file"; then
+    rm -f "$tmp"
+    return 0
+  fi
+  mv "$tmp" "$file"
 }
 
 if [[ -n "$layout_arg" ]]; then
@@ -87,26 +291,29 @@ if [[ -n "$layout_arg" ]]; then
     echo "layout-composites: layout file not found: $layout_arg" >&2
     exit 1
   fi
-  print_layout "$layout_arg"
-  exit 0
-fi
-
-if [[ -n "${PODVAL_CLOUD_LAYOUT:-}" && -f "$PODVAL_CLOUD_LAYOUT" ]]; then
-  print_layout "$PODVAL_CLOUD_LAYOUT"
-  exit 0
-fi
-
-if [[ -f "$HOME/.podval/cloud-layout" ]]; then
-  print_layout "$HOME/.podval/cloud-layout"
-  exit 0
-fi
-
-if [[ -n "${PODVAL_CLOUD_ROOT:-}" ]]; then
+  read_layout "$layout_arg"
+elif [[ -n "${PODVAL_CLOUD_LAYOUT:-}" && -f "$PODVAL_CLOUD_LAYOUT" ]]; then
+  read_layout "$PODVAL_CLOUD_LAYOUT"
+elif [[ -f "$HOME/.podval/cloud-layout" ]]; then
+  read_layout "$HOME/.podval/cloud-layout"
+elif [[ -n "${PODVAL_CLOUD_ROOT:-}" ]]; then
   search_root "$PODVAL_CLOUD_ROOT"
 else
   search_root "$PWD"
   if [[ "$PWD" != "$HOME" ]]; then
     search_root "$HOME"
   fi
+  if [[ -d /agent ]]; then
+    agent_pwd=$(cd /agent && pwd)
+    pwd_pwd=$(cd -- "$PWD" && pwd)
+    home_pwd=$(cd -- "$HOME" && pwd)
+    if [[ "$agent_pwd" != "$pwd_pwd" && "$agent_pwd" != "$home_pwd" ]]; then
+      search_root /agent
+    fi
+  fi
 fi
+
+print_clones
+apply_get_or_else
+update_properties
 exit 0
