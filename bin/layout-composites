@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# Phase 1 lists clones. Phase 2 (links and Gradle properties) is a later commit.
+# A layout this script does not understand is still only listed. Do not guess clone paths.
+set -euo pipefail
+
+layout_arg=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --layout)
+      if [[ $# -lt 2 ]]; then
+        echo "layout-composites: --layout needs a file" >&2
+        exit 1
+      fi
+      layout_arg="$2"
+      shift 2
+      ;;
+    *)
+      echo "layout-composites: unknown argument: $1" >&2
+      exit 1
+      ;;
+  esac
+done
+
+# Prints owner/name from a GitHub origin URL. Credential material is never printed.
+normalize_origin() {
+  local url="$1"
+  local owner="" name=""
+  url="${url%/}"
+  if [[ "$url" =~ ^git@github\.com:([^/]+)/(.+)$ ]]; then
+    owner="${BASH_REMATCH[1]}"
+    name="${BASH_REMATCH[2]}"
+  elif [[ "$url" =~ ^ssh://git@github\.com/([^/]+)/(.+)$ ]]; then
+    owner="${BASH_REMATCH[1]}"
+    name="${BASH_REMATCH[2]}"
+  elif [[ "$url" =~ ^https://([^/@]+@)?github\.com/([^/]+)/(.+)$ ]]; then
+    owner="${BASH_REMATCH[2]}"
+    name="${BASH_REMATCH[3]}"
+  else
+    return 1
+  fi
+  name="${name%.git}"
+  if [[ "$owner" =~ ^[A-Za-z0-9._-]+$ && "$name" =~ ^[A-Za-z0-9._-]+$ ]]; then
+    printf '%s/%s\n' "$owner" "$name"
+    return 0
+  fi
+  return 1
+}
+
+print_layout() {
+  local file="$1"
+  local line owner path
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    line="${line%$'\r'}"
+    [[ -z "$line" || "$line" =~ ^[[:space:]]*# ]] && continue
+    if [[ "$line" =~ ^[[:space:]]*([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)[[:space:]]+(/[^[:space:]]+)[[:space:]]*$ ]]; then
+      owner="${BASH_REMATCH[1]}"
+      path="${BASH_REMATCH[2]}"
+      printf '%s %s\n' "$owner" "$path"
+    fi
+  done < "$file"
+}
+
+declare -A SEEN=()
+
+search_root() {
+  local root="$1"
+  local gitpath dir abs url name
+  [[ -d "$root" ]] || return 0
+  while IFS= read -r gitpath; do
+    [[ -n "$gitpath" ]] || continue
+    [[ -f "$gitpath" || -d "$gitpath" ]] || continue
+    dir=$(dirname -- "$gitpath")
+    [[ -f "$dir/settings.gradle" ]] || continue
+    abs=$(cd -- "$dir" && pwd) || continue
+    [[ -n "${SEEN[$abs]+x}" ]] && continue
+    SEEN["$abs"]=1
+    url=$(git -C "$abs" remote get-url origin 2>/dev/null || true)
+    [[ -n "$url" ]] || continue
+    name=$(normalize_origin "$url") || continue
+    printf '%s %s\n' "$name" "$abs"
+  done < <(find "$root" -name .git \( -type d -o -type f \) -prune -print || true)
+}
+
+if [[ -n "$layout_arg" ]]; then
+  if [[ ! -f "$layout_arg" ]]; then
+    echo "layout-composites: layout file not found: $layout_arg" >&2
+    exit 1
+  fi
+  print_layout "$layout_arg"
+  exit 0
+fi
+
+if [[ -n "${PODVAL_CLOUD_LAYOUT:-}" && -f "$PODVAL_CLOUD_LAYOUT" ]]; then
+  print_layout "$PODVAL_CLOUD_LAYOUT"
+  exit 0
+fi
+
+if [[ -f "$HOME/.podval/cloud-layout" ]]; then
+  print_layout "$HOME/.podval/cloud-layout"
+  exit 0
+fi
+
+if [[ -n "${PODVAL_CLOUD_ROOT:-}" ]]; then
+  search_root "$PODVAL_CLOUD_ROOT"
+else
+  search_root "$PWD"
+  if [[ "$PWD" != "$HOME" ]]; then
+    search_root "$HOME"
+  fi
+fi
+exit 0
