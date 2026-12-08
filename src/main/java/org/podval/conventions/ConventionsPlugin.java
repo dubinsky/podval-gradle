@@ -34,8 +34,9 @@ import java.util.Set;
  * When {@code java-gradle-plugin} is applied and {@code podval.compileJavaEnabled} is unset,
  * {@code compileJava} stays enabled. An explicit true or false still wins. Only the task
  * named {@code compileJava} changes. Does not call {@code allowJdkRestrictedAccess}.
- * When {@code scala} is applied, writes the shared {@code .scalafmt.conf} and applies Spotless
- * unless {@code podval.formatScala} is false. That flag is read in {@code afterEvaluate}.
+ * When {@code scala} is applied and {@code podval.formatScala} is true, writes the shared
+ * {@code .scalafmt.conf} and applies Spotless. That flag defaults to false and is read in
+ * {@code afterEvaluate}.
  * {@code dependencyUpdates} comes from {@code org.podval.conventions.settings}.
  */
 public final class ConventionsPlugin implements Plugin<Project> {
@@ -53,7 +54,7 @@ public final class ConventionsPlugin implements Plugin<Project> {
     podval.getCompileJavaEnabled().convention(project.provider(
       () -> compileJavaEnabledByConvention(project)
     ));
-    podval.getFormatScala().convention(true);
+    podval.getFormatScala().convention(false);
 
     project.getPluginManager().withPlugin("java", unused -> {
       JavaPluginExtension java = project.getExtensions().getByType(JavaPluginExtension.class);

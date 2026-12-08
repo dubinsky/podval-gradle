@@ -1957,6 +1957,9 @@ final class ConventionsPluginTest {
         id 'scala'
         id 'org.podval.conventions'
       }
+      podval {
+        formatScala = true
+      }
       scala.scalaVersion = '3.9.0'
       repositories {
         mavenCentral()
@@ -2015,6 +2018,9 @@ final class ConventionsPluginTest {
           id 'scala'
           id 'org.podval.conventions'
         }
+        podval {
+          formatScala = true
+        }
         """
       );
       int port = server.getAddress().getPort();
@@ -2044,6 +2050,27 @@ final class ConventionsPluginTest {
     } finally {
       server.stop(0);
     }
+  }
+
+  @Test
+  void formatScalaUnsetSkipsSpotless() throws IOException {
+    writeSettingsWithConventions();
+    Files.writeString(projectDir.resolve(".gitignore"), "build/\n", StandardCharsets.UTF_8);
+    writeBuild(
+      """
+      plugins {
+        id 'scala'
+        id 'org.podval.conventions'
+      }
+      gradle.projectsEvaluated {
+        assert !rootProject.pluginManager.hasPlugin('com.diffplug.spotless')
+      }
+      """
+    );
+    BuildResult result = runner("help").build();
+    assertTrue(result.getOutput().contains("BUILD SUCCESSFUL"), result.getOutput());
+    assertFalse(Files.exists(projectDir.resolve(".scalafmt.conf")));
+    assertEquals("build/\n", Files.readString(projectDir.resolve(".gitignore")));
   }
 
   @Test
@@ -2112,6 +2139,9 @@ final class ConventionsPluginTest {
       plugins {
         id 'scala'
         id 'org.podval.conventions'
+      }
+      podval {
+        formatScala = true
       }
       scala.scalaVersion = '3.9.0'
       repositories {

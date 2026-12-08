@@ -35,8 +35,8 @@ Scala 2 gets `-feature` and `-release:N`.
 It does not get `-new-syntax`, `-language:strictEquality`, `-source:future`, or `-java-output-version`.
 `scala.scalaVersion` from the `scalaVersion` Gradle property when that property is set, and `scala.zincVersion`
 conventioned to `1.13.0`.
-When `scala` is applied, applies Spotless 8.12.0 and scalafmt unless `podval.formatScala` is false.
-The shared `.scalafmt.conf` is written to the repository root and gitignored when a project still formats.
+When `scala` is applied and `podval.formatScala` is true, applies Spotless 8.12.0 and scalafmt.
+The shared `.scalafmt.conf` is written to the repository root and gitignored when a project opts in.
 A local checkout of this repository supplies it.
 Otherwise it is downloaded from `master` of `dubinsky/podval-gradle`.
 `compileJava` is enabled when `sourceSets.main.java` is not empty, read when `compileJava` is configured.
@@ -247,10 +247,10 @@ Generated directories count only if their files are visible before `compileJava`
 
 == Scala formatting
 
-When `scala` is applied and `podval.formatScala` is not false, this plugin applies `com.diffplug.spotless` 8.12.0 and
-formats `.scala` and `.sc` files in the Scala source sets.
-`podval.formatScala` is per project and defaults to true.
-`podval { formatScala = false }` skips Spotless on that project only.
+When `scala` is applied and `podval.formatScala` is true, this plugin applies `com.diffplug.spotless` 8.12.0 and formats
+`.scala` and `.sc` files in the Scala source sets.
+`podval.formatScala` is per project and defaults to false.
+`podval { formatScala = true }` applies Spotless on that project only.
 The plugin does not apply Spotless and then disable its tasks.
 It reads the flag after that project's build script has run, so an assignment in the `podval` block is visible.
 It does not add a license header.
@@ -264,9 +264,8 @@ That choice is stored per IDE project.
 
 The plugin writes the file when an opted-in project is configured.
 It adds `.scalafmt.conf` to the root `.gitignore`.
-The file is still written, and `.gitignore` still gains that line, when any other project in the build still formats.
-If every project that applies `scala` sets `formatScala` to false, the conf is not written and `.gitignore` is left
-unchanged.
+The file is still written, and `.gitignore` still gains that line, when any other project in the build opts in.
+If no project sets `formatScala` to true, the conf is not written and `.gitignore` is left unchanged.
 A file that git already tracks stays tracked until `git rm --cached .scalafmt.conf`.
 
 A local checkout of this repository supplies the bytes.

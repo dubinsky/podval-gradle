@@ -5,11 +5,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
-- `podval.formatScala` defaults to true.
-  `podval { formatScala = false }` skips Spotless on that project.
-  The root `.scalafmt.conf` is still written and gitignored when another project formats Scala.
-  If every Scala project opts out, the conf is not written and `.gitignore` is not changed.
-- When `scala` is applied, Spotless 8.12.0 formats Scala with the shared `.scalafmt.conf`.
+- `podval.formatScala` defaults to false.
+  `podval { formatScala = true }` applies Spotless on that project.
+  The root `.scalafmt.conf` is written and gitignored when a project opts in.
+  If no Scala project opts in, the conf is not written and `.gitignore` is not changed.
+- When `scala` is applied and `podval.formatScala` is true, Spotless 8.12.0 formats Scala with the shared
+  `.scalafmt.conf`.
   A local `podval-gradle` checkout supplies the file.
   Otherwise the build downloads it from `master`.
   The plugin writes it to the repository root and gitignores it.
