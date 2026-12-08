@@ -64,7 +64,7 @@ declare -A SEEN=()
 
 search_root() {
   local root="$1"
-  local gitpath dir abs url name
+  local gitpath dir abs physical url name
   [[ -d "$root" ]] || return 0
   while IFS= read -r gitpath; do
     [[ -n "$gitpath" ]] || continue
@@ -72,8 +72,9 @@ search_root() {
     dir=$(dirname -- "$gitpath")
     [[ -f "$dir/settings.gradle" ]] || continue
     abs=$(cd -- "$dir" && pwd) || continue
-    [[ -n "${SEEN[$abs]+x}" ]] && continue
-    SEEN["$abs"]=1
+    physical=$(cd -- "$dir" && pwd -P) || continue
+    [[ -n "${SEEN[$physical]+x}" ]] && continue
+    SEEN["$physical"]=1
     url=$(git -C "$abs" remote get-url origin 2>/dev/null || true)
     [[ -n "$url" ]] || continue
     name=$(normalize_origin "$url") || continue
