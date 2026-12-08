@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Phase 1 lists clones. Phase 2 (links and Gradle properties) is a later commit.
-# A layout this script does not understand is still only listed. Do not guess clone paths.
+# Do not guess clone paths.
 set -euo pipefail
+unset CDPATH
 
 layout_arg=""
 while [[ $# -gt 0 ]]; do
@@ -78,7 +78,7 @@ search_root() {
     [[ -n "$url" ]] || continue
     name=$(normalize_origin "$url") || continue
     printf '%s %s\n' "$name" "$abs"
-  done < <(find "$root" -name .git \( -type d -o -type f \) -prune -print || true)
+  done < <(find -H "$root" -name .git \( -type d -o -type f \) -prune -print || true)
 }
 
 if [[ -n "$layout_arg" ]]; then

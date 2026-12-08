@@ -9,6 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: read
   contents: read
   issues: write
 
@@ -187,11 +188,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p composite-record
-          if [[ -n "${CHECKED_OUT-}" ]]; then
-            printf '%s\n' "$CHECKED_OUT" > composite-record/checked-out.txt
-          else
-            printf '%s\n' checkout-failed > composite-record/checked-out.txt
-          fi
+          printf '%s\n' "${CHECKED_OUT:-checkout-failed}" > composite-record/checked-out.txt
 
       - name: Upload checkout record
         if: ${{ always() && !cancelled() }}
@@ -313,8 +310,6 @@ jobs:
               for page in pages:
                   if isinstance(page, list):
                       comments.extend(page)
-                  elif isinstance(page, dict) and "body" in page:
-                      comments.append(page)
               return comments
 
 
@@ -399,9 +394,7 @@ jobs:
                   name = job.get("name")
                   if name not in JOBS:
                       continue
-                  previous = found.get(name)
-                  if previous is None or (job.get("id") or 0) >= (previous.get("id") or 0):
-                      found[name] = job
+                  found[name] = job
               return found
 
 
@@ -439,8 +432,6 @@ jobs:
               for page in pages or []:
                   if isinstance(page, dict):
                       jobs.extend(page.get("jobs") or [])
-                  elif isinstance(page, list):
-                      jobs.extend(page)
               return jobs
 
 
