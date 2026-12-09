@@ -72,9 +72,9 @@ Settings already registers `dependencyUpdates`.
 Maven coordinates (plugin markers on Central; not the Gradle Plugin Portal):
 
 ----
-id 'org.podval.conventions.settings' version '0.5.0'
-id 'org.podval.conventions' version '0.5.0'
-id 'org.podval.conventions.publish' version '0.5.0'
+id 'org.podval.conventions.settings' version '0.6.0'
+id 'org.podval.conventions' version '0.6.0'
+id 'org.podval.conventions.publish' version '0.6.0'
 ----
 
 This repo pins the last Central release on `org.podval.conventions.settings` and does not `includeBuild` itself.
@@ -103,7 +103,7 @@ pluginManagement {
   }
 }
 plugins {
-  id 'org.podval.conventions.settings' version '0.5.0'
+  id 'org.podval.conventions.settings' version '0.6.0'
 }
 podvalSettings {
   acceptVersionIf { it.contains('-jre') }
@@ -117,14 +117,44 @@ plugins {
 }
 ----
 
-Consumers pin `org.podval.conventions.settings` `0.5.0` so CI works without a composite.
+Consumers pin `org.podval.conventions.settings` `0.6.0` so CI works without a composite.
 `org.podval.conventions` and `org.podval.conventions.publish` apply from that same artifact already on the classpath.
 Local checkout substitutes, same as site-publisher.
 Keep the `includeBuild` path a `String`.
 Nested checkouts keep their own `getOrElse` (`../../Podval/podval-gradle` and `../../../podval-gradle`) rather than
 copying the `../podval-gradle` default.
 Do not replace that snippet with an init script.
-Every `includeBuild` path in `settings.gradle` is an `includes` entry, and every entry is an `includeBuild`.
+`pluginManagement` `includeBuild` paths stay in `settings.gradle`.
+Those are `podvalGradleDir`, `sitePublisherDir`, and `scalajsGradleDir`.
+`org.podval.conventions.settings` `includeBuild`s the library checkouts: `sitePublisherDir` for the library child,
+`xmlDir`, and `pulumiDir`.
+It skips `podvalGradleDir` and `scalajsGradleDir`.
+A site keeps the `pluginManagement` include of `site-publisher` and does not `includeBuild` that directory again in the
+settings body.
+
+----
+// settings.gradle for a site. The settings body does not includeBuild site-publisher.
+pluginManagement {
+  repositories {
+    mavenCentral()
+    gradlePluginPortal()
+  }
+  final String conventionsDir =
+    providers.gradleProperty('podvalGradleDir').getOrElse('../podval-gradle')
+  if (file(conventionsDir).isDirectory() && file("${conventionsDir}/settings.gradle").isFile()) {
+    includeBuild conventionsDir
+  }
+  final String publisherDir =
+    providers.gradleProperty('sitePublisherDir').getOrElse('../site-publisher')
+  if (file(publisherDir).isDirectory() && file("${publisherDir}/settings.gradle").isFile()) {
+    includeBuild publisherDir
+  }
+}
+plugins {
+  id 'org.podval.conventions.settings' version '0.6.0'
+}
+----
+
 `gradlePluginPortal()` stays in `pluginManagement`, because both `gradle-versions-plugin` 0.67.0 and `foojay-resolver`
 1.0.0 were checked on 2026-11-09 and are not on Maven Central.
 

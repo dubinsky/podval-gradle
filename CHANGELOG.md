@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [0.6.0] - 2026-12-09
 - `org.podval.conventions.settings` reads `.podval/composites.yml` from the settings directory and `includeBuild`s
   present library checkouts.
   It skips `podvalGradleDir` and `scalajsGradleDir`.
