@@ -242,6 +242,12 @@ Scala 3 is passed `-java-output-version:N` plus that list.
 Scala 2 is passed `-release:N` and `-feature`.
 `-new-syntax`, `-language:strictEquality`, and `-source:future` are Scala 3 options, so they are left off a Scala 2
 compile.
+A source file compiled as both Scala 2 and Scala 3 cannot use a wildcard import.
+`-source:future` rejects `import pkg._`, and that flag is passed only to Scala 3.
+Scala 2 does not get `-source:future` and does not get `-Xsource:3`, so it rejects `import pkg.*`.
+Spell the imports: `import pkg.Name` or `import pkg.{A, B}`.
+`scalaCompilerParameters.remove('-source:future')` makes `import pkg._` legal on Scala 3 again.
+It does not make `import pkg.*` legal on Scala 2.
 A `-release` or `-java-output-version` entry in the list fails.
 Edit the list in the build script.
 `allowJdkRestrictedAccess()` adds `--enable-native-access=ALL-UNNAMED` and `--sun-misc-unsafe-memory-access=allow` to
