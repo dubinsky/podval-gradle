@@ -888,6 +888,24 @@ includes:
         self.assertEqual([item.repo for item in caught.exception.checkouts], repos_in_chain[:8])
         self.assertNotIn(repos_in_chain[8], [item.repo for item in caught.exception.checkouts])
 
+    def test_advance_reads_the_workspace_manifest_with_repo_and_path(self):
+        with tempfile.TemporaryDirectory() as workspace:
+            for repo in (XML, PG):
+                directory = os.path.join(workspace, PATH[repo], ".podval")
+                os.makedirs(directory)
+                with open(os.path.join(directory, "composites.yml"), "w", encoding="utf-8") as handle:
+                    handle.write(render(repo, INCLUDES[repo]))
+            manifest = composites.parse_manifest(render(XML, INCLUDES[XML]))
+            state = composites.init_state(manifest, hx(1), "weekly", "master")
+            with mock.patch.dict(os.environ, {"GITHUB_WORKSPACE": workspace}):
+                checkout = composites.advance(state, composites._workspace_manifest, Fake({PG: hx(2)}))
+                done = composites.advance(state, composites._workspace_manifest, Fake({PG: hx(2)}))
+        self.assertEqual(checkout.repo, PG)
+        self.assertEqual(checkout.path, PATH[PG])
+        self.assertIsNone(done)
+        self.assertTrue(state.done)
+        self.assertEqual([item.repo for item in state.checkouts], [XML, PG])
+
 
 class ActionHelperTest(unittest.TestCase):
     def test_git_ls_remote_is_unauthenticated(self):

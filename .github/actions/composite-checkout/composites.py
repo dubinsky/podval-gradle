@@ -675,7 +675,7 @@ def _publish(state: State) -> None:
     _summary(f"mode: {state.mode}\njoin key: {state.join_key}\nchecked-out:\n{_checked_out_text(state.checkouts)}\n")
 
 
-def _workspace_manifest(repo_path: str) -> str | None:
+def _workspace_manifest(_repo: str, repo_path: str) -> str | None:
     workspace = os.environ["GITHUB_WORKSPACE"]
     assert_within_workspace(workspace, repo_path)
     manifest_path = os.path.join(workspace, repo_path, ".podval", "composites.yml")
