@@ -1,0 +1,310 @@
+package org.podval.conventions;
+
+import java.io.File;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+final class CompositesManifestTest {
+  private static final String PG = "dubinsky/podval-gradle";
+  private static final String XML = "dubinsky/xml";
+  private static final String SP = "dubinsky/site-publisher";
+  private static final String OP = "opentorah/opentorah";
+
+  @Test
+  void duplicateRepoIsAParseError() {
+    String text = """
+      repo: %s
+      self: Podval/podval-gradle
+      includes:
+        - repo: %s
+          path: Podval/xml
+          property: xmlDir
+        - repo: %s
+          path: Podval/other
+          property: podvalGradleDir
+      """.formatted(PG, XML, XML);
+    assertParseError(text, "duplicate repo: " + XML);
+  }
+
+  @Test
+  void includePropertyIsAccepted() {
+    CompositesManifest.Manifest manifest = CompositesManifest.parse("""
+      repo: opentorah/opentorah
+      self: OpenTorah/opentorah.org
+      includes:
+        - repo: dubinsky/podval-gradle
+          path: Podval/podval-gradle
+          property: podvalGradleDir
+      """);
+    assertEquals(PG, manifest.includes().get(0).repo());
+    assertEquals("Podval/podval-gradle", manifest.includes().get(0).path());
+    assertEquals("podvalGradleDir", manifest.includes().get(0).property());
+  }
+
+  @Test
+  void invalidPropertyIsAParseError() {
+    String longName = "A".repeat(62) + "Dir";
+    assertTrue(longName.length() > 64);
+    for (String value : List.of(
+      "../podval-gradle",
+      "podval-gradle",
+      "xml.Dir",
+      "Dir",
+      "1podvalGradleDir",
+      longName
+    )) {
+      String text = """
+        repo: %s
+        self: OpenTorah/opentorah.org
+        includes:
+          - repo: %s
+            path: Podval/podval-gradle
+            property: %s
+        """.formatted(OP, PG, value);
+      assertParseError(text, "invalid property: " + value);
+    }
+  }
+
+  @Test
+  void duplicatePropertyIsAParseError() {
+    assertParseError(
+      """
+      repo: opentorah/opentorah
+      self: OpenTorah/opentorah.org
+      includes:
+        - repo: dubinsky/podval-gradle
+          path: Podval/podval-gradle
+          property: podvalGradleDir
+        - repo: dubinsky/xml
+          path: Podval/xml
+          property: podvalGradleDir
+      """,
+      "duplicate property: podvalGradleDir"
+    );
+  }
+
+  @Test
+  void topLevelPropertyIsRejected() {
+    assertParseError(
+      """
+      repo: dubinsky/podval-gradle
+      self: Podval/podval-gradle
+      property: podvalGradleDir
+      includes: []
+      """,
+      "unknown key: property"
+    );
+  }
+
+  @Test
+  void ownerOutsideAllowlistIsAParseError() {
+    CompositesManifest.ParseException failure = assertThrows(
+      CompositesManifest.ParseException.class,
+      () -> CompositesManifest.parse("repo: evil/xml\nself: Podval/xml\nincludes: []\n")
+    );
+    assertTrue(failure.getMessage().contains("evil/xml"), failure.getMessage());
+  }
+
+  @Test
+  void parentPathIsAParseError() {
+    CompositesManifest.ParseException failure = assertThrows(
+      CompositesManifest.ParseException.class,
+      () -> CompositesManifest.parse("repo: dubinsky/xml\nself: ../xml\nincludes: []\n")
+    );
+    assertTrue(failure.getMessage().contains("../xml"), failure.getMessage());
+  }
+
+  @Test
+  void emptyIncludesParses() {
+    CompositesManifest.Manifest manifest = CompositesManifest.parse(
+      "repo: dubinsky/podval-gradle\nself: Podval/podval-gradle\nincludes: []\n"
+    );
+    assertEquals(List.of(), manifest.includes());
+  }
+
+  @Test
+  void otherFlowCollectionsFailAtParse() {
+    for (String value : List.of("[dubinsky/xml]", "[a, b]", "{}", "{ }", "{a: 1}")) {
+      assertParseError(
+        "repo: dubinsky/podval-gradle\nself: Podval/podval-gradle\nincludes: " + value + "\n",
+        "flow collection is not allowed: " + value
+      );
+    }
+  }
+
+  @Test
+  void anchorsMultilineAndUnknownKeysFailAtParse() {
+    assertParseError(
+      "repo: &id dubinsky/xml\nself: Podval/xml\nincludes: []\n",
+      "line 1: plain scalars only"
+    );
+    assertParseError(
+      "repo: dubinsky/xml\nself: |\n  Podval/xml\nincludes: []\n",
+      "line 2: plain scalars only"
+    );
+    assertParseError(
+      "repo: dubinsky/xml\nself: Podval/xml\nnote: extra\nincludes: []\n",
+      "unknown key: note"
+    );
+    assertParseError(
+      """
+      repo: dubinsky/xml
+      self: Podval/xml
+      includes:
+        - repo: dubinsky/podval-gradle
+          path: Podval/podval-gradle
+          note: extra
+      """,
+      "unknown key: note"
+    );
+  }
+
+  @Test
+  void designExampleParses() {
+    CompositesManifest.Manifest manifest = CompositesManifest.parse(
+      """
+      repo: opentorah/opentorah
+      self: OpenTorah/opentorah.org
+      includes:
+        - repo: dubinsky/podval-gradle
+          path: Podval/podval-gradle
+          property: podvalGradleDir
+        - repo: dubinsky/site-publisher
+          path: Podval/site-publisher
+          property: sitePublisherDir
+        - repo: dubinsky/xml
+          path: Podval/xml
+          property: xmlDir
+      """
+    );
+    assertEquals(List.of(PG, SP, XML), manifest.includes().stream().map(CompositesManifest.Include::repo).toList());
+    assertEquals(
+      List.of("podvalGradleDir", "sitePublisherDir", "xmlDir"),
+      manifest.includes().stream().map(CompositesManifest.Include::property).toList()
+    );
+  }
+
+  @Test
+  void missingPropertyIsAParseError() {
+    assertParseError(
+      """
+      repo: opentorah/opentorah
+      self: OpenTorah/opentorah.org
+      includes:
+        - repo: dubinsky/podval-gradle
+          path: Podval/podval-gradle
+      """,
+      "include is missing property"
+    );
+  }
+
+  @Test
+  void bomIsNotAllowed() {
+    assertParseError(
+      "\uFEFFrepo: dubinsky/podval-gradle\nself: Podval/podval-gradle\nincludes: []\n",
+      "BOM is not allowed"
+    );
+  }
+
+  @Test
+  void duplicateKeyIsRejected() {
+    assertParseError(
+      """
+      repo: dubinsky/podval-gradle
+      repo: dubinsky/xml
+      self: Podval/podval-gradle
+      includes: []
+      """,
+      "duplicate key: repo"
+    );
+  }
+
+  @Test
+  void missingKeysAreRejected() {
+    assertParseError("self: Podval/xml\nincludes: []\n", "missing key: repo");
+    assertParseError("repo: dubinsky/xml\nincludes: []\n", "missing key: self");
+    assertParseError("repo: dubinsky/xml\nself: Podval/xml\n", "missing key: includes");
+  }
+
+  @Test
+  void includeRepoCannotEqualManifestRepo() {
+    assertParseError(
+      """
+      repo: dubinsky/xml
+      self: Podval/site-publisher
+      includes:
+        - repo: dubinsky/xml
+          path: Podval/xml
+          property: xmlDir
+      """,
+      "includes repo equals repo: dubinsky/xml"
+    );
+  }
+
+  @Test
+  void includePathCannotEqualSelf() {
+    assertParseError(
+      """
+      repo: dubinsky/site-publisher
+      self: Podval/site-publisher
+      includes:
+        - repo: dubinsky/xml
+          path: Podval/site-publisher
+          property: xmlDir
+      """,
+      "includes path equals self: Podval/site-publisher"
+    );
+  }
+
+  @Test
+  void relativePathMatchesTheLayoutScript() {
+    assertEquals("../xml", CompositesManifest.relativePath("Podval/site-publisher", "Podval/xml"));
+    assertEquals(
+      "../site-publisher",
+      CompositesManifest.relativePath("Podval/www.podval.org", "Podval/site-publisher")
+    );
+    assertEquals("../pulumi", CompositesManifest.relativePath("Podval/infra", "Podval/pulumi"));
+    assertEquals(
+      "../scalajs-gradle",
+      CompositesManifest.relativePath("Podval/cross-compile-example", "Podval/scalajs-gradle")
+    );
+    assertEquals(
+      "../../Podval/xml",
+      CompositesManifest.relativePath("OpenTorah/opentorah.org", "Podval/xml")
+    );
+    assertEquals(
+      "../../Podval/site-publisher",
+      CompositesManifest.relativePath("OpenTorah/opentorah.org", "Podval/site-publisher")
+    );
+    assertEquals(
+      "../../Podval/pulumi",
+      CompositesManifest.relativePath("OpenTorah/infra", "Podval/pulumi")
+    );
+    assertEquals(
+      "../../Podval/pulumi",
+      CompositesManifest.relativePath("CognoMath/infra", "Podval/pulumi")
+    );
+    assertEquals(
+      "../../Podval/site-publisher",
+      CompositesManifest.relativePath("CognoMath/mathworlds-site", "Podval/site-publisher")
+    );
+  }
+
+  @Test
+  void configuredFileSplitsAbsoluteAndRelative() {
+    File settingsDir = new File("/tmp/settings");
+    assertEquals(new File("/tmp/checkout"), CompositesManifest.configuredFile(settingsDir, "/tmp/checkout"));
+    assertEquals(new File("/tmp/settings/../xml"), CompositesManifest.configuredFile(settingsDir, "../xml"));
+  }
+
+  private static void assertParseError(String text, String message) {
+    CompositesManifest.ParseException failure = assertThrows(
+      CompositesManifest.ParseException.class,
+      () -> CompositesManifest.parse(text)
+    );
+    assertEquals(message, failure.getMessage());
+  }
+}

@@ -1,14 +1,25 @@
 package org.podval.conventions;
 
+import java.io.File;
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CharsetDecoder;
+import java.nio.charset.CodingErrorAction;
+import java.nio.charset.StandardCharsets;
 import com.github.benmanes.gradle.versions.updates.DependencyUpdatesTask;
 import nmcp.NmcpSettings;
+import org.gradle.api.GradleException;
 import org.gradle.api.Plugin;
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier;
+import org.gradle.api.file.RegularFile;
 import org.gradle.api.initialization.Settings;
 
 /**
  * Foojay toolchain resolver, Maven Central when the repository handler is still
  * empty at {@code settingsEvaluated}, and the versions settings plugin.
+ * Reads {@code .podval/composites.yml} from the settings directory and
+ * {@code includeBuild}s present library checkouts.
  * The root {@code dependencyUpdates} task has two {@code rejectVersionIf} rules:
  * {@link VersionFilters} (non-stable versions and padded components) and
  * {@code rejectNewerZinc} (newer {@code org.scala-sbt} modules named {@code zinc_*}).
@@ -28,6 +39,9 @@ public final class ConventionsSettingsPlugin implements Plugin<Settings> {
 
   @Override
   public void apply(Settings settings) {
+    // Library specs go on the list before any settingsEvaluated listener.
+    // The spec list is consumed after that callback returns.
+    includeLibraries(settings);
     settings.getPluginManager().apply(FOOJAY_PLUGIN_ID);
     settings.getPluginManager().apply(VERSIONS_SETTINGS_PLUGIN_ID);
     ConventionsSettingsExtension extension = settings.getExtensions().create(
@@ -77,6 +91,63 @@ public final class ConventionsSettingsPlugin implements Plugin<Settings> {
       && module != null
       && module.startsWith("zinc_");
     return zinc && currentVersion != null && version != null && !version.equals(currentVersion);
+  }
+
+  private static void includeLibraries(Settings settings) {
+    RegularFile manifestFile = settings.getLayout().getSettingsDirectory().file(".podval/composites.yml");
+    byte[] bytes = settings.getProviders().fileContents(manifestFile).getAsBytes().getOrNull();
+    if (bytes == null) {
+      return;
+    }
+    String manifestPath = manifestFile.getAsFile().getAbsolutePath();
+    CompositesManifest.Manifest manifest;
+    try {
+      manifest = CompositesManifest.parse(decodeUtf8(bytes, manifestPath));
+    } catch (CompositesManifest.ParseException failure) {
+      throw new GradleException(manifestPath + ": " + failure.getMessage());
+    }
+    File settingsDir = settings.getSettingsDir();
+    File settingsCanonical = canonical(settingsDir, manifestPath);
+    for (CompositesManifest.Include include : manifest.includes()) {
+      if (skipped(include)) {
+        continue;
+      }
+      String relative = CompositesManifest.relativePath(manifest.selfPath(), include.path());
+      String configured = settings.getProviders().gradleProperty(include.property()).getOrElse(relative);
+      File dir = CompositesManifest.configuredFile(settingsDir, configured);
+      if (canonical(dir, manifestPath).equals(settingsCanonical)) {
+        continue;
+      }
+      if (dir.isDirectory() && new File(dir, "settings.gradle").isFile()) {
+        settings.includeBuild(dir);
+      }
+    }
+  }
+
+  private static boolean skipped(CompositesManifest.Include include) {
+    return "dubinsky/podval-gradle".equals(include.repo())
+      || "podvalGradleDir".equals(include.property())
+      || "dubinsky/scalajs-gradle".equals(include.repo())
+      || "scalajsGradleDir".equals(include.property());
+  }
+
+  private static String decodeUtf8(byte[] bytes, String manifestPath) {
+    try {
+      CharsetDecoder decoder = StandardCharsets.UTF_8.newDecoder()
+        .onMalformedInput(CodingErrorAction.REPORT)
+        .onUnmappableCharacter(CodingErrorAction.REPORT);
+      return decoder.decode(ByteBuffer.wrap(bytes)).toString();
+    } catch (CharacterCodingException failure) {
+      throw new GradleException(manifestPath + ": " + failure.getMessage());
+    }
+  }
+
+  private static File canonical(File file, String manifestPath) {
+    try {
+      return file.getCanonicalFile();
+    } catch (IOException failure) {
+      throw new GradleException(manifestPath + ": " + failure.getMessage());
+    }
   }
 
   private static boolean publishesToCentral(Settings settings) {

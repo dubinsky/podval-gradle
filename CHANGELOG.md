@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- `org.podval.conventions.settings` reads `.podval/composites.yml` from the settings directory and `includeBuild`s
+  present library checkouts.
+  It skips `podvalGradleDir` and `scalajsGradleDir`.
+  `pluginManagement` includes stay in `settings.gradle`.
 - `podval.formatScala` defaults to false.
   `podval { formatScala = true }` applies Spotless on that project.
   The root `.scalafmt.conf` is written and gitignored when a project opts in.

@@ -30,7 +30,7 @@ gradlePlugin {
       id = 'org.podval.conventions.settings'
       implementationClass = 'org.podval.conventions.ConventionsSettingsPlugin'
       displayName = 'Podval settings conventions'
-      description = 'Foojay toolchain resolver, Maven Central, and dependencyUpdates filters'
+      description = 'Foojay toolchain resolver, Maven Central, dependencyUpdates filters, and composite library includes'
     }
     conventions {
       id = 'org.podval.conventions'
