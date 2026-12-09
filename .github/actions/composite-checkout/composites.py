@@ -46,7 +46,7 @@ class WalkError(Exception):
 class Include:
     repo: str
     path: str
-    property: str | None = None
+    property: str
 
 
 @dataclass
@@ -123,6 +123,8 @@ def parse_manifest(text: str) -> Manifest:
                 raise ParseError(f"unknown key: {key}")
         if "repo" not in current or "path" not in current:
             raise ParseError("include is missing repo or path")
+        if "property" not in current:
+            raise ParseError("include is missing property")
         includes.append(current)
         current = None
 
@@ -233,12 +235,11 @@ def _validate_manifest(repo: str, self_path: str, includes: list[dict[str, str]]
     for item in includes:
         include_repo = item["repo"]
         include_path = item["path"]
-        include_property = item.get("property")
+        include_property = item["property"]
         _validate_repo(include_repo)
         _validate_path(include_path)
-        if include_property is not None:
-            if len(include_property) > 64 or not _PROPERTY.fullmatch(include_property):
-                raise ParseError(f"invalid property: {include_property}")
+        if len(include_property) > 64 or not _PROPERTY.fullmatch(include_property):
+            raise ParseError(f"invalid property: {include_property}")
         if include_repo == repo:
             raise ParseError(f"includes repo equals repo: {include_repo}")
         if include_path == self_path:
@@ -247,13 +248,12 @@ def _validate_manifest(repo: str, self_path: str, includes: list[dict[str, str]]
             raise ParseError(f"duplicate repo: {include_repo}")
         if include_path in seen_paths:
             raise ParseError(f"duplicate path: {include_path}")
-        if include_property is not None and include_property in seen_properties:
+        if include_property in seen_properties:
             raise ParseError(f"duplicate property: {include_property}")
         seen_repos.add(include_repo)
         seen_paths.add(include_path)
-        if include_property is not None:
-            seen_properties.add(include_property)
-        parsed.append(Include(include_repo, include_path, property=include_property))
+        seen_properties.add(include_property)
+        parsed.append(Include(include_repo, include_path, include_property))
     return Manifest(repo, self_path, parsed)
 
 
@@ -749,6 +749,25 @@ def _cmd_cleanup() -> None:
         os.remove(path)
 
 
+def _cmd_edges(paths: list[str]) -> None:
+    parsed: list[tuple[str, Manifest]] = []
+    for path in paths:
+        try:
+            with open(path, encoding="utf-8") as handle:
+                manifest = parse_manifest(handle.read())
+        except ParseError as exc:
+            print(f"{path}: {exc}", file=sys.stderr)
+            sys.exit(1)
+        except OSError as exc:
+            print(f"{path}: {exc.strerror}", file=sys.stderr)
+            sys.exit(1)
+        parsed.append((path, manifest))
+    for path, manifest in parsed:
+        print(f"M\t{path}\t{manifest.repo}\t{manifest.self_path}")
+        for include in manifest.includes:
+            print(f"E\t{path}\t{include.repo}\t{include.path}\t{include.property}")
+
+
 def _fail(message: str) -> None:
     print(message, file=sys.stderr)
     _summary(message)
@@ -756,9 +775,18 @@ def _fail(message: str) -> None:
 
 
 def main(argv: list[str]) -> None:
-    if len(argv) != 2:
-        _fail("usage: composites.py preflight|read-primary|next|finish|cleanup")
+    usage = "usage: composites.py preflight|read-primary|next|finish|cleanup|edges"
+    if len(argv) < 2:
+        _fail(usage)
     command = argv[1]
+    if command == "edges":
+        if len(argv) < 3:
+            print(usage, file=sys.stderr)
+            sys.exit(1)
+        _cmd_edges(argv[2:])
+        return
+    if len(argv) != 2:
+        _fail(usage)
     commands = {
         "preflight": _cmd_preflight,
         "read-primary": _cmd_read_primary,

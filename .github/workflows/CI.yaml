@@ -16,6 +16,10 @@ jobs:
         working-directory: ${{ steps.composites.outputs.working-directory }}
         run: python3 .github/actions/composite-checkout/composites_test.py
 
+      - name: Test layout-composites
+        working-directory: ${{ steps.composites.outputs.working-directory }}
+        run: bin/layout-composites_test.sh
+
       - name: Set up Java 25
         uses: actions/setup-java@v5
         with:

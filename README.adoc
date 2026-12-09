@@ -159,6 +159,26 @@ The required keys are `repo`, `self`, and `includes`.
 The first segment is `Podval`, `OpenTorah`, or `CognoMath`.
 `includes` lists the direct `includeBuild` edges.
 The only empty include list is `includes: []`.
+Each include item has `repo`, `path`, and `property`.
+`property` is the Gradle property that consumer's `settings.gradle` passes to
+`providers.gradleProperty(...).getOrElse(...)`.
+The install script derives the `getOrElse` relative path from `self` and the include `path`.
+The manifest does not store that relative path.
+
+----
+repo: opentorah/opentorah
+self: OpenTorah/opentorah.org
+includes:
+  - repo: dubinsky/podval-gradle
+    path: Podval/podval-gradle
+    property: podvalGradleDir
+  - repo: dubinsky/site-publisher
+    path: Podval/site-publisher
+    property: sitePublisherDir
+  - repo: dubinsky/xml
+    path: Podval/xml
+    property: xmlDir
+----
 
 == Dependency update alerts
 

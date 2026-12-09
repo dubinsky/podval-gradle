@@ -94,8 +94,9 @@ declare -A CLONES=()
 declare -A PATH_OWNER=()
 declare -A SEEN=()
 declare -A WANT=()
-
-PROPERTIES=(podvalGradleDir xmlDir sitePublisherDir pulumiDir scalajsGradleDir)
+declare -A DECLARED=()
+declare -A SELF_OF=()
+declare -A MANIFEST_OWNER=()
 
 add_clone() {
   local name="$1" path="$2"
@@ -170,59 +171,17 @@ consider_dir() {
   WANT["$property"]=$dep_path
 }
 
-consider() {
-  local consumer="$1"
-  [[ -n "${CLONES[$consumer]+x}" ]] || return 0
-  consider_dir "${CLONES[$consumer]}" "$2" "$3" "$4"
-}
-
-apply_get_or_else() {
-  consider dubinsky/xml ../podval-gradle dubinsky/podval-gradle podvalGradleDir
-  consider dubinsky/scalajs-gradle ../podval-gradle dubinsky/podval-gradle podvalGradleDir
-  consider dubinsky/pulumi ../podval-gradle dubinsky/podval-gradle podvalGradleDir
-  consider dubinsky/site-publisher ../podval-gradle dubinsky/podval-gradle podvalGradleDir
-  consider dubinsky/cross-compile-example ../podval-gradle dubinsky/podval-gradle podvalGradleDir
-  consider dubinsky/gphoto-sync ../podval-gradle dubinsky/podval-gradle podvalGradleDir
-  consider dubinsky/dubinsky ../podval-gradle dubinsky/podval-gradle podvalGradleDir
-  consider dubinsky/www.podval.org ../podval-gradle dubinsky/podval-gradle podvalGradleDir
-  consider dubinsky/podval-infra ../podval-gradle dubinsky/podval-gradle podvalGradleDir
-  consider opentorah/opentorah ../../Podval/podval-gradle dubinsky/podval-gradle podvalGradleDir
-  consider opentorah/alter-rebbe.org ../../Podval/podval-gradle dubinsky/podval-gradle podvalGradleDir
-  consider opentorah/chumashquestions.org ../../Podval/podval-gradle dubinsky/podval-gradle podvalGradleDir
-  consider opentorah/infra ../../Podval/podval-gradle dubinsky/podval-gradle podvalGradleDir
-  consider cognomath/mathworlds-site ../../Podval/podval-gradle dubinsky/podval-gradle podvalGradleDir
-  consider cognomath/infra ../../Podval/podval-gradle dubinsky/podval-gradle podvalGradleDir
-
-  consider dubinsky/site-publisher ../xml dubinsky/xml xmlDir
-  consider opentorah/opentorah ../../Podval/xml dubinsky/xml xmlDir
-
-  consider dubinsky/dubinsky ../site-publisher dubinsky/site-publisher sitePublisherDir
-  consider dubinsky/www.podval.org ../site-publisher dubinsky/site-publisher sitePublisherDir
-  consider opentorah/opentorah ../../Podval/site-publisher dubinsky/site-publisher sitePublisherDir
-  consider opentorah/alter-rebbe.org ../../Podval/site-publisher dubinsky/site-publisher sitePublisherDir
-  consider opentorah/chumashquestions.org ../../Podval/site-publisher dubinsky/site-publisher sitePublisherDir
-  consider cognomath/mathworlds-site ../../Podval/site-publisher dubinsky/site-publisher sitePublisherDir
-
-  consider dubinsky/podval-infra ../pulumi dubinsky/pulumi pulumiDir
-  consider opentorah/infra ../../Podval/pulumi dubinsky/pulumi pulumiDir
-  consider cognomath/infra ../../Podval/pulumi dubinsky/pulumi pulumiDir
-
-  consider dubinsky/cross-compile-example ../scalajs-gradle dubinsky/scalajs-gradle scalajsGradleDir
-
-  if [[ -n "${CLONES[dubinsky/pulumi]+x}" ]]; then
-    local besom="${CLONES[dubinsky/pulumi]}/domain-infra/besom"
-    if [[ -f "$besom/settings.gradle" ]]; then
-      consider_dir "$besom" ../../../podval-gradle dubinsky/podval-gradle podvalGradleDir
-      consider_dir "$besom" ../.. dubinsky/pulumi pulumiDir
-    fi
+relative_path() {
+  local self_path="$1" include_path="$2"
+  local self_root include_root include_name
+  self_root="${self_path%%/*}"
+  include_root="${include_path%%/*}"
+  include_name="${include_path#*/}"
+  if [[ "$self_root" == "$include_root" ]]; then
+    printf '../%s\n' "$include_name"
+  else
+    printf '../../%s\n' "$include_path"
   fi
-}
-
-is_managed_key() {
-  case "$1" in
-    podvalGradleDir|xmlDir|sitePublisherDir|pulumiDir|scalajsGradleDir) return 0 ;;
-    *) return 1 ;;
-  esac
 }
 
 update_properties() {
@@ -230,7 +189,7 @@ update_properties() {
   local -A unmarked=()
   local -a kept=()
   local -a lines=()
-  local line key
+  local line key value
   local have_file=0
   local i j
   [[ -f "$file" ]] && have_file=1
@@ -242,31 +201,48 @@ update_properties() {
   i=0
   while [[ $i -lt ${#lines[@]} ]]; do
     line="${lines[$i]}"
-    if [[ "$line" =~ ^#[[:space:]]*layout-composites[[:space:]]+([A-Za-z0-9]+)[[:space:]]*$ ]]; then
+    if [[ "$line" =~ ^#[[:space:]]*layout-composites[[:space:]]+([A-Za-z][A-Za-z0-9]*Dir)[[:space:]]*$ ]]; then
       key="${BASH_REMATCH[1]}"
       j=$((i + 1))
-      if is_managed_key "$key" && [[ $j -lt ${#lines[@]} && "${lines[$j]}" =~ ^[[:space:]]*"$key"[[:space:]]*= ]]; then
+      if [[ $j -lt ${#lines[@]} && "${lines[$j]}" =~ ^[[:space:]]*"$key"[[:space:]]*= ]]; then
         i=$((j + 1))
         continue
       fi
     fi
-    if [[ "$line" =~ ^[[:space:]]*(podvalGradleDir|xmlDir|sitePublisherDir|pulumiDir|scalajsGradleDir)[[:space:]]*= ]]; then
-      unmarked["${BASH_REMATCH[1]}"]=1
+    if [[ "$line" =~ ^[[:space:]]*([A-Za-z][A-Za-z0-9]*Dir)[[:space:]]*= ]]; then
+      key="${BASH_REMATCH[1]}"
+      if [[ -n "${DECLARED[$key]+x}" ]]; then
+        unmarked["$key"]=1
+      fi
     fi
     kept+=("$line")
     i=$((i + 1))
   done
 
-  for key in "${PROPERTIES[@]}"; do
-    if [[ -n "${unmarked[$key]+x}" ]]; then
-      echo "layout-composites: leaving unmarked $key in $file" >&2
-      continue
-    fi
-    if [[ -n "${WANT[$key]+x}" ]]; then
+  if [[ ${#DECLARED[@]} -gt 0 ]]; then
+    while IFS= read -r key; do
+      [[ -n "$key" ]] || continue
+      if [[ -n "${unmarked[$key]+x}" ]]; then
+        echo "layout-composites: leaving unmarked $key in $file" >&2
+      fi
+    done < <(printf '%s\n' "${!DECLARED[@]}" | sort)
+  fi
+
+  if [[ ${#WANT[@]} -gt 0 ]]; then
+    while IFS= read -r key; do
+      [[ -n "$key" ]] || continue
+      if [[ -n "${unmarked[$key]+x}" ]]; then
+        continue
+      fi
+      value="${WANT[$key]}"
+      if [[ -z "${PATH_OWNER[$value]+x}" || ! "$value" =~ ^/[A-Za-z0-9._/-]+$ ]]; then
+        echo "layout-composites: $value is not a clone path" >&2
+        exit 1
+      fi
       kept+=("# layout-composites $key")
-      kept+=("$key=${WANT[$key]}")
-    fi
-  done
+      kept+=("$key=$value")
+    done < <(printf '%s\n' "${!WANT[@]}" | sort)
+  fi
 
   if [[ $have_file -eq 0 && ${#kept[@]} -eq 0 ]]; then
     return 0
@@ -314,6 +290,80 @@ else
 fi
 
 print_clones
-apply_get_or_else
+
+script_dir=$(cd -- "$(dirname -- "$0")" && pwd)
+parser=$(normpath "$script_dir/../.github/actions/composite-checkout/composites.py")
+
+files=()
+if [[ ${#CLONES[@]} -gt 0 ]]; then
+  while IFS= read -r name; do
+    [[ -n "$name" ]] || continue
+    manifest="${CLONES[$name]}/.podval/composites.yml"
+    if [[ -f "$manifest" ]]; then
+      files+=("$manifest")
+      MANIFEST_OWNER["$manifest"]=$name
+    fi
+  done < <(printf '%s\n' "${!CLONES[@]}" | sort)
+fi
+
+edges=""
+if [[ ${#files[@]} -gt 0 ]]; then
+  if ! command -v python3 >/dev/null 2>&1; then
+    echo "layout-composites: python3 is required" >&2
+    exit 1
+  fi
+  if [[ ! -f "$parser" ]]; then
+    echo "layout-composites: composites.py not found" >&2
+    exit 1
+  fi
+  if ! edges=$(python3 "$parser" edges "${files[@]}"); then
+    exit 1
+  fi
+fi
+
+if [[ -n "$edges" ]]; then
+  while IFS=$'\t' read -r kind path field_repo field_path field_property; do
+    [[ -n "$kind" ]] || continue
+    if [[ -z "$path" || -z "${MANIFEST_OWNER[$path]+x}" ]]; then
+      echo "layout-composites: unexpected manifest path" >&2
+      exit 1
+    fi
+    owner="${MANIFEST_OWNER[$path]}"
+    case "$kind" in
+      M)
+        if [[ "$field_repo" != "$owner" ]]; then
+          echo "layout-composites: manifest repo $field_repo does not match $owner" >&2
+          exit 1
+        fi
+        SELF_OF["$owner"]=$field_path
+        ;;
+      E)
+        if [[ -z "$field_property" || -z "$field_repo" || -z "$field_path" ]]; then
+          echo "layout-composites: unexpected manifest record" >&2
+          exit 1
+        fi
+        DECLARED["$field_property"]=1
+        if [[ -z "${CLONES[$field_repo]+x}" ]]; then
+          continue
+        fi
+        if [[ -z "${SELF_OF[$owner]+x}" ]]; then
+          echo "layout-composites: unexpected manifest record" >&2
+          exit 1
+        fi
+        relative=$(relative_path "${SELF_OF[$owner]}" "$field_path")
+        if [[ ! "$relative" =~ ^\.\./[A-Za-z0-9._-]+$ && ! "$relative" =~ ^\.\./\.\./(Podval|OpenTorah|CognoMath)/[A-Za-z0-9._-]+$ ]]; then
+          echo "layout-composites: derived relative $relative is not a checkout relative" >&2
+          exit 1
+        fi
+        consider_dir "${CLONES[$owner]}" "$relative" "$field_repo" "$field_property"
+        ;;
+      *)
+        echo "layout-composites: unexpected manifest record" >&2
+        exit 1
+        ;;
+    esac
+  done <<< "$edges"
+fi
+
 update_properties
 exit 0

@@ -1,3 +1,5 @@
+import contextlib
+import io
 import os
 import subprocess
 import tempfile
@@ -47,6 +49,14 @@ PATH = {
     CI: "CognoMath/infra",
 }
 
+PROPERTY = {
+    PG: "podvalGradleDir",
+    XML: "xmlDir",
+    SP: "sitePublisherDir",
+    PU: "pulumiDir",
+    SJ: "scalajsGradleDir",
+}
+
 INCLUDES = {
     PG: [],
     XML: [PG],
@@ -76,6 +86,7 @@ def render(repo: str, includes: list[str]) -> str:
         for dep in includes:
             lines.append(f"  - repo: {dep}")
             lines.append(f"    path: {PATH[dep]}")
+            lines.append(f"    property: {PROPERTY[dep]}")
     return "\n".join(lines) + "\n"
 
 
@@ -294,6 +305,7 @@ class WalkerTest(unittest.TestCase):
                     "includes:",
                     f"  - repo: {XML}",
                     "    path: Podval/other",
+                    "    property: xmlDir",
                     "",
                 ]
             ),
@@ -332,6 +344,7 @@ class WalkerTest(unittest.TestCase):
                     "includes:",
                     f"  - repo: {PG}",
                     f"    path: {PATH[XML]}",
+                    "    property: podvalGradleDir",
                     "",
                 ]
             ),
@@ -503,6 +516,7 @@ class WalkerTest(unittest.TestCase):
                     "includes:",
                     f"  - repo: {right}",
                     "    path: Podval/cycle-b",
+                    "    property: podvalGradleDir",
                     "",
                 ]
             ),
@@ -513,6 +527,7 @@ class WalkerTest(unittest.TestCase):
                     "includes:",
                     f"  - repo: {left}",
                     "    path: Podval/cycle-a",
+                    "    property: podvalGradleDir",
                     "",
                 ]
             ),
@@ -537,46 +552,36 @@ class WalkerTest(unittest.TestCase):
                 "includes:",
                 f"  - repo: {XML}",
                 f"    path: {PATH[XML]}",
+                "    property: xmlDir",
                 f"  - repo: {XML}",
                 "    path: Podval/other",
+                "    property: podvalGradleDir",
                 "",
             ]
         )
         with self.assertRaises(composites.ParseError) as caught:
             composites.parse_manifest(text)
-        self.assertIn(XML, str(caught.exception))
+        self.assertEqual(str(caught.exception), f"duplicate repo: {XML}")
 
     def test_include_property_is_accepted(self):
-        without = render(OP, [PG])
-        with_property = (
-            f"repo: {OP}\n"
-            f"self: {PATH[OP]}\n"
-            "includes:\n"
-            f"  - repo: {PG}\n"
-            f"    path: {PATH[PG]}\n"
-            "    property: podvalGradleDir\n"
-        )
-        parsed = composites.parse_manifest(with_property)
+        text = render(OP, [PG])
+        parsed = composites.parse_manifest(text)
         self.assertEqual(parsed.includes[0].repo, PG)
         self.assertEqual(parsed.includes[0].path, PATH[PG])
         self.assertEqual(parsed.includes[0].property, "podvalGradleDir")
-        self.assertIsNone(composites.parse_manifest(without).includes[0].property)
-
-        def walked(text: str):
-            plan = composites.walk(
-                primary_repo=OP,
-                manifests={OP: text, PG: render(PG, [])},
-                ls_remote=Fake({PG: hx(4)}),
-                mode="branch",
-                primary_sha=hx(1),
-                join_key="feature-x",
-                default_branch="master",
-            )
-            return [(item.repo, item.sha, item.path) for item in plan.checkouts]
-
-        expected = [(OP, hx(1), PATH[OP]), (PG, hx(4), PATH[PG])]
-        self.assertEqual(walked(with_property), expected)
-        self.assertEqual(walked(without), expected)
+        plan = composites.walk(
+            primary_repo=OP,
+            manifests={OP: text, PG: render(PG, [])},
+            ls_remote=Fake({PG: hx(4)}),
+            mode="branch",
+            primary_sha=hx(1),
+            join_key="feature-x",
+            default_branch="master",
+        )
+        self.assertEqual(
+            [(item.repo, item.sha, item.path) for item in plan.checkouts],
+            [(OP, hx(1), PATH[OP]), (PG, hx(4), PATH[PG])],
+        )
 
     def test_invalid_property_is_a_parse_error(self):
         long_name = "A" * 62 + "Dir"
@@ -699,19 +704,108 @@ class WalkerTest(unittest.TestCase):
 
     def test_design_example_parses(self):
         text = """\
-# opentorah/opentorah — OpenTorah/opentorah.org
 repo: opentorah/opentorah
 self: OpenTorah/opentorah.org
 includes:
   - repo: dubinsky/podval-gradle
     path: Podval/podval-gradle
+    property: podvalGradleDir
   - repo: dubinsky/site-publisher
     path: Podval/site-publisher
+    property: sitePublisherDir
   - repo: dubinsky/xml
     path: Podval/xml
+    property: xmlDir
 """
         manifest = composites.parse_manifest(text)
         self.assertEqual([item.repo for item in manifest.includes], [PG, SP, XML])
+        self.assertEqual(
+            [item.property for item in manifest.includes],
+            ["podvalGradleDir", "sitePublisherDir", "xmlDir"],
+        )
+
+    def test_missing_property_is_a_parse_error(self):
+        text = "\n".join(
+            [
+                f"repo: {OP}",
+                f"self: {PATH[OP]}",
+                "includes:",
+                f"  - repo: {PG}",
+                f"    path: {PATH[PG]}",
+                "",
+            ]
+        )
+        with self.assertRaises(composites.ParseError) as caught:
+            composites.parse_manifest(text)
+        self.assertEqual(str(caught.exception), "include is missing property")
+
+    def test_edges_prints_manifest_and_includes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            empty = os.path.join(directory, "empty.yml")
+            opentorah = os.path.join(directory, "opentorah.yml")
+            with open(empty, "w", encoding="utf-8") as handle:
+                handle.write(render(PG, []))
+            with open(opentorah, "w", encoding="utf-8") as handle:
+                handle.write(
+                    "repo: opentorah/opentorah\n"
+                    "self: OpenTorah/opentorah.org\n"
+                    "includes:\n"
+                    "  - repo: dubinsky/podval-gradle\n"
+                    "    path: Podval/podval-gradle\n"
+                    "    property: podvalGradleDir\n"
+                    "  - repo: dubinsky/site-publisher\n"
+                    "    path: Podval/site-publisher\n"
+                    "    property: sitePublisherDir\n"
+                    "  - repo: dubinsky/xml\n"
+                    "    path: Podval/xml\n"
+                    "    property: xmlDir\n"
+                )
+            stdout = io.StringIO()
+            with contextlib.redirect_stdout(stdout):
+                composites.main(["composites.py", "edges", empty, opentorah])
+        lines = stdout.getvalue().splitlines()
+        self.assertEqual(
+            lines,
+            [
+                f"M\t{empty}\t{PG}\t{PATH[PG]}",
+                f"M\t{opentorah}\t{OP}\t{PATH[OP]}",
+                f"E\t{opentorah}\t{PG}\t{PATH[PG]}\tpodvalGradleDir",
+                f"E\t{opentorah}\t{SP}\t{PATH[SP]}\tsitePublisherDir",
+                f"E\t{opentorah}\t{XML}\t{PATH[XML]}\txmlDir",
+            ],
+        )
+
+    def test_edges_parse_error_writes_no_stdout(self):
+        with tempfile.TemporaryDirectory() as directory:
+            good = os.path.join(directory, "good.yml")
+            bad = os.path.join(directory, "bad.yml")
+            with open(good, "w", encoding="utf-8") as handle:
+                handle.write(render(PG, []))
+            with open(bad, "w", encoding="utf-8") as handle:
+                handle.write("repo: dubinsky/xml\nself:\tPodval/xml\nincludes: []\n")
+            stdout = io.StringIO()
+            stderr = io.StringIO()
+            with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+                with self.assertRaises(SystemExit) as caught:
+                    composites.main(["composites.py", "edges", good, bad])
+        self.assertEqual(caught.exception.code, 1)
+        self.assertEqual(stdout.getvalue(), "")
+        self.assertEqual(stderr.getvalue(), f"{bad}: line 2: tabs are not allowed\n")
+
+    def test_edges_does_not_run_git(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "composites.yml")
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write(render(OP, [PG, SP, XML]))
+            stdout = io.StringIO()
+            with mock.patch("composites.subprocess.run") as run:
+                with mock.patch.dict(os.environ, {}, clear=False):
+                    os.environ.pop("GITHUB_WORKSPACE", None)
+                    self.assertNotIn("GITHUB_WORKSPACE", os.environ)
+                    with contextlib.redirect_stdout(stdout):
+                        composites.main(["composites.py", "edges", path])
+            run.assert_not_called()
+        self.assertIn(f"M\t{path}\t{OP}\t{PATH[OP]}", stdout.getvalue())
 
     def test_ls_remote_exit_2_is_not_a_missing_branch(self):
         for mode, ref, kwargs in (
@@ -769,7 +863,14 @@ includes:
             nxt = [] if index == len(repos_in_chain) - 1 else [repos_in_chain[index + 1]]
             body = [f"repo: {repo}", f"self: Podval/n{index}"]
             if nxt:
-                body.extend(["includes:", f"  - repo: {nxt[0]}", f"    path: Podval/n{index + 1}"])
+                body.extend(
+                    [
+                        "includes:",
+                        f"  - repo: {nxt[0]}",
+                        f"    path: Podval/n{index + 1}",
+                        "    property: podvalGradleDir",
+                    ]
+                )
             else:
                 body.append("includes: []")
             manifests[repo] = "\n".join(body) + "\n"
