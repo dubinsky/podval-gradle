@@ -57,12 +57,14 @@ jobs:
             production: false
             playwright: false
           # No clang install. cross-compile-example has no toolchain step yet.
+          # bin/check-scala-versions runs clean build once per supported Scala version.
           - id: cross-compile-example
             repository: dubinsky/cross-compile-example
-            timeout: 60
+            timeout: 120
             kind: build
             production: false
             playwright: false
+            build-command: ./bin/check-scala-versions
           - id: gphoto-sync
             repository: dubinsky/gphoto-sync
             timeout: 45
@@ -143,7 +145,7 @@ jobs:
       - name: Build
         if: ${{ success() && (matrix.kind == 'build' || matrix.kind == 'pulumi') }}
         working-directory: ${{ steps.composites.outputs.working-directory || steps.composites-self.outputs.working-directory }}
-        run: ./gradlew build
+        run: ${{ matrix.build-command || './gradlew build' }}
 
       - name: Compile the sample
         if: ${{ success() && matrix.kind == 'pulumi' }}
