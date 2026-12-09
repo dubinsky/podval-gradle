@@ -3,12 +3,15 @@ package org.podval.conventions;
 import com.github.benmanes.gradle.versions.updates.DependencyUpdatesTask;
 import nmcp.NmcpSettings;
 import org.gradle.api.Plugin;
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier;
 import org.gradle.api.initialization.Settings;
 
 /**
  * Foojay toolchain resolver, Maven Central when the repository handler is still
- * empty at {@code settingsEvaluated}, and the versions settings plugin with the
- * shared {@code rejectVersionIf}.
+ * empty at {@code settingsEvaluated}, and the versions settings plugin.
+ * The root {@code dependencyUpdates} task has two {@code rejectVersionIf} rules:
+ * {@link VersionFilters} (non-stable versions and padded components) and
+ * {@code rejectNewerZinc} (newer {@code org.scala-sbt} modules named {@code zinc_*}).
  * {@code podvalSettings.acceptVersionIf} may keep a non-stable version.
  * When {@code podvalCentral=true}, applies {@code com.gradleup.nmcp.settings} and
  * the USER_MANAGED Central Portal block.
@@ -32,17 +35,26 @@ public final class ConventionsSettingsPlugin implements Plugin<Settings> {
       ConventionsSettingsExtension.class
     );
     // The settings plugin registers dependencyUpdates on the root project only.
-    // Producers in other projects inherit this filter from that task.
+    // Both rejectVersionIf rules live on that task; producers inherit them.
     // Read the extension at selection time: the settings body adds hooks after apply returns.
     settings.getGradle().rootProject(project ->
-      project.getTasks().withType(DependencyUpdatesTask.class).configureEach(task ->
+      project.getTasks().withType(DependencyUpdatesTask.class).configureEach(task -> {
         task.rejectVersionIf(selection ->
           VersionFilters.reject(
             selection.getCandidate().getVersion(),
             extension::accepted
           )
-        )
-      )
+        );
+        task.rejectVersionIf(selection -> {
+          ModuleComponentIdentifier candidate = selection.getCandidate();
+          return rejectNewerZinc(
+            candidate.getGroup(),
+            candidate.getModule(),
+            candidate.getVersion(),
+            selection.getCurrentVersion()
+          );
+        });
+      })
     );
     if (publishesToCentral(settings)) {
       settings.getPluginManager().apply(NMCP_SETTINGS_PLUGIN_ID);
@@ -58,6 +70,13 @@ public final class ConventionsSettingsPlugin implements Plugin<Settings> {
         repositories.mavenCentral();
       }
     });
+  }
+
+  static boolean rejectNewerZinc(String group, String module, String version, String currentVersion) {
+    boolean zinc = "org.scala-sbt".equals(group)
+      && module != null
+      && module.startsWith("zinc_");
+    return zinc && currentVersion != null && version != null && !version.equals(currentVersion);
   }
 
   private static boolean publishesToCentral(Settings settings) {

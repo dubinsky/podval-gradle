@@ -1382,7 +1382,8 @@ final class ConventionsPluginTest {
       }
       tasks.register('assertZinc') {
         doLast {
-          assert scala.zincVersion.get() == '1.13.0'
+          assert scala.zincVersion.get() == org.gradle.api.plugins.scala.ScalaBasePlugin.DEFAULT_ZINC_VERSION
+          assert org.gradle.api.plugins.scala.ScalaBasePlugin.DEFAULT_ZINC_VERSION == '1.12.0'
         }
       }
       """
@@ -1400,10 +1401,10 @@ final class ConventionsPluginTest {
         id 'scala'
         id 'org.podval.conventions'
       }
-      scala.zincVersion = '1.12.1'
+      scala.zincVersion = '1.13.1'
       tasks.register('assertZinc') {
         doLast {
-          assert scala.zincVersion.get() == '1.12.1'
+          assert scala.zincVersion.get() == '1.13.1'
         }
       }
       """
@@ -1416,11 +1417,11 @@ final class ConventionsPluginTest {
       plugins {
         id 'scala'
       }
-      scala.zincVersion = '1.12.1'
+      scala.zincVersion = '1.13.1'
       pluginManager.apply 'org.podval.conventions'
       tasks.register('assertZinc') {
         doLast {
-          assert scala.zincVersion.get() == '1.12.1'
+          assert scala.zincVersion.get() == '1.13.1'
         }
       }
       """
@@ -1918,6 +1919,68 @@ final class ConventionsPluginTest {
   }
 
   @Test
+  void newerZincStaysCurrentOnDependencyUpdates() throws IOException {
+    writeScalaSbtRepo();
+    Files.createDirectories(projectDir.resolve("lib"));
+    writeBuild("");
+    Files.writeString(
+      projectDir.resolve("lib/build.gradle"),
+      """
+      plugins {
+        id 'java-library'
+      }
+      dependencies {
+        implementation 'org.scala-sbt:zinc_2.13:1.12.0'
+        implementation 'org.scala-sbt:compiler-bridge_2.13:1.12.0'
+      }
+      """,
+      StandardCharsets.UTF_8
+    );
+    writeZincFilterSettings();
+    // current rows have no available object, so --info is what shows 1.13.1 was rejected.
+    BuildResult result = runner(
+      "dependencyUpdates",
+      "--output-formatter=json",
+      "--revision=release",
+      "--no-check-for-gradle-update",
+      "--info"
+    ).build();
+    assertTrue(result.getOutput().contains("BUILD SUCCESSFUL"), result.getOutput());
+    Path report = projectDir.resolve("build/dependencyUpdates/report.json");
+    assertTrue(Files.isRegularFile(report), result.getOutput());
+    String reportText = Files.readString(report);
+    Map<?, ?> zinc = reportDependency(report, "current", "org.scala-sbt", "zinc_2.13");
+    assertNotNull(zinc, reportText);
+    assertEquals("1.12.0", zinc.get("version"), reportText);
+    assertNull(reportDependency(report, "outdated", "org.scala-sbt", "zinc_2.13"), reportText);
+    assertNull(reportDependency(report, "unresolved", "org.scala-sbt", "zinc_2.13"), reportText);
+    assertEquals(
+      "1.13.1",
+      outdatedAvailable(report, "org.scala-sbt", "compiler-bridge_2.13"),
+      reportText
+    );
+    String output = result.getOutput();
+    assertTrue(
+      output.contains(
+        "Selection of org.scala-sbt:zinc_2.13:1.13.1 rejected by component selection rule: Rejected by rejectVersionIf "
+      ),
+      output
+    );
+    assertFalse(
+      output.contains(
+        "Selection of org.scala-sbt:zinc_2.13:1.12.0 rejected by component selection rule: Rejected by rejectVersionIf "
+      ),
+      output
+    );
+    assertTrue(
+      output.contains(
+        "Selection of org.scala-sbt:zinc_2.13:1.12.0 rejected by component selection rule: Recorded as a fact; rejected so the walk records every candidate"
+      ),
+      output
+    );
+  }
+
+  @Test
   void javaProjectDoesNotApplySpotless() throws IOException {
     writeSettingsWithConventions();
     Files.writeString(projectDir.resolve(".gitignore"), "build/\n", StandardCharsets.UTF_8);
@@ -2190,6 +2253,34 @@ final class ConventionsPluginTest {
     assertFalse(extension.accepted("1.0.0-legacy"));
   }
 
+  @Test
+  void rejectNewerZincKeepsTheSelectedVersion() {
+    assertTrue(ConventionsSettingsPlugin.rejectNewerZinc(
+      "org.scala-sbt", "zinc_2.13", "1.13.1", "1.12.0"
+    ));
+    assertFalse(ConventionsSettingsPlugin.rejectNewerZinc(
+      "org.scala-sbt", "zinc_2.13", "1.12.0", "1.12.0"
+    ));
+    assertTrue(ConventionsSettingsPlugin.rejectNewerZinc(
+      "org.scala-sbt", "zinc_2.12", "1.13.1", "1.12.0"
+    ));
+    assertFalse(ConventionsSettingsPlugin.rejectNewerZinc(
+      "org.scala-sbt", "zinc", "1.1.0", "1.0.0"
+    ));
+    assertFalse(ConventionsSettingsPlugin.rejectNewerZinc(
+      "org.scala-sbt", "compiler-bridge_2.13", "2.1.1", "1.12.0"
+    ));
+    assertFalse(ConventionsSettingsPlugin.rejectNewerZinc(
+      "org.scala-sbt", "compiler-interface", "2.1.1", "1.12.0"
+    ));
+    assertFalse(ConventionsSettingsPlugin.rejectNewerZinc(
+      "com.example", "zinc_2.13", "1.13.1", "1.12.0"
+    ));
+    assertFalse(ConventionsSettingsPlugin.rejectNewerZinc(
+      "org.scala-sbt", "zinc_2.13", "1.13.1", null
+    ));
+  }
+
   private void writeFakeWidgetRepo() throws IOException {
     Path module = projectDir.resolve("repo/com/example/fake/widget");
     for (String version : new String[] {"9.0.0-core.0.4", "9.0.0-core.0.5"}) {
@@ -2236,6 +2327,80 @@ final class ConventionsPluginTest {
     );
   }
 
+  private void writeScalaSbtRepo() throws IOException {
+    for (String artifact : new String[] {"zinc_2.13", "compiler-bridge_2.13"}) {
+      Path module = projectDir.resolve("repo/org/scala-sbt").resolve(artifact);
+      for (String version : new String[] {"1.12.0", "1.13.1"}) {
+        Path versionDir = module.resolve(version);
+        Files.createDirectories(versionDir);
+        Files.writeString(
+          versionDir.resolve(artifact + "-" + version + ".pom"),
+          """
+          <?xml version="1.0" encoding="UTF-8"?>
+          <project>
+            <modelVersion>4.0.0</modelVersion>
+            <groupId>org.scala-sbt</groupId>
+            <artifactId>%s</artifactId>
+            <version>%s</version>
+          </project>
+          """.formatted(artifact, version),
+          StandardCharsets.UTF_8
+        );
+        try (JarOutputStream ignored = new JarOutputStream(
+          Files.newOutputStream(versionDir.resolve(artifact + "-" + version + ".jar"))
+        )) {
+          // Manifest only. The versions plugin resolves the jar.
+        }
+      }
+      Files.writeString(
+        module.resolve("maven-metadata.xml"),
+        """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <metadata>
+          <groupId>org.scala-sbt</groupId>
+          <artifactId>%s</artifactId>
+          <versioning>
+            <latest>1.13.1</latest>
+            <release>1.13.1</release>
+            <versions>
+              <version>1.12.0</version>
+              <version>1.13.1</version>
+            </versions>
+            <lastUpdated>20261206041759</lastUpdated>
+          </versioning>
+        </metadata>
+        """.formatted(artifact),
+        StandardCharsets.UTF_8
+      );
+    }
+  }
+
+  private void writeZincFilterSettings() throws IOException {
+    writeSettings(
+      """
+      plugins {
+        id 'org.podval.conventions.settings'
+      }
+      def scalaSbtRepo = uri('repo')
+      dependencyResolutionManagement {
+        repositories {
+          exclusiveContent {
+            forRepository {
+              maven { url = scalaSbtRepo }
+            }
+            filter {
+              includeModule('org.scala-sbt', 'zinc_2.13')
+              includeModule('org.scala-sbt', 'compiler-bridge_2.13')
+            }
+          }
+        }
+      }
+      include 'lib'
+      rootProject.name = 'zinc-filter'
+      """
+    );
+  }
+
   private void writeAcceptHookSettings(boolean acceptCore) throws IOException {
     String hook = acceptCore
       ? """
@@ -2279,6 +2444,35 @@ final class ConventionsPluginTest {
       "--revision=release",
       "--no-check-for-gradle-update"
     ).build();
+  }
+
+  private static Map<?, ?> reportDependency(
+    Path reportFile,
+    String section,
+    String group,
+    String name
+  ) {
+    Object parsed = new JsonSlurper().parse(reportFile.toFile());
+    if (!(parsed instanceof Map<?, ?> report)) {
+      return null;
+    }
+    Object groupNode = report.get(section);
+    if (!(groupNode instanceof Map<?, ?> sectionGroup)) {
+      return null;
+    }
+    Object dependencies = sectionGroup.get("dependencies");
+    if (!(dependencies instanceof Iterable<?> rows)) {
+      return null;
+    }
+    for (Object row : rows) {
+      if (!(row instanceof Map<?, ?> dependency)) {
+        continue;
+      }
+      if (group.equals(dependency.get("group")) && name.equals(dependency.get("name"))) {
+        return dependency;
+      }
+    }
+    return null;
   }
 
   private static String availableRelease(Path reportFile, String group, String name) {

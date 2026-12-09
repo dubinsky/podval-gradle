@@ -76,7 +76,9 @@ public final class ConventionsPlugin implements Plugin<Project> {
     project.getPluginManager().withPlugin("scala", unused -> {
       ScalaPluginExtension scala = project.getExtensions().getByType(ScalaPluginExtension.class);
       scala.getScalaVersion().convention(project.getProviders().gradleProperty("scalaVersion"));
-      scala.getZincVersion().convention("1.13.0");
+      // zincVersion stays on ScalaBasePlugin.DEFAULT_ZINC_VERSION.
+      // ConventionsSettingsPlugin.rejectNewerZinc keeps newer org.scala-sbt:zinc_*
+      // candidates out of dependencyUpdates.
       // plugins {} returns before the build script assigns formatScala.
       project.afterEvaluate(ignored -> {
         if (podval.getFormatScala().get()) {

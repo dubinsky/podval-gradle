@@ -14,7 +14,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
   A local `podval-gradle` checkout supplies the file.
   Otherwise the build downloads it from `master`.
   The plugin writes it to the repository root and gitignores it.
-- Zinc `1.13.0` is the convention on `scala.zincVersion`.
+- `org.podval.conventions` does not set `scala.zincVersion`.
+  Gradle's default applies (`1.12.0` on Gradle 9.9.3, `ScalaBasePlugin.DEFAULT_ZINC_VERSION`).
+- `dependencyUpdates` rejects newer candidates of `org.scala-sbt` modules whose names start with `zinc_`.
+  The selected version stays.
+  The coordinate is omitted from `outdated.count`.
 - Self-apply published `0.5.0`.
 - When `java-gradle-plugin` is applied and `podval.compileJavaEnabled` is unset, `compileJava` stays enabled even if
   `sourceSets.main.java` is empty.

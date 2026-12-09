@@ -16,6 +16,9 @@ empty.
 A declared list keeps its order.
 Applies `io.github.ben-manes.versions.settings` and the shared `rejectVersionIf` (non-stable + padded numeric `0.017`)
 on the root `dependencyUpdates` task.
+A second `rejectVersionIf` rejects every newer candidate of an `org.scala-sbt` module whose name starts with `zinc_`,
+and keeps the selected version.
+That coordinate is listed with the up-to-date dependencies and does not increment `outdated.count`.
 Stable keywords are whole `.` / `-` components (`RELEASE`, `FINAL`, `GA`), not substrings, so `1.0.0-legacy` is
 rejected.
 Subprojects contribute partial results and do not get their own `dependencyUpdates` task.
@@ -33,8 +36,8 @@ If `scala` is present: compiler parameters from `podval.scalaCompilerParameters`
 `-language:strictEquality`, `-source:future`) and `-java-output-version:N` from `podval.javaOutputVersion`.
 Scala 2 gets `-feature` and `-release:N`.
 It does not get `-new-syntax`, `-language:strictEquality`, `-source:future`, or `-java-output-version`.
-`scala.scalaVersion` from the `scalaVersion` Gradle property when that property is set, and `scala.zincVersion`
-conventioned to `1.13.0`.
+`scala.scalaVersion` still comes from the `scalaVersion` property when it is set.
+`scala.zincVersion` is not set.
 When `scala` is applied and `podval.formatScala` is true, applies Spotless 8.12.0 and scalafmt.
 The shared `.scalafmt.conf` is written to the repository root and gitignored when a project opts in.
 A local checkout of this repository supplies it.
@@ -227,9 +230,11 @@ this project's `JavaExec` tasks (except `run`) and `Test` tasks, and merges them
 Calling it again does not duplicate an argument that is already present.
 The plugin does not call it.
 
-When `scala` is applied, `scala.zincVersion` is conventioned to `1.13.0` (Gradle still defaults to `1.12.0`).
+When `scala` is applied, this plugin does not set `scala.zincVersion`.
+Gradle 9.9.3 conventions it to `1.12.0` (`ScalaBasePlugin.DEFAULT_ZINC_VERSION`).
 A build-script assignment still wins, whether it runs before or after this plugin.
-Delete local `scala.zincVersion` pins after upgrading to this version.
+Do not add a per-repository `scala.zincVersion` pin or a per-repository Zinc `rejectVersionIf`.
+The settings plugin already keeps the selected `org.scala-sbt:zinc_*` version out of the outdated count.
 `scala.scalaVersion` still comes from the `scalaVersion` Gradle property when that property is set.
 There is no default Scala version.
 
