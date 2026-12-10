@@ -1,0 +1,336 @@
+# Reusable publish for one annotated tag.
+# Callers pin this file by commit SHA. They pass secrets from their own
+# publish environment. This repository does not store those secrets.
+#
+# Central caller: action upload, then a second dispatch with action publish
+# and the deployment id from the first run's job summary.
+# Portal caller: action portal, tag only on workflow_dispatch.
+#
+#   jobs:
+#     publish:
+#       permissions:
+#         contents: read
+#       uses: dubinsky/podval-gradle/.github/workflows/publish-library.yaml@<commit-sha>
+#       with:
+#         tag: ${{ inputs.tag }}
+#         action: upload
+#       secrets:
+#         ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.ORG_GRADLE_PROJECT_mavenCentralUsername }}
+
+name: Publish library
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: Annotated tag vX.Y.Z that is already on master
+        required: true
+        type: string
+      action:
+        description: upload, publish, or portal
+        required: true
+        type: string
+      deployment_id:
+        description: Central deployment id. Required when action is publish.
+        required: false
+        type: string
+        default: ""
+    secrets:
+      ORG_GRADLE_PROJECT_mavenCentralUsername:
+        required: false
+      ORG_GRADLE_PROJECT_mavenCentralPassword:
+        required: false
+      ORG_GRADLE_PROJECT_signingKey:
+        required: false
+      ORG_GRADLE_PROJECT_signingPassword:
+        required: false
+      GRADLE_PUBLISH_KEY:
+        required: false
+      GRADLE_PUBLISH_SECRET:
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    name: Check tag
+    if: github.ref == 'refs/heads/master' && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check dispatch inputs
+        env:
+          TAG: ${{ inputs.tag }}
+          ACTION: ${{ inputs.action }}
+          DEPLOYMENT_ID: ${{ inputs.deployment_id }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = workflow_dispatch
+          test "$GITHUB_REF" = refs/heads/master
+          case "$ACTION" in
+            upload|publish|portal) ;;
+            *) echo "::error::action must be upload, publish, or portal"; exit 1 ;;
+          esac
+          if [[ ! "$TAG" =~ ^v[0-9]+(\.[0-9]+)+$ ]]; then
+            echo "::error::tag must be v and dotted numeric components"
+            exit 1
+          fi
+          if [[ "$ACTION" == publish ]]; then
+            if [[ ! "$DEPLOYMENT_ID" =~ ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ ]]; then
+              echo "::error::publish requires a Central deployment id"
+              exit 1
+            fi
+          fi
+
+      - name: Check out the tag
+        uses: actions/checkout@v6
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+
+      - name: Refuse unless the tag is an annotated ancestor of master
+        env:
+          TAG: ${{ inputs.tag }}
+          ACTION: ${{ inputs.action }}
+        run: |
+          set -euo pipefail
+          test "$(git cat-file -t "refs/tags/${TAG}")" = tag
+          peeled="$(git rev-parse "refs/tags/${TAG}^{}")"
+          test "$(git rev-parse HEAD)" = "$peeled"
+          git rev-parse --verify refs/remotes/origin/master >/dev/null
+          git merge-base --is-ancestor "$peeled" refs/remotes/origin/master
+          if [[ "$ACTION" == portal ]]; then
+            key=version_plugin
+          else
+            key=version
+          fi
+          expected="${TAG#v}"
+          set +e
+          value="$(git show "HEAD:gradle.properties" | gawk -F= -v key="$key" '
+            /^[[:space:]]*#/ { next }
+            {
+              k = $1
+              gsub(/\r/, "", k)
+              gsub(/^[[:space:]]+|[[:space:]]+$/, "", k)
+              if (k == key) {
+                v = substr($0, index($0, "=") + 1)
+                gsub(/\r/, "", v)
+                gsub(/^[[:space:]]+|[[:space:]]+$/, "", v)
+                print v
+                n++
+              }
+            }
+            END { if (n != 1) exit 1 }
+          ')"
+          property_status=$?
+          set -e
+          if [[ "$property_status" -ne 0 ]]; then
+            echo "::error::${key} must appear once in gradle.properties on this commit"
+            exit 1
+          fi
+          if [[ "$value" != "$expected" ]]; then
+            echo "::error::${key} is '${value}', tag requires '${expected}'"
+            exit 1
+          fi
+
+  publish:
+    name: Publish
+    needs: guard
+    if: github.ref == 'refs/heads/master' && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: publish
+    steps:
+      - name: Check dispatch inputs
+        env:
+          TAG: ${{ inputs.tag }}
+          ACTION: ${{ inputs.action }}
+          DEPLOYMENT_ID: ${{ inputs.deployment_id }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = workflow_dispatch
+          test "$GITHUB_REF" = refs/heads/master
+          case "$ACTION" in
+            upload|publish|portal) ;;
+            *) echo "::error::action must be upload, publish, or portal"; exit 1 ;;
+          esac
+          if [[ ! "$TAG" =~ ^v[0-9]+(\.[0-9]+)+$ ]]; then
+            echo "::error::tag must be v and dotted numeric components"
+            exit 1
+          fi
+          if [[ "$ACTION" == publish ]]; then
+            if [[ ! "$DEPLOYMENT_ID" =~ ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ ]]; then
+              echo "::error::publish requires a Central deployment id"
+              exit 1
+            fi
+          fi
+
+      - name: Check out the tag
+        uses: actions/checkout@v6
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+
+      - name: Refuse unless the tag is an annotated ancestor of master
+        env:
+          TAG: ${{ inputs.tag }}
+          ACTION: ${{ inputs.action }}
+        run: |
+          set -euo pipefail
+          test "$(git cat-file -t "refs/tags/${TAG}")" = tag
+          peeled="$(git rev-parse "refs/tags/${TAG}^{}")"
+          test "$(git rev-parse HEAD)" = "$peeled"
+          git rev-parse --verify refs/remotes/origin/master >/dev/null
+          git merge-base --is-ancestor "$peeled" refs/remotes/origin/master
+          if [[ "$ACTION" == portal ]]; then
+            key=version_plugin
+          else
+            key=version
+          fi
+          expected="${TAG#v}"
+          set +e
+          value="$(git show "HEAD:gradle.properties" | gawk -F= -v key="$key" '
+            /^[[:space:]]*#/ { next }
+            {
+              k = $1
+              gsub(/\r/, "", k)
+              gsub(/^[[:space:]]+|[[:space:]]+$/, "", k)
+              if (k == key) {
+                v = substr($0, index($0, "=") + 1)
+                gsub(/\r/, "", v)
+                gsub(/^[[:space:]]+|[[:space:]]+$/, "", v)
+                print v
+                n++
+              }
+            }
+            END { if (n != 1) exit 1 }
+          ')"
+          property_status=$?
+          set -e
+          if [[ "$property_status" -ne 0 ]]; then
+            echo "::error::${key} must appear once in gradle.properties on this commit"
+            exit 1
+          fi
+          if [[ "$value" != "$expected" ]]; then
+            echo "::error::${key} is '${value}', tag requires '${expected}'"
+            exit 1
+          fi
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Upload to Central Portal
+        if: inputs.action == 'upload'
+        env:
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.ORG_GRADLE_PROJECT_mavenCentralUsername }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.ORG_GRADLE_PROJECT_mavenCentralPassword }}
+          ORG_GRADLE_PROJECT_signingKey: ${{ secrets.ORG_GRADLE_PROJECT_signingKey }}
+          ORG_GRADLE_PROJECT_signingPassword: ${{ secrets.ORG_GRADLE_PROJECT_signingPassword }}
+        run: |
+          set -euo pipefail
+          require() {
+            if [[ -z "${!1}" ]]; then
+              echo "::error::${1} is empty"
+              exit 1
+            fi
+          }
+          require ORG_GRADLE_PROJECT_mavenCentralUsername
+          require ORG_GRADLE_PROJECT_mavenCentralPassword
+          require ORG_GRADLE_PROJECT_signingKey
+          require ORG_GRADLE_PROJECT_signingPassword
+          log="${RUNNER_TEMP}/nmcp-upload.log"
+          set +e
+          set +o pipefail
+          ./gradlew --no-configuration-cache --console=plain nmcpZipAggregation publishAggregationToCentralPortal 2>&1 | tee "$log"
+          status=${PIPESTATUS[0]}
+          set -e
+          set -o pipefail
+          id="$(sed -n "s/^[[:space:]]*Nmcp: deployment bundle '\\([0-9a-fA-F-]\\{36\\}\\)' uploaded\\.$/\\1/p" "$log")"
+          count="$(printf '%s\n' "$id" | sed '/^$/d' | wc -l)"
+          id="$(printf '%s\n' "$id" | sed '/^$/d' | head -n 1)"
+          if [[ "$count" -eq 1 ]]; then
+            echo "Central deployment id: \`${id}\`" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if grep -F "publishingType=AUTOMATIC" "$log" >/dev/null; then
+            {
+              echo
+              echo "This upload recorded publishingType=AUTOMATIC. The version may already be publishing. This run is not the pause before a second dispatch."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::upload URL recorded publishingType=AUTOMATIC"
+            exit 1
+          fi
+          if ! grep -F "publishingType=USER_MANAGED" "$log" >/dev/null; then
+            echo "::error::upload URL did not record publishingType=USER_MANAGED"
+            exit 1
+          fi
+          if [[ "$status" -ne 0 || "$count" -ne 1 ]]; then
+            echo "::error::Central upload did not finish with one USER_MANAGED deployment id"
+            exit 1
+          fi
+          {
+            echo
+            echo "This upload is not a release. Dispatch again with action \`publish\` and this deployment id, or drop the deployment in the Central Portal UI."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish Central deployment
+        if: inputs.action == 'publish'
+        env:
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.ORG_GRADLE_PROJECT_mavenCentralUsername }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.ORG_GRADLE_PROJECT_mavenCentralPassword }}
+          NMCP_DEPLOYMENT_ID: ${{ inputs.deployment_id }}
+        run: |
+          set -euo pipefail
+          require() {
+            if [[ -z "${!1}" ]]; then
+              echo "::error::${1} is empty"
+              exit 1
+            fi
+          }
+          require ORG_GRADLE_PROJECT_mavenCentralUsername
+          require ORG_GRADLE_PROJECT_mavenCentralPassword
+          if [[ ! "$NMCP_DEPLOYMENT_ID" =~ ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ ]]; then
+            echo "::error::publish requires a Central deployment id"
+            exit 1
+          fi
+          ./gradlew --no-configuration-cache --console=plain nmcpPublishDeployment "-PnmcpDeploymentId=${NMCP_DEPLOYMENT_ID}"
+          {
+            echo "Published Central deployment id: \`${NMCP_DEPLOYMENT_ID}\`"
+            echo
+            echo "The version is on its way to Maven Central. repo1 is the check that it is downloadable."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish to the Plugin Portal
+        if: inputs.action == 'portal'
+        env:
+          TAG: ${{ inputs.tag }}
+          GRADLE_PUBLISH_KEY: ${{ secrets.GRADLE_PUBLISH_KEY }}
+          GRADLE_PUBLISH_SECRET: ${{ secrets.GRADLE_PUBLISH_SECRET }}
+        run: |
+          set -euo pipefail
+          require() {
+            if [[ -z "${!1}" ]]; then
+              echo "::error::${1} is empty"
+              exit 1
+            fi
+          }
+          require GRADLE_PUBLISH_KEY
+          require GRADLE_PUBLISH_SECRET
+          ./gradlew --no-configuration-cache --console=plain publishPlugins
+          {
+            echo "Plugin Portal publishPlugins finished for \`${TAG}\`."
+          } >> "$GITHUB_STEP_SUMMARY"
