@@ -411,8 +411,12 @@ Find consumers by searching checked-out trees for `id 'org.podval.conventions.se
 Search `/home/dub/Podval`, `/home/dub/OpenTorah`, and `/home/dub/CognoMath`.
 Skip a directory that is not checked out.
 In this repo run `./gradlew check`.
+That `check` runs the tests and `checkReadmeVersion`.
 In each consumer that has its own `gradlew`, run `./gradlew test` from that checkout.
-If that project has no `test` task, run `./gradlew check`.
+If that project has no `test` task and it has `check`, run `./gradlew check`.
+`www.podval.org` and `mathworlds-site` have neither task.
+Run `./gradlew help` there.
+Their site build is `./gradlew generateSite`.
 One normal run in each checkout.
 Do not follow it with `--offline`, `--rerun-tasks`, or a second run with the cache off.
 A configuration failure is a failure.
