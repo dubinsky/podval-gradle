@@ -53,6 +53,7 @@ runs:
         INPUT_BRANCH: ${{ inputs.branch }}
         PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        PR_HEAD_FORK: ${{ github.event.pull_request.head.repo.fork }}
       run: python3 "${{ github.action_path }}/composites.py" preflight
 
     - name: Check out primary scratch

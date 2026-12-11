@@ -906,6 +906,103 @@ includes:
         self.assertTrue(state.done)
         self.assertEqual([item.repo for item in state.checkouts], [XML, PG])
 
+    def test_primary_manifest_accepts_equal_repos_and_the_canonical_repo(self):
+        composites.check_primary_manifest(SJ, SJ)
+        composites.check_primary_manifest(SJ, SJ, "")
+        composites.check_primary_manifest(SJ, "lolgab/scalajs-gradle", SJ)
+
+    def test_primary_manifest_rejects_a_different_allowlisted_repo_on_a_fork(self):
+        with self.assertRaises(composites.WalkError) as caught:
+            composites.check_primary_manifest(PG, "lolgab/scalajs-gradle", SJ)
+        self.assertEqual(
+            str(caught.exception),
+            f"manifest repo {PG} does not match lolgab/scalajs-gradle or {SJ}",
+        )
+
+    def test_primary_manifest_rejects_a_same_repository_mismatch_without_canonical(self):
+        with self.assertRaises(composites.WalkError) as caught:
+            composites.check_primary_manifest(PG, SJ)
+        self.assertEqual(str(caught.exception), f"manifest repo {PG} does not match {SJ}")
+
+    def test_primary_manifest_rejects_when_canonical_repo_is_empty(self):
+        with self.assertRaises(composites.WalkError) as caught:
+            composites.check_primary_manifest(SJ, "lolgab/scalajs-gradle", "")
+        self.assertEqual(
+            str(caught.exception),
+            f"manifest repo {SJ} does not match lolgab/scalajs-gradle",
+        )
+
+    def test_fork_owner_outside_allowlist_is_a_parse_error(self):
+        text = "repo: lolgab/scalajs-gradle\nself: Podval/scalajs-gradle\nincludes: []\n"
+        with self.assertRaises(composites.ParseError) as caught:
+            composites.parse_manifest(text)
+        self.assertEqual(str(caught.exception), "invalid repo: lolgab/scalajs-gradle")
+
+    def test_walk_rejects_a_fork_head_even_when_the_manifest_is_allowlisted(self):
+        fork = "lolgab/scalajs-gradle"
+        with self.assertRaises(composites.WalkError) as caught:
+            composites.walk(
+                primary_repo=fork,
+                manifests={fork: render(SJ, [])},
+                ls_remote=Fake(),
+                mode="branch",
+                primary_sha=hx(5),
+                join_key="feature-x",
+                default_branch="master",
+            )
+        self.assertEqual(str(caught.exception), f"manifest repo {SJ} does not match {fork}")
+
+    def test_advance_rejects_a_dependency_manifest_repo_mismatch(self):
+        xml_sha = hx(4)
+        manifests = {
+            SP: render(SP, [XML]),
+            XML: f"repo: {PG}\nself: {PATH[XML]}\nincludes: []\n",
+        }
+        fake = Fake({XML: xml_sha})
+        with self.assertRaises(composites.WalkError) as caught:
+            composites.walk(
+                primary_repo=SP,
+                manifests=manifests,
+                ls_remote=fake,
+                mode="branch",
+                primary_sha=hx(1),
+                join_key="feature-x",
+                default_branch="master",
+            )
+        self.assertEqual(str(caught.exception), f"manifest repo {PG} does not match {XML}")
+        scheduled = [item for item in caught.exception.checkouts if item.repo == XML]
+        self.assertEqual(scheduled, [composites.Checkout(XML, xml_sha, PATH[XML])])
+        self.assertNotIn(PG, [item.repo for item in caught.exception.checkouts])
+
+    def test_fork_primary_is_visited_as_the_canonical_repo(self):
+        composites.check_primary_manifest(SJ, "lolgab/scalajs-gradle", SJ)
+        manifest = composites.parse_manifest(render(SJ, [PG]))
+        head = hx(5)
+        state = composites.init_state(manifest, head, "branch", "feature-x")
+        self.assertIn(SJ, state.visited)
+        self.assertNotIn("lolgab/scalajs-gradle", state.visited)
+        self.assertEqual(state.checkouts[0], composites.Checkout(SJ, head, PATH[SJ]))
+        calls = []
+
+        def load(repo: str, _path: str) -> str:
+            self.assertEqual(repo, PG)
+            return render(PG, [SJ])
+
+        def ls_remote(repo: str, branch: str) -> str:
+            calls.append((repo, branch))
+            if repo in (SJ, "lolgab/scalajs-gradle"):
+                self.fail(repo)
+            return hx(8)
+
+        first = composites.advance(state, load, ls_remote)
+        second = composites.advance(state, load, ls_remote)
+        self.assertEqual(first, composites.Checkout(PG, hx(8), PATH[PG]))
+        self.assertIsNone(second)
+        self.assertEqual(calls, [(PG, "feature-x")])
+        self.assertEqual([item.repo for item in state.checkouts], [SJ, PG])
+        self.assertEqual(state.checkouts[0].sha, head)
+        self.assertNotEqual(state.checkouts[0].sha, hx(8))
+
 
 class ActionHelperTest(unittest.TestCase):
     def test_git_ls_remote_is_unauthenticated(self):
@@ -1033,7 +1130,92 @@ class ActionHelperTest(unittest.TestCase):
         self.assertEqual(result["primary_sha"], hx(5))
         self.assertEqual(result["mode"], "branch")
         self.assertEqual(result["join_key"], "feature-x")
+        self.assertEqual(result["canonical_repo"], "")
         self.assertEqual(calls, [])
+
+    def test_preflight_fork_pull_request_records_canonical_repo_and_keeps_the_head(self):
+        calls = []
+
+        def ls_remote(repo, branch):
+            calls.append((repo, branch))
+            return hx(4)
+
+        with tempfile.TemporaryDirectory() as workspace:
+            result = composites.preflight(
+                _env(
+                    workspace,
+                    event="pull_request",
+                    github_repository=SJ,
+                    pr_repo="lolgab/scalajs-gradle",
+                    pr_fork="true",
+                    pr_sha=hx(5),
+                    sha=hx(9),
+                    repository=XML,
+                    head_ref="feature-x",
+                ),
+                ls_remote,
+            )
+        self.assertEqual(result["primary_repo"], "lolgab/scalajs-gradle")
+        self.assertNotEqual(result["primary_repo"], XML)
+        self.assertNotEqual(result["primary_repo"], SJ)
+        self.assertEqual(result["primary_sha"], hx(5))
+        self.assertNotEqual(result["primary_sha"], hx(9))
+        self.assertEqual(result["canonical_repo"], SJ)
+        self.assertNotEqual(result["canonical_repo"], XML)
+        self.assertEqual(calls, [])
+
+    def test_preflight_same_repository_pull_request_leaves_canonical_repo_empty(self):
+        with tempfile.TemporaryDirectory() as workspace:
+            for pr_fork in ("false", "true"):
+                result = composites.preflight(
+                    _env(
+                        workspace,
+                        event="pull_request",
+                        github_repository=SJ,
+                        pr_repo=SJ,
+                        pr_fork=pr_fork,
+                        pr_sha=hx(5),
+                        head_ref="feature-x",
+                    ),
+                    Fake(),
+                )
+                self.assertEqual(result["canonical_repo"], "", pr_fork)
+                self.assertEqual(result["primary_repo"], SJ, pr_fork)
+
+    def test_preflight_fork_flag_other_than_true_leaves_canonical_repo_empty(self):
+        with tempfile.TemporaryDirectory() as workspace:
+            for pr_fork in ("", "false", "True", "1", "yes"):
+                result = composites.preflight(
+                    _env(
+                        workspace,
+                        event="pull_request",
+                        github_repository=SJ,
+                        pr_repo="lolgab/scalajs-gradle",
+                        pr_fork=pr_fork,
+                        pr_sha=hx(5),
+                        head_ref="feature-x",
+                    ),
+                    Fake(),
+                )
+                self.assertEqual(result["canonical_repo"], "", pr_fork)
+                self.assertEqual(result["primary_repo"], "lolgab/scalajs-gradle", pr_fork)
+
+    def test_preflight_push_ignores_a_fork_flag(self):
+        with tempfile.TemporaryDirectory() as workspace:
+            result = composites.preflight(
+                _env(
+                    workspace,
+                    event="push",
+                    pr_fork="true",
+                    pr_repo="lolgab/scalajs-gradle",
+                    repository=SJ,
+                    sha=hx(9),
+                ),
+                Fake(),
+            )
+        self.assertEqual(result["primary_repo"], SJ)
+        self.assertNotEqual(result["primary_repo"], "lolgab/scalajs-gradle")
+        self.assertEqual(result["canonical_repo"], "")
 
     def test_preflight_push_of_default_branch_is_pins(self):
         calls = []
@@ -1104,11 +1286,13 @@ def _env(
     pr_repo: str = "",
     pr_sha: str = "",
     default_branch: str = "master",
+    github_repository: str = PG,
+    pr_fork: str = "",
 ) -> dict[str, str]:
     return {
         "GITHUB_WORKSPACE": workspace,
         "GITHUB_EVENT_NAME": event,
-        "GITHUB_REPOSITORY": PG,
+        "GITHUB_REPOSITORY": github_repository,
         "GITHUB_SHA": sha,
         "GITHUB_REF_NAME": ref_name,
         "GITHUB_HEAD_REF": head_ref,
@@ -1119,6 +1303,7 @@ def _env(
         "DEFAULT_BRANCH": default_branch,
         "PR_HEAD_SHA": pr_sha,
         "PR_HEAD_REPO": pr_repo,
+        "PR_HEAD_FORK": pr_fork,
     }
 
 

@@ -171,6 +171,8 @@ Pin the full SHA of the commit that contains the action.
 Do not pin `@master`.
 Do not pin `@v0.4.0`.
 That tag does not contain the action.
+On `pull_request`, the primary checkout stays the head repository and the head SHA, including when that head is a fork.
+`repo:` may name `github.repository` instead of the fork, and may not name a different repository.
 
 ----
 - name: Check out composite

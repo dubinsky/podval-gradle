@@ -466,6 +466,22 @@ def advance(state: State, load, ls_remote, cap: int | None = None, schedule: boo
     return None
 
 
+def check_primary_manifest(
+    manifest_repo: str,
+    fetch_repo: str,
+    canonical_repo: str = "",
+) -> None:
+    if manifest_repo == fetch_repo:
+        return
+    if canonical_repo and manifest_repo == canonical_repo:
+        return
+    if canonical_repo and canonical_repo != fetch_repo:
+        raise WalkError(
+            f"manifest repo {manifest_repo} does not match {fetch_repo} or {canonical_repo}"
+        )
+    raise WalkError(f"manifest repo {manifest_repo} does not match {fetch_repo}")
+
+
 def walk(
     *,
     primary_repo: str,
@@ -501,8 +517,7 @@ def walk(
     if text is None:
         raise WalkError(_missing(primary_repo, shown_join or "primary", sha))
     manifest = parse_manifest(text)
-    if manifest.repo != primary_repo:
-        raise WalkError(f"manifest repo {manifest.repo} does not match {primary_repo}")
+    check_primary_manifest(manifest.repo, primary_repo)
     state = init_state(manifest, sha, resolved, shown_join if resolved == "weekly" else join_key)
 
     def load(repo: str, _path: str) -> str | None:
@@ -564,6 +579,15 @@ def preflight(env: dict[str, str], ls_remote=git_ls_remote) -> dict[str, str]:
         event_sha = github_sha
         if not primary_repo:
             raise WalkError("primary repository is missing")
+    head_fork = (env.get("PR_HEAD_FORK") or "").strip()
+    canonical_repo = ""
+    if (
+        event == "pull_request"
+        and head_fork == "true"
+        and github_repository
+        and primary_repo != github_repository
+    ):
+        canonical_repo = github_repository
     join_key = _join_key(mode_input, event, branch_input, head_ref, github_ref_name)
     resolved = effective_mode(mode_input, join_key, default_branch)
     if resolved == "branch" and not join_key:
@@ -585,6 +609,7 @@ def preflight(env: dict[str, str], ls_remote=git_ls_remote) -> dict[str, str]:
         "join_key": shown_join,
         "primary_repo": primary_repo,
         "primary_sha": sha,
+        "canonical_repo": canonical_repo,
     }
 
 
@@ -708,8 +733,11 @@ def _cmd_read_primary() -> None:
         )
     with open(scratch, encoding="utf-8") as handle:
         manifest = parse_manifest(handle.read())
-    if manifest.repo != payload["primary_repo"]:
-        raise WalkError(f"manifest repo {manifest.repo} does not match {payload['primary_repo']}")
+    check_primary_manifest(
+        manifest.repo,
+        payload["primary_repo"],
+        (payload.get("canonical_repo") or "").strip(),
+    )
     assert_within_workspace(workspace, manifest.self_path)
     if manifest.self_path == ".podval-scratch":
         raise WalkError("self cannot be .podval-scratch")
