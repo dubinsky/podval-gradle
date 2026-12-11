@@ -117,7 +117,7 @@ jobs:
       - name: Check out composite
         id: composites
         if: ${{ matrix.id != 'podval-gradle' }}
-        uses: dubinsky/podval-gradle/.github/actions/composite-checkout@3ca3762a6104e917ee898c73a7b282c7fa3943cc
+        uses: dubinsky/podval-gradle/.github/actions/composite-checkout@5d3ea32356ac650c652d9db8ed2af362a95b4270
         with:
           mode: weekly
           repository: ${{ matrix.repository }}
@@ -126,7 +126,7 @@ jobs:
       - name: Check out composite
         id: composites-self
         if: ${{ matrix.id == 'podval-gradle' }}
-        uses: dubinsky/podval-gradle/.github/actions/composite-checkout@3ca3762a6104e917ee898c73a7b282c7fa3943cc
+        uses: dubinsky/podval-gradle/.github/actions/composite-checkout@5d3ea32356ac650c652d9db8ed2af362a95b4270
         with:
           mode: weekly
           repository: ${{ matrix.repository }}
