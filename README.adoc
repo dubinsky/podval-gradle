@@ -165,8 +165,14 @@ plugin is also Central-only.
 
 Callers replace the workspace-root checkout with the composite action in this repository.
 `mode` defaults to `auto`.
-A push of the default branch, and any join key of `master` or of that default branch, checks out only the primary.
-`weekly` checks out every direct include at `master`, then follows those manifests.
+`auto` resolves to `source` when the join key is `master` or the default branch.
+`source` checks out each include at `refs/heads/master`, then follows those manifests.
+The primary of a `source` run stays the event SHA.
+`pins` checks out only the primary.
+`weekly` selects another repository's `master` as the primary.
+It checks out every direct include at `master`, then follows those manifests.
+A branch that is not `master`, and is not the default branch, checks out that ref.
+An absent ref falls back to `refs/heads/master`.
 Pin the full SHA of the commit that contains the action.
 Do not pin `@master`.
 Do not pin `@v0.4.0`.

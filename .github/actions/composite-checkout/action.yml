@@ -30,10 +30,10 @@ outputs:
     description: self, relative to GITHUB_WORKSPACE.
     value: ${{ steps.finish.outputs.working-directory }}
   mode:
-    description: pins, branch, or weekly.
+    description: pins, branch, source, or weekly.
     value: ${{ steps.finish.outputs.mode }}
   checked-out:
-    description: owner/name, SHA, and path, primary first.
+    description: owner/name, SHA, path, and ref, primary first.
     value: ${{ steps.finish.outputs.checked-out }}
   joined:
     description: Repositories checked out because the join key matched.

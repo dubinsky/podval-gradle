@@ -102,9 +102,17 @@ class Fake:
 
     def __call__(self, repo: str, branch: str):
         self.calls.append((repo, branch))
+        # An errors entry is a transport failure, not an absent ref.
+        if (repo, branch) in self.errors:
+            raise composites.RemoteError(self.errors[(repo, branch)])
         if repo in self.errors:
             raise composites.RemoteError(self.errors[repo])
-        return self.shas.get(repo)
+        # A stored None is absence. Do not fall through to another key.
+        if (repo, branch) in self.shas:
+            return self.shas[(repo, branch)]
+        if repo in self.shas:
+            return self.shas[repo]
+        return None
 
 
 def repos(plan) -> list[str]:
@@ -114,27 +122,63 @@ def repos(plan) -> list[str]:
 class WalkerTest(unittest.TestCase):
     def test_branch_all_absent_is_primary_only(self):
         head = hx(1)
-        fake = Fake()
+        master = {PG: hx(3), SP: hx(4), XML: hx(5)}
+        present = Fake({(repo, "master"): sha for repo, sha in master.items()})
         plan = composites.walk(
             primary_repo=OP,
             manifests=closure(),
-            ls_remote=fake,
+            ls_remote=present,
             mode="branch",
             primary_sha=head,
             join_key="feature-x",
             default_branch="master",
         )
         self.assertEqual(plan.mode, "branch")
-        self.assertEqual(repos(plan), [OP])
+        self.assertEqual(repos(plan), [OP, PG, SP, XML])
         self.assertEqual(plan.checkouts[0].sha, head)
+        self.assertEqual(plan.checkouts[0].ref, "event")
         self.assertEqual(plan.checkouts[0].path, "OpenTorah/opentorah.org")
         self.assertEqual(plan.joined, [])
-        self.assertEqual(fake.calls, [(PG, "feature-x"), (SP, "feature-x"), (XML, "feature-x")])
+        for item in plan.checkouts[1:]:
+            self.assertEqual(item.sha, master[item.repo])
+            self.assertEqual(item.ref, "master")
+        self.assertEqual(
+            present.calls,
+            [
+                (PG, "feature-x"),
+                (PG, "master"),
+                (SP, "feature-x"),
+                (SP, "master"),
+                (XML, "feature-x"),
+                (XML, "master"),
+            ],
+        )
+        absent = Fake()
+        with self.assertRaises(composites.WalkError) as caught:
+            composites.walk(
+                primary_repo=OP,
+                manifests=closure(),
+                ls_remote=absent,
+                mode="branch",
+                primary_sha=head,
+                join_key="feature-x",
+                default_branch="master",
+            )
+        self.assertEqual(str(caught.exception), f"{PG} has no refs/heads/master")
+        self.assertEqual(absent.calls, [(PG, "feature-x"), (PG, "master")])
 
     def test_branch_xml_only_skips_listed_site_publisher(self):
         head = hx(1)
         xml_sha = hx(4)
-        fake = Fake({XML: xml_sha})
+        pg_master = hx(7)
+        sp_master = hx(8)
+        fake = Fake(
+            {
+                (XML, "feature-x"): xml_sha,
+                (PG, "master"): pg_master,
+                (SP, "master"): sp_master,
+            }
+        )
         plan = composites.walk(
             primary_repo=OP,
             manifests=closure(),
@@ -144,20 +188,42 @@ class WalkerTest(unittest.TestCase):
             join_key="feature-x",
             default_branch="master",
         )
-        self.assertEqual(repos(plan), [OP, XML])
-        xml = plan.checkouts[1]
+        self.assertEqual(repos(plan), [OP, PG, SP, XML])
+        xml = next(item for item in plan.checkouts if item.repo == XML)
         self.assertEqual(xml.path, "Podval/xml")
         self.assertEqual(xml.sha, xml_sha)
+        self.assertEqual(xml.ref, "feature-x")
         self.assertNotEqual(xml.sha, head)
         self.assertNotEqual(xml.sha, "master")
-        self.assertNotIn(SP, repos(plan))
+        by_repo = {item.repo: item for item in plan.checkouts}
+        self.assertEqual(by_repo[PG].sha, pg_master)
+        self.assertEqual(by_repo[PG].ref, "master")
+        self.assertEqual(by_repo[SP].sha, sp_master)
+        self.assertEqual(by_repo[SP].ref, "master")
         self.assertEqual(plan.joined, [XML])
+        self.assertEqual(
+            fake.calls,
+            [
+                (PG, "feature-x"),
+                (PG, "master"),
+                (SP, "feature-x"),
+                (SP, "master"),
+                (XML, "feature-x"),
+            ],
+        )
 
     def test_branch_walks_transitive_xml_from_site_publisher(self):
         head = hx(1)
         sp_sha = hx(5)
         xml_sha = hx(6)
-        fake = Fake({SP: sp_sha, XML: xml_sha})
+        pg_master = hx(7)
+        fake = Fake(
+            {
+                (SP, "feature-x"): sp_sha,
+                (XML, "feature-x"): xml_sha,
+                (PG, "master"): pg_master,
+            }
+        )
         plan = composites.walk(
             primary_repo=AR,
             manifests=closure(),
@@ -167,13 +233,21 @@ class WalkerTest(unittest.TestCase):
             join_key="feature-x",
             default_branch="master",
         )
-        self.assertEqual(repos(plan), [AR, SP, XML])
-        self.assertNotIn(PG, repos(plan))
-        self.assertEqual(plan.checkouts[1].sha, sp_sha)
-        self.assertEqual(plan.checkouts[2].sha, xml_sha)
+        self.assertEqual(repos(plan), [AR, PG, SP, XML])
+        by_repo = {item.repo: item for item in plan.checkouts}
+        self.assertEqual(by_repo[PG].sha, pg_master)
+        self.assertEqual(by_repo[PG].ref, "master")
+        self.assertEqual(by_repo[SP].sha, sp_sha)
+        self.assertEqual(by_repo[SP].ref, "feature-x")
+        self.assertEqual(by_repo[XML].sha, xml_sha)
+        self.assertEqual(by_repo[XML].ref, "feature-x")
         self.assertNotEqual(sp_sha, head)
         self.assertNotEqual(xml_sha, "master")
         self.assertEqual(plan.joined, [SP, XML])
+        self.assertEqual(
+            fake.calls,
+            [(PG, "feature-x"), (PG, "master"), (SP, "feature-x"), (XML, "feature-x")],
+        )
 
     def test_weekly_alter_rebbe_includes_transitive_xml_not_pulumi(self):
         consumer = hx(2)
@@ -199,7 +273,8 @@ class WalkerTest(unittest.TestCase):
             self.assertEqual(item.sha, shas[item.repo])
             self.assertNotEqual(item.sha, consumer)
             self.assertNotEqual(item.sha, "master")
-        self.assertEqual(plan.joined, [PG, SP, XML])
+            self.assertEqual(item.ref, "master")
+        self.assertEqual(plan.joined, [])
 
     def test_weekly_cross_compile_includes_scalajs_and_xml_does_not(self):
         consumer = hx(2)
@@ -218,9 +293,12 @@ class WalkerTest(unittest.TestCase):
         )
         scalajs = next(item for item in cross.checkouts if item.repo == SJ)
         self.assertEqual(scalajs.sha, shas[SJ])
+        self.assertEqual(scalajs.ref, "master")
         self.assertNotEqual(scalajs.sha, consumer)
         self.assertNotEqual(scalajs.sha, "master")
         self.assertEqual(cross.checkouts[0].sha, shas[CC])
+        self.assertEqual(cross.checkouts[0].ref, "master")
+        self.assertEqual(cross.joined, [])
         xml_fake = Fake(shas)
         xml = composites.walk(
             primary_repo=XML,
@@ -238,10 +316,43 @@ class WalkerTest(unittest.TestCase):
         self.assertNotIn(SJ, repos(xml))
         self.assertNotIn(SJ, [repo for repo, _branch in xml_fake.calls])
         self.assertEqual(xml.checkouts[0].sha, shas[XML])
+        self.assertEqual(xml.checkouts[0].ref, "master")
         self.assertEqual(xml.checkouts[1].sha, shas[PG])
+        self.assertEqual(xml.checkouts[1].ref, "master")
         self.assertNotEqual(xml.checkouts[1].sha, consumer)
+        self.assertEqual(xml.joined, [])
 
-    def test_join_key_master_or_default_branch_is_pins(self):
+    def test_source_alter_rebbe_keeps_the_event_sha(self):
+        consumer = hx(2)
+        shas = {AR: hx(11), PG: hx(12), SP: hx(13), XML: hx(14), PU: hx(15), SJ: hx(16)}
+        for mode in ("auto", "branch"):
+            fake = Fake(shas)
+            plan = composites.walk(
+                primary_repo=AR,
+                manifests=closure(),
+                ls_remote=fake,
+                mode=mode,
+                primary_sha=consumer,
+                join_key="master",
+                default_branch="master",
+                triggering_repo=PG,
+                github_sha=consumer,
+                github_ref_name="master",
+            )
+            self.assertEqual(plan.mode, "source", mode)
+            self.assertEqual(repos(plan), [AR, PG, SP, XML], mode)
+            self.assertNotIn(PU, repos(plan))
+            self.assertEqual(plan.checkouts[0].sha, consumer, mode)
+            self.assertEqual(plan.checkouts[0].ref, "event", mode)
+            self.assertNotEqual(plan.checkouts[0].sha, shas[AR], mode)
+            for item in plan.checkouts[1:]:
+                self.assertEqual(item.sha, shas[item.repo], mode)
+                self.assertEqual(item.ref, "master", mode)
+            self.assertEqual(plan.joined, [], mode)
+            self.assertEqual(fake.calls, [(PG, "master"), (SP, "master"), (XML, "master")], mode)
+            self.assertNotIn((AR, "master"), fake.calls, mode)
+
+    def test_join_key_master_or_default_branch_is_source(self):
         head = hx(1)
         shas = {PG: hx(3), SP: hx(4), XML: hx(5)}
         for join, default in (("master", ""), ("trunk", "trunk")):
@@ -255,10 +366,15 @@ class WalkerTest(unittest.TestCase):
                 join_key=join,
                 default_branch=default,
             )
-            self.assertEqual(plan.mode, "pins", join)
-            self.assertEqual(repos(plan), [OP])
-            self.assertEqual(plan.joined, [])
-            self.assertEqual(fake.calls, [], join)
+            self.assertEqual(plan.mode, "source", join)
+            self.assertEqual(plan.checkouts[0].sha, head, join)
+            self.assertEqual(plan.checkouts[0].ref, "event", join)
+            self.assertEqual(repos(plan), [OP, PG, SP, XML], join)
+            for item in plan.checkouts[1:]:
+                self.assertEqual(item.sha, shas[item.repo], join)
+                self.assertEqual(item.ref, "master", join)
+            self.assertEqual(plan.joined, [], join)
+            self.assertEqual(fake.calls, [(PG, "master"), (SP, "master"), (XML, "master")], join)
 
     def test_empty_join_key_is_not_pins(self):
         for default in ("", "master"):
@@ -422,9 +538,12 @@ class WalkerTest(unittest.TestCase):
             default_branch="master",
         )
         self.assertEqual(plan.checkouts[0].sha, github_sha)
+        self.assertEqual(plan.checkouts[0].ref, "event")
         self.assertNotIn((XML, "master"), ok.calls)
         dependency = next(item for item in plan.checkouts if item.repo == PG)
         self.assertEqual(dependency.sha, remote_sha)
+        self.assertEqual(dependency.ref, "master")
+        self.assertEqual(plan.joined, [])
         self.assertIn((PG, "master"), ok.calls)
         self.assertNotEqual(dependency.sha, github_sha)
 
@@ -479,7 +598,10 @@ class WalkerTest(unittest.TestCase):
             default_branch="master",
         )
         self.assertEqual(plan.checkouts[0].sha, xml_sha)
+        self.assertEqual(plan.checkouts[0].ref, "master")
         self.assertEqual(plan.checkouts[1].sha, pg_sha)
+        self.assertEqual(plan.checkouts[1].ref, "master")
+        self.assertEqual(plan.joined, [])
         self.assertNotEqual(xml_sha, event_sha)
         self.assertNotEqual(pg_sha, event_sha)
         self.assertNotEqual(xml_sha, "master")
@@ -494,7 +616,8 @@ class WalkerTest(unittest.TestCase):
             composites.walk(
                 primary_repo=OP,
                 manifests=manifests,
-                ls_remote=Fake({XML: sha}),
+                # PG and SP resolve, so the failure is still the missing XML manifest.
+                ls_remote=Fake({XML: sha, PG: hx(3), SP: hx(4)}),
                 mode="branch",
                 primary_sha=hx(1),
                 join_key="feature-x",
@@ -862,6 +985,9 @@ includes:
             self.assertIn("exit code 2", message)
             self.assertNotIn("has no", message)
             self.assertNotIn(PG, [item.repo for item in caught.exception.checkouts])
+            if mode == "branch":
+                self.assertEqual(fake.calls, [(PG, "feature-x")])
+                self.assertNotIn((PG, "master"), fake.calls)
 
     def test_weekly_absent_master_names_the_ref(self):
         fake = Fake({AR: hx(3)})
@@ -995,7 +1121,8 @@ includes:
             )
         self.assertEqual(str(caught.exception), f"manifest repo {PG} does not match {XML}")
         scheduled = [item for item in caught.exception.checkouts if item.repo == XML]
-        self.assertEqual(scheduled, [composites.Checkout(XML, xml_sha, PATH[XML])])
+        self.assertEqual(scheduled, [composites.Checkout(XML, xml_sha, PATH[XML], "feature-x")])
+        self.assertEqual(fake.calls, [(XML, "feature-x")])
         self.assertNotIn(PG, [item.repo for item in caught.exception.checkouts])
 
     def test_fork_primary_is_visited_as_the_canonical_repo(self):
@@ -1005,7 +1132,7 @@ includes:
         state = composites.init_state(manifest, head, "branch", "feature-x")
         self.assertIn(SJ, state.visited)
         self.assertNotIn("lolgab/scalajs-gradle", state.visited)
-        self.assertEqual(state.checkouts[0], composites.Checkout(SJ, head, PATH[SJ]))
+        self.assertEqual(state.checkouts[0], composites.Checkout(SJ, head, PATH[SJ], "event"))
         calls = []
 
         def load(repo: str, _path: str) -> str:
@@ -1020,12 +1147,35 @@ includes:
 
         first = composites.advance(state, load, ls_remote)
         second = composites.advance(state, load, ls_remote)
-        self.assertEqual(first, composites.Checkout(PG, hx(8), PATH[PG]))
+        self.assertEqual(first, composites.Checkout(PG, hx(8), PATH[PG], "feature-x"))
         self.assertIsNone(second)
         self.assertEqual(calls, [(PG, "feature-x")])
+        self.assertNotIn((PG, "master"), calls)
         self.assertEqual([item.repo for item in state.checkouts], [SJ, PG])
         self.assertEqual(state.checkouts[0].sha, head)
         self.assertNotEqual(state.checkouts[0].sha, hx(8))
+
+        master_sha = hx(9)
+        fallback = composites.init_state(manifest, head, "branch", "feature-x")
+        fallback_calls = []
+
+        def ls_remote_absent(repo: str, branch: str):
+            fallback_calls.append((repo, branch))
+            if repo in (SJ, "lolgab/scalajs-gradle"):
+                self.fail(repo)
+            if branch == "feature-x":
+                return None
+            if branch == "master":
+                return master_sha
+            self.fail(branch)
+
+        checked_out = composites.advance(fallback, load, ls_remote_absent)
+        done = composites.advance(fallback, load, ls_remote_absent)
+        self.assertEqual(fallback_calls, [(PG, "feature-x"), (PG, "master")])
+        self.assertEqual(checked_out, composites.Checkout(PG, master_sha, PATH[PG], "master"))
+        self.assertIsNone(done)
+        self.assertEqual(fallback.joined, [])
+        self.assertNotIn("lolgab/scalajs-gradle", [repo for repo, _branch in fallback_calls])
 
 
 class ActionHelperTest(unittest.TestCase):
@@ -1124,6 +1274,7 @@ class ActionHelperTest(unittest.TestCase):
                 ls_remote,
             )
         self.assertEqual(result["primary_sha"], hx(4))
+        self.assertEqual(result["primary_ref"], "master")
         self.assertEqual(result["primary_repo"], XML)
         self.assertEqual(result["mode"], "weekly")
         self.assertNotEqual(result["primary_sha"], hx(9))
@@ -1241,7 +1392,7 @@ class ActionHelperTest(unittest.TestCase):
         self.assertNotEqual(result["primary_repo"], "lolgab/scalajs-gradle")
         self.assertEqual(result["canonical_repo"], "")
 
-    def test_preflight_push_of_default_branch_is_pins(self):
+    def test_preflight_push_of_default_branch_is_source(self):
         calls = []
 
         def ls_remote(repo, branch):
@@ -1257,10 +1408,12 @@ class ActionHelperTest(unittest.TestCase):
                 _env(workspace, event="push", mode="auto", repository=PG, sha=hx(7), ref_name="feature-x"),
                 ls_remote,
             )
-        self.assertEqual(master["mode"], "pins")
+        self.assertEqual(master["mode"], "source")
         self.assertEqual(master["primary_sha"], hx(7))
+        self.assertEqual(master["primary_ref"], "event")
         self.assertEqual(feature["mode"], "branch")
         self.assertEqual(feature["join_key"], "feature-x")
+        self.assertEqual(feature["primary_ref"], "event")
         self.assertEqual(calls, [])
 
     def test_preflight_empty_join_key_is_not_pins(self):

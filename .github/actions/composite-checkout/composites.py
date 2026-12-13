@@ -59,6 +59,7 @@ class Checkout:
     repo: str
     sha: str
     path: str
+    ref: str
 
 
 @dataclass
@@ -322,10 +323,11 @@ def effective_mode(mode: str, join_key: str, default_branch: str) -> str:
         return "weekly"
     if mode == "pins":
         return "pins"
-    # Literal master is never a join key, even when the default-branch field is empty.
+    # master, and the default branch, are not join keys.
     # An empty join key is not equal to an empty default branch.
+    # auto on those refs is the source graph, not pins.
     if join_key and (join_key == "master" or join_key == default_branch):
-        return "pins"
+        return "source"
     return "branch"
 
 
@@ -369,6 +371,16 @@ def resolve_primary_sha(
     return _required_remote(ls_remote, primary_repo, "master")
 
 
+def primary_ref_label(mode: str, ref: str, primary_repo: str, triggering_repo: str | None) -> str:
+    ref = (ref or "").strip()
+    if mode == "weekly" and primary_repo != triggering_repo:
+        # That SHA is ls-remote of refs/heads/master, not the event SHA.
+        return "master"
+    if ref and _SHA.fullmatch(ref):
+        return "sha"
+    return "event"
+
+
 def _lookup(ls_remote, repo: str, branch: str) -> str | None:
     try:
         return ls_remote(repo, branch)
@@ -387,11 +399,17 @@ def _missing(repo: str, branch: str, sha: str) -> str:
     return f"checked out {repo} at {branch} {sha} but .podval/composites.yml is missing"
 
 
-def init_state(manifest: Manifest, primary_sha: str, mode: str, join_key: str) -> State:
+def init_state(
+    manifest: Manifest,
+    primary_sha: str,
+    mode: str,
+    join_key: str,
+    primary_ref: str = "event",
+) -> State:
     state = State(mode=mode, join_key=join_key, self_path=manifest.self_path, checkout_count=1)
     state.visited[manifest.repo] = {"path": manifest.self_path, "sha": primary_sha}
     state.paths[manifest.self_path] = manifest.repo
-    state.checkouts.append(Checkout(manifest.repo, primary_sha, manifest.self_path))
+    state.checkouts.append(Checkout(manifest.repo, primary_sha, manifest.self_path, primary_ref))
     for include in manifest.includes:
         state.queue.append(Edge(include.repo, include.path, primary_sha, manifest.repo))
     return state
@@ -444,23 +462,35 @@ def advance(state: State, load, ls_remote, cap: int | None = None, schedule: boo
             )
         if state.mode == "pins":
             continue
-        branch = "master" if state.mode == "weekly" else state.join_key
+        # source and weekly always resolve refs/heads/master, never the join key.
+        # A default branch named trunk must not be looked up.
+        if state.mode in ("source", "weekly"):
+            branch = "master"
+        else:
+            branch = state.join_key
         try:
             sha = _lookup(ls_remote, edge.repo, branch)
         except WalkError as exc:
             raise WalkError(str(exc), state.checkouts) from exc
+        if sha is None and state.mode == "branch":
+            # None is an absent ref. RemoteError already failed the walk.
+            try:
+                sha = _lookup(ls_remote, edge.repo, "master")
+            except WalkError as exc:
+                raise WalkError(str(exc), state.checkouts) from exc
+            branch = "master"
         if sha is None:
-            if state.mode == "weekly":
-                raise WalkError(f"{edge.repo} has no refs/heads/master", state.checkouts)
-            continue
+            raise WalkError(f"{edge.repo} has no refs/heads/master", state.checkouts)
         if not schedule or (cap is not None and state.checkout_count >= cap):
             raise WalkError("refusing a 9th repository checkout", state.checkouts)
         state.checkout_count += 1
         state.visited[edge.repo] = {"path": edge.path, "sha": sha}
         state.paths[edge.path] = edge.repo
-        checkout = Checkout(edge.repo, sha, edge.path)
+        checkout = Checkout(edge.repo, sha, edge.path, branch)
         state.checkouts.append(checkout)
-        state.joined.append(edge.repo)
+        # Master, including a fallback, is not a join.
+        if branch != "master":
+            state.joined.append(edge.repo)
         state.pending = Pending(edge.repo, sha, edge.path, branch, edge.declared_sha, edge.declared_by)
         return checkout
     state.done = True
@@ -514,12 +544,19 @@ def walk(
         event_sha=primary_sha,
         ls_remote=ls_remote,
     )
+    label = primary_ref_label(resolved, ref, primary_repo, triggering_repo)
     text = manifests.get(primary_repo)
     if text is None:
         raise WalkError(_missing(primary_repo, shown_join or "primary", sha))
     manifest = parse_manifest(text)
     check_primary_manifest(manifest.repo, primary_repo)
-    state = init_state(manifest, sha, resolved, shown_join if resolved == "weekly" else join_key)
+    state = init_state(
+        manifest,
+        sha,
+        resolved,
+        shown_join if resolved == "weekly" else join_key,
+        label,
+    )
 
     def load(repo: str, _path: str) -> str | None:
         if repo not in manifests:
@@ -610,6 +647,7 @@ def preflight(env: dict[str, str], ls_remote=git_ls_remote) -> dict[str, str]:
         "join_key": shown_join,
         "primary_repo": primary_repo,
         "primary_sha": sha,
+        "primary_ref": primary_ref_label(resolved, ref, primary_repo, github_repository),
         "canonical_repo": canonical_repo,
     }
 
@@ -690,15 +728,19 @@ def _summary(text: str) -> None:
 
 
 def _checked_out_text(checkouts: list[Checkout]) -> str:
-    return "\n".join(f"{item.repo}\t{item.sha}\t{item.path}" for item in checkouts)
+    return "\n".join(f"{item.repo}\t{item.sha}\t{item.path}\t{item.ref}" for item in checkouts)
 
 
 def _publish(state: State) -> None:
+    checked_out = _checked_out_text(state.checkouts)
     _output("working-directory", state.self_path)
     _output("mode", state.mode)
     _output("joined", "\n".join(state.joined))
-    _output("checked-out", _checked_out_text(state.checkouts))
-    _summary(f"mode: {state.mode}\njoin key: {state.join_key}\nchecked-out:\n{_checked_out_text(state.checkouts)}\n")
+    _output("checked-out", checked_out)
+    _summary(
+        f"mode: {state.mode}\njoin key: {state.join_key}\nchecked-out:\n{checked_out}\n"
+        "The reproduction key is this SHA set, not the consumer SHA alone.\n"
+    )
 
 
 def _workspace_manifest(_repo: str, repo_path: str) -> str | None:
@@ -742,7 +784,13 @@ def _cmd_read_primary() -> None:
     assert_within_workspace(workspace, manifest.self_path)
     if manifest.self_path == ".podval-scratch":
         raise WalkError("self cannot be .podval-scratch")
-    state = init_state(manifest, payload["primary_sha"], payload["mode"], payload["join_key"])
+    state = init_state(
+        manifest,
+        payload["primary_sha"],
+        payload["mode"],
+        payload["join_key"],
+        payload["primary_ref"],
+    )
     _write_state(_dump_state(state))
     _output("self", manifest.self_path)
 
