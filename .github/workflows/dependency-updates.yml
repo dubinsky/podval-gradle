@@ -7,8 +7,9 @@
 # A Gradle release candidate alone does not open the issue. The full report is still
 # in the issue body when the issue is open.
 #
-# Caller (another repository). Pin <ref> to a commit or tag that contains this file.
-# The 0.1.0 tag does not. Issues must be enabled on the caller repository.
+# Caller (another repository). Pin the peeled commit of annotated tag vX.Y.Z.
+# Put `# vX.Y.Z` on that line. Copy the SHA from that version's changelog.
+# Do not pin a tag. Issues must be enabled on the caller repository.
 #
 #   name: Dependency updates
 #   on:
@@ -20,7 +21,7 @@
 #     issues: write
 #   jobs:
 #     dependency-updates:
-#       uses: dubinsky/podval-gradle/.github/workflows/dependency-updates.yml@<ref>
+#       uses: dubinsky/podval-gradle/.github/workflows/dependency-updates.yml@d87081680f0f44cfe2b915d227af9275f6c197a5 # v0.6.0
 #
 # This repository's caller is dependency-updates-check.yml, which uses the relative path.
 
@@ -76,8 +77,49 @@ jobs:
           GRADLE_FAILURE="$(python3 -c 'import json,sys; c=json.load(open(sys.argv[1])).get("gradle",{}).get("current",{}); print("true" if c.get("isFailure") else "false")' "$REPORT_JSON")"
           GRADLE_VERSION="$(python3 -c 'import json,sys; c=json.load(open(sys.argv[1])).get("gradle",{}).get("current",{}); print(c.get("version") or "")' "$REPORT_JSON")"
           GRADLE_REASON="$(python3 -c 'import json,sys; c=json.load(open(sys.argv[1])).get("gradle",{}).get("current",{}); print(c.get("reason") or "")' "$REPORT_JSON")"
+          PIN_VERSION="$(python3 - "$REPORT_JSON" <<'PY'
+          import json, re, sys
+          report = json.load(open(sys.argv[1]))
+          rows = (report.get("outdated") or {}).get("dependencies") or []
+          wanted = {
+              ("org.podval.conventions.settings", "org.podval.conventions.settings.gradle.plugin"),
+              ("org.podval.conventions", "org.podval.conventions.gradle.plugin"),
+              ("org.podval.conventions.publish", "org.podval.conventions.publish.gradle.plugin"),
+              ("org.podval.conventions", "org.podval.conventions"),
+          }
+          settings_key = ("org.podval.conventions.settings", "org.podval.conventions.settings.gradle.plugin")
+          version_re = re.compile(r"^[0-9]+(\.[0-9]+)+$")
 
-          echo "outdated.count=$OUTDATED gradle.current.update=$GRADLE_UPDATE version=${GRADLE_VERSION}"
+          def chosen(row):
+              available = row.get("available") or {}
+              for field in ("release", "milestone"):
+                  value = available.get(field)
+                  if isinstance(value, str) and version_re.fullmatch(value):
+                      return value
+              return None
+
+          found = []
+          for row in rows:
+              key = (row.get("group"), row.get("name"))
+              if key not in wanted:
+                  continue
+              version = chosen(row)
+              if version:
+                  found.append((key, version))
+              else:
+                  print("::warning::outdated org.podval.conventions coordinate has no dotted-numeric release or milestone", file=sys.stderr)
+          version = next((value for key, value in found if key == settings_key), None)
+          if version is None and found:
+              version = found[0][1]
+          if version is not None:
+              others = sorted({value for key, value in found if value != version})
+              if others:
+                  print("::warning::workflow pin sentence keeps %s; also saw %s" % (version, ", ".join(others)), file=sys.stderr)
+          print(version or "")
+          PY
+          )"
+
+          echo "outdated.count=$OUTDATED gradle.current.update=$GRADLE_UPDATE version=${GRADLE_VERSION} workflow-pin-sentence=${PIN_VERSION:+v${PIN_VERSION}}"
           if [[ "$GRADLE_FAILURE" == "true" ]]; then
             echo "::warning::Gradle current-channel check failed: ${GRADLE_REASON}"
           fi
@@ -97,6 +139,10 @@ jobs:
               echo
               echo "Outdated dependencies: **${OUTDATED}**"
               echo
+              if [[ -n "$PIN_VERSION" ]]; then
+                echo "The workflow pin is the commit of tag \`v${PIN_VERSION}\` on \`dubinsky/podval-gradle\`."
+                echo
+              fi
               echo "$GRADLE_LINE"
               echo
               echo "<details><summary>Full report</summary>"

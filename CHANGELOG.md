@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- Callers pin `dependency-updates.yml`, `publish-library.yaml`, and `composite-checkout` to the peeled commit of the
+  annotated tag.
+  The dependency-updates issue names that tag when a newer `org.podval.conventions` coordinate is in the report.
+  The SHA lines for a release are added to that version's changelog after the tag is created.
 - chore: dependency updates
 - Self-apply published `0.6.0`.
 

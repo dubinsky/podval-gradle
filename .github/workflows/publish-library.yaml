@@ -10,7 +10,8 @@
 #     publish:
 #       permissions:
 #         contents: read
-#       uses: dubinsky/podval-gradle/.github/workflows/publish-library.yaml@<commit-sha>
+#       uses: dubinsky/podval-gradle/.github/workflows/publish-library.yaml@<peeled> # vX.Y.Z
+#       # <peeled> is the peeled commit of annotated tag vX.Y.Z, copied from that version's changelog.
 #       with:
 #         tag: ${{ inputs.tag }}
 #         action: upload

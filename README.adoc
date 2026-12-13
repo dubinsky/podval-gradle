@@ -173,17 +173,15 @@ The primary of a `source` run stays the event SHA.
 It checks out every direct include at `master`, then follows those manifests.
 A branch that is not `master`, and is not the default branch, checks out that ref.
 An absent ref falls back to `refs/heads/master`.
-Pin the full SHA of the commit that contains the action.
-Do not pin `@master`.
-Do not pin `@v0.4.0`.
-That tag does not contain the action.
+Pin this action the way <<pinning-the-workflows>> describes.
+Do not pin `@master` or a tag.
 On `pull_request`, the primary checkout stays the head repository and the head SHA, including when that head is a fork.
 `repo:` may name `github.repository` instead of the fork, and may not name a different repository.
 
 ----
 - name: Check out composite
   id: composites
-  uses: dubinsky/podval-gradle/.github/actions/composite-checkout@<full sha of the commit that contains the Action>
+  uses: dubinsky/podval-gradle/.github/actions/composite-checkout@<peeled> # vX.Y.Z
 
 - name: Check
   working-directory: ${{ steps.composites.outputs.working-directory }}
@@ -247,14 +245,64 @@ A Gradle release candidate alone does not open it.
 GitHub runs a reusable workflow only when another workflow calls it.
 Each repository that wants the alert adds a caller.
 Issues must be enabled there, and the caller must grant `contents: read` and `issues: write`.
-Pin `<ref>` to a commit or tag that contains this workflow.
-The `0.1.0` tag does not.
+The caller skeleton and the pin are in <<pinning-the-workflows>>.
+`dependency-updates.yml` does not receive publish secrets.
+
+This repository calls that file from `.github/workflows/dependency-updates-check.yml` on the same schedule.
+The relative `uses` path does not need a tag or a SHA.
+
+[#pinning-the-workflows]
+== Pinning the workflows and the action
+
+The plugin version and the workflow pin are different.
+`id 'org.podval.conventions.settings' version 'X.Y.Z'` is the Maven Central marker.
+`dependencyUpdates` reports that marker.
+Dependabot reports `uses:` lines.
+Publishing the plugin does not move `uses:`.
+A workflow pin does not change the plugin version CI resolves.
+
+The supported pin is the peeled commit of the annotated tag `vX.Y.Z` on `dubinsky/podval-gradle`.
+Do not pin `@master`, `@v1`, or any other tag.
+A tag can be moved.
+The comment `# vX.Y.Z` is on the same line, after the SHA.
+The comment must name the tag whose peeled commit is that SHA.
+Dependabot uses the comment to choose the next release.
+If the SHA is not that tag's commit, Dependabot can move the line to the latest commit on the default branch, which is
+not the latest release.
+GitHub documents that behavior for the GitHub Actions ecosystem.
+
+The concrete lines for a release are in `CHANGELOG.md` under that version.
+Copy the lines you call.
+Do not invent a SHA.
+Do not copy the SHA of a later commit that only edited the changelog.
+
+Until that changelog block exists, the only release pin that matches the file people already run is dependency-updates
+at `v0.6.0`.
+`publish-library.yaml` is not in tag `v0.6.0`.
+The `composite-checkout` tree in tag `v0.6.0` is older than the action current callers run.
+Neither of those is pinned to `v0.6.0`.
+The next changelog entry is the first one that lists all three.
+
+----
+uses: dubinsky/podval-gradle/.github/workflows/dependency-updates.yml@d87081680f0f44cfe2b915d227af9275f6c197a5 # v0.6.0
+----
+
+The shape of those three lines, before the release SHA is known:
+
+----
+uses: dubinsky/podval-gradle/.github/workflows/publish-library.yaml@<peeled> # vX.Y.Z
+uses: dubinsky/podval-gradle/.github/workflows/dependency-updates.yml@<peeled> # vX.Y.Z
+uses: dubinsky/podval-gradle/.github/actions/composite-checkout@<peeled> # vX.Y.Z
+----
+
+Order is publish, then dependency-updates, then composite-checkout, in the changelog and in this section.
+
+Caller skeleton for the weekly job:
 
 ----
 name: Dependency updates
 on:
   schedule:
-    # Monday 12:00 UTC
     - cron: "0 12 * * 1"
   workflow_dispatch:
 permissions:
@@ -262,11 +310,35 @@ permissions:
   issues: write
 jobs:
   dependency-updates:
-    uses: dubinsky/podval-gradle/.github/workflows/dependency-updates.yml@<ref>
+    uses: dubinsky/podval-gradle/.github/workflows/dependency-updates.yml@d87081680f0f44cfe2b915d227af9275f6c197a5 # v0.6.0
 ----
 
-This repository calls that file from `.github/workflows/dependency-updates-check.yml` on the same schedule.
-The relative `uses` path does not need a tag.
+Add `.github/dependabot.yml` only after every `dubinsky/podval-gradle` `uses:` line in that repository is already a
+peeled release SHA with a matching comment.
+Adding it while a line is still a tag makes the next proposal a tag bump, not a SHA pin.
+
+----
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+----
+
+`directory: /` searches `.github/workflows` and a root `action.yml` or `action.yaml`.
+It does not search `.github/actions/**/action.yml`.
+This stanza does not update `generate/action.yml` or the `actions/checkout@v6` steps inside
+`composite-checkout/action.yml`.
+The same file also opens pull requests when a version tag written in a workflow file, such as `actions/checkout@v6`,
+moves to a new major.
+Merging those is separate from merging a `podval-gradle` pin.
+A checkout major inside the pinned action is a `podval-gradle` edit, published by the next tag, not a Dependabot pull
+request on the caller.
+
+`publish-library.yaml` receives only the secrets the caller lists.
+`composite-checkout`'s `token` input defaults to `github.token` and is not a publish credential.
 
 == `podval` extension
 
