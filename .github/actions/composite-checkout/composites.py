@@ -14,8 +14,6 @@ import sys
 from dataclasses import asdict, dataclass, field
 
 
-OWNERS = ("dubinsky", "opentorah", "cognomath")
-ROOTS = ("Podval", "OpenTorah", "CognoMath")
 _NAME = re.compile(r"[A-Za-z0-9._-]+")
 _KEY = re.compile(r"[A-Za-z][A-Za-z0-9_-]*")
 _SHA = re.compile(r"[0-9a-fA-F]{40}")
@@ -257,9 +255,13 @@ def _validate_manifest(repo: str, self_path: str, includes: list[dict[str, str]]
     return Manifest(repo, self_path, parsed)
 
 
+def _segment(part: str) -> bool:
+    return part not in ("", ".", "..") and _NAME.fullmatch(part) is not None
+
+
 def _validate_repo(repo: str) -> None:
     parts = repo.split("/")
-    if len(parts) != 2 or parts[0] not in OWNERS or not _NAME.fullmatch(parts[1]):
+    if len(parts) != 2 or not _segment(parts[0]) or not _segment(parts[1]):
         raise ParseError(f"invalid repo: {repo}")
 
 
@@ -270,9 +272,8 @@ def _validate_path(path: str) -> None:
         or path.startswith("/")
         or path.endswith("/")
         or len(parts) != 2
-        or parts[0] not in ROOTS
-        or any(part in ("", ".", "..") for part in parts)
-        or not _NAME.fullmatch(parts[1])
+        or not _segment(parts[0])
+        or not _segment(parts[1])
         or posixpath.normpath(path) != path
         or path == ".podval-scratch"
     ):

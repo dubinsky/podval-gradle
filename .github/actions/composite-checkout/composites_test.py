@@ -634,11 +634,35 @@ class WalkerTest(unittest.TestCase):
             composites.parse_manifest(text)
         self.assertEqual(str(caught.exception), "unknown key: property")
 
-    def test_owner_outside_allowlist_is_a_parse_error(self):
-        text = "repo: evil/xml\nself: Podval/xml\nincludes: []\n"
+    def test_owner_and_group_are_not_an_allow_list(self):
+        manifest = composites.parse_manifest("repo: evil/xml\nself: Widgets/xml\nincludes: []\n")
+        self.assertEqual(manifest.repo, "evil/xml")
+        self.assertEqual(manifest.self_path, "Widgets/xml")
+
+    def test_repo_with_three_segments_is_a_parse_error(self):
+        text = "repo: evil/xml/extra\nself: Podval/xml\nincludes: []\n"
         with self.assertRaises(composites.ParseError) as caught:
             composites.parse_manifest(text)
-        self.assertIn("evil/xml", str(caught.exception))
+        self.assertEqual(str(caught.exception), "invalid repo: evil/xml/extra")
+
+    def test_segment_charset_includes_digits_dot_underscore_and_hyphen(self):
+        manifest = composites.parse_manifest(
+            "repo: a1._-b/c2._-d\nself: e3._-f/g4._-h\nincludes: []\n"
+        )
+        self.assertEqual(manifest.repo, "a1._-b/c2._-d")
+        self.assertEqual(manifest.self_path, "e3._-f/g4._-h")
+
+    def test_empty_segment_is_a_parse_error(self):
+        text = "repo: evil/\nself: Podval/xml\nincludes: []\n"
+        with self.assertRaises(composites.ParseError) as caught:
+            composites.parse_manifest(text)
+        self.assertEqual(str(caught.exception), "invalid repo: evil/")
+
+    def test_character_outside_segment_charset_is_a_parse_error(self):
+        text = "repo: evil/xml!\nself: Podval/xml\nincludes: []\n"
+        with self.assertRaises(composites.ParseError) as caught:
+            composites.parse_manifest(text)
+        self.assertEqual(str(caught.exception), "invalid repo: evil/xml!")
 
     def test_parent_path_is_a_parse_error(self):
         text = f"repo: {XML}\nself: ../xml\nincludes: []\n"
@@ -932,11 +956,11 @@ includes:
             f"manifest repo {SJ} does not match lolgab/scalajs-gradle",
         )
 
-    def test_fork_owner_outside_allowlist_is_a_parse_error(self):
-        text = "repo: lolgab/scalajs-gradle\nself: Podval/scalajs-gradle\nincludes: []\n"
-        with self.assertRaises(composites.ParseError) as caught:
-            composites.parse_manifest(text)
-        self.assertEqual(str(caught.exception), "invalid repo: lolgab/scalajs-gradle")
+    def test_fork_owner_parses(self):
+        manifest = composites.parse_manifest(
+            "repo: lolgab/scalajs-gradle\nself: Podval/scalajs-gradle\nincludes: []\n"
+        )
+        self.assertEqual(manifest.repo, "lolgab/scalajs-gradle")
 
     def test_walk_rejects_a_fork_head_even_when_the_manifest_is_allowlisted(self):
         fork = "lolgab/scalajs-gradle"

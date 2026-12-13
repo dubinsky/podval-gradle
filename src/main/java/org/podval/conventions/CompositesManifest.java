@@ -24,8 +24,6 @@ final class CompositesManifest {
     }
   }
 
-  private static final Set<String> OWNERS = Set.of("dubinsky", "opentorah", "cognomath");
-  private static final Set<String> ROOTS = Set.of("Podval", "OpenTorah", "CognoMath");
   private static final Set<String> TOP_KEYS = Set.of("repo", "self", "includes");
   private static final Set<String> INCLUDE_KEYS = Set.of("repo", "path", "property");
   private static final Pattern NAME = Pattern.compile("[A-Za-z0-9._-]+");
@@ -248,12 +246,19 @@ final class CompositesManifest {
 
   private static void validateRepo(String repo) {
     int slash = repo.indexOf('/');
-    if (slash <= 0
-      || slash != repo.lastIndexOf('/')
-      || !OWNERS.contains(repo.substring(0, slash))
-      || !NAME.matcher(repo.substring(slash + 1)).matches()) {
+    if (slash <= 0 || slash != repo.lastIndexOf('/')) {
       throw new ParseException("invalid repo: " + repo);
     }
+    if (!segmentName(repo.substring(0, slash)) || !segmentName(repo.substring(slash + 1))) {
+      throw new ParseException("invalid repo: " + repo);
+    }
+  }
+
+  private static boolean segmentName(String segment) {
+    return !segment.isEmpty()
+      && !segment.equals(".")
+      && !segment.equals("..")
+      && NAME.matcher(segment).matches();
   }
 
   private static void validatePath(String path) {
@@ -261,7 +266,6 @@ final class CompositesManifest {
       || path.startsWith("/")
       || path.endsWith("/")
       || !twoSegments(path)
-      || !NAME.matcher(segmentAfterSlash(path)).matches()
       || !normPath(path).equals(path)
       || path.equals(".podval-scratch")) {
       throw new ParseException("invalid path: " + path);
@@ -273,9 +277,7 @@ final class CompositesManifest {
     if (slash <= 0 || slash != path.lastIndexOf('/')) {
       return false;
     }
-    String root = path.substring(0, slash);
-    String name = path.substring(slash + 1);
-    return ROOTS.contains(root) && !name.isEmpty() && !name.equals(".") && !name.equals("..");
+    return segmentName(path.substring(0, slash)) && segmentName(path.substring(slash + 1));
   }
 
   private static String normPath(String path) {

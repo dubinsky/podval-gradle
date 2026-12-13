@@ -100,12 +100,46 @@ final class CompositesManifestTest {
   }
 
   @Test
-  void ownerOutsideAllowlistIsAParseError() {
+  void ownerAndGroupAreNotAnAllowList() {
+    CompositesManifest.Manifest manifest = CompositesManifest.parse(
+      "repo: evil/xml\nself: Widgets/xml\nincludes: []\n"
+    );
+    assertEquals("evil/xml", manifest.repo());
+    assertEquals("Widgets/xml", manifest.selfPath());
+  }
+
+  @Test
+  void repoWithThreeSegmentsIsAParseError() {
     CompositesManifest.ParseException failure = assertThrows(
       CompositesManifest.ParseException.class,
-      () -> CompositesManifest.parse("repo: evil/xml\nself: Podval/xml\nincludes: []\n")
+      () -> CompositesManifest.parse("repo: evil/xml/extra\nself: Podval/xml\nincludes: []\n")
     );
-    assertTrue(failure.getMessage().contains("evil/xml"), failure.getMessage());
+    assertTrue(failure.getMessage().contains("evil/xml/extra"), failure.getMessage());
+  }
+
+  @Test
+  void segmentCharsetIncludesDigitsDotUnderscoreAndHyphen() {
+    CompositesManifest.Manifest manifest = CompositesManifest.parse(
+      "repo: a1._-b/c2._-d\nself: e3._-f/g4._-h\nincludes: []\n"
+    );
+    assertEquals("a1._-b/c2._-d", manifest.repo());
+    assertEquals("e3._-f/g4._-h", manifest.selfPath());
+  }
+
+  @Test
+  void emptySegmentIsAParseError() {
+    assertParseError(
+      "repo: evil/\nself: Podval/xml\nincludes: []\n",
+      "invalid repo: evil/"
+    );
+  }
+
+  @Test
+  void characterOutsideSegmentCharsetIsAParseError() {
+    assertParseError(
+      "repo: evil/xml!\nself: Podval/xml\nincludes: []\n",
+      "invalid repo: evil/xml!"
+    );
   }
 
   @Test

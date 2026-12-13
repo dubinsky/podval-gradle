@@ -179,16 +179,17 @@ On `pull_request`, the primary checkout stays the head repository and the head S
   id: composites
   uses: dubinsky/podval-gradle/.github/actions/composite-checkout@<full sha of the commit that contains the Action>
 
-- name: Build and test
+- name: Check
   working-directory: ${{ steps.composites.outputs.working-directory }}
-  run: ./gradlew build
+  run: ./gradlew check
 ----
 
 Each repository carries `.podval/composites.yml`.
 The required keys are `repo`, `self`, and `includes`.
-`repo` is `owner/name`, and the owner is only `dubinsky`, `opentorah`, or `cognomath`.
-`self` and every include path are exactly two segments.
-The first segment is `Podval`, `OpenTorah`, or `CognoMath`.
+`repo` is `owner/name`.
+`self` and every include path are `group/name`.
+The owner, the group, and the name are each one segment of letters, digits, `.`, `_`, and `-`.
+Those names are not an allow-list.
 `includes` lists the direct `includeBuild` edges.
 The only empty include list is `includes: []`.
 Each include item has `repo`, `path`, and `property`.
@@ -197,6 +198,22 @@ Each include item has `repo`, `path`, and `property`.
 and skips `podvalGradleDir`.
 The install script derives the `getOrElse` relative path from `self` and the include `path`.
 The manifest does not store that relative path.
+
+Grok Build's Cloud Agent Build clones the repositories selected for an environment as sibling directories.
+On the listing Build of environment `Podval+OpenTorah+CognoMath` the parent was `/agent/repos/`.
+A sibling directory cannot hold two checkouts of the same name.
+`opentorah/infra` and `cognomath/infra` were checked out there as `opentorah-infra` and `cognomath-infra`.
+Grok Build chose those names.
+`bin/layout-composites` does not look a clone up by that directory name.
+It reads `git remote get-url origin` and matches the manifest `repo`.
+`git@github.com:opentorah/infra.git` is `opentorah/infra` when the directory is `infra` and when it is `opentorah-infra`.
+The manifest `path` is the group layout.
+Joined onto the real directory, that relative path misses the clone, so the script writes an absolute `*Dir` property
+into `$HOME/.gradle/gradle.properties`.
+Gradle reads that file from any working directory.
+
+The block below is an example.
+`Podval`, `OpenTorah`, and `CognoMath` are the groups on one machine.
 
 ----
 repo: opentorah/opentorah

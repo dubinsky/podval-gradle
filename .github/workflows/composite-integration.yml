@@ -142,20 +142,20 @@ jobs:
         if: ${{ success() }}
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Build
+      - name: Check
         if: ${{ success() && (matrix.kind == 'build' || matrix.kind == 'pulumi') }}
         working-directory: ${{ steps.composites.outputs.working-directory || steps.composites-self.outputs.working-directory }}
-        run: ${{ matrix.build-command || './gradlew build' }}
+        run: ${{ matrix.build-command || './gradlew check' }}
 
       - name: Compile the sample
         if: ${{ success() && matrix.kind == 'pulumi' }}
         working-directory: ${{ steps.composites.outputs.working-directory || steps.composites-self.outputs.working-directory }}
         run: ./gradlew -p domain-infra/besom compileScala
 
-      - name: Test
+      - name: Check
         if: ${{ success() && matrix.kind == 'chumash' }}
         working-directory: ${{ steps.composites.outputs.working-directory || steps.composites-self.outputs.working-directory }}
-        run: ./gradlew --no-daemon test
+        run: ./gradlew --no-daemon check
 
       - name: Cache Playwright browsers
         if: ${{ success() && matrix.playwright }}
@@ -164,6 +164,7 @@ jobs:
           path: ~/.gradle/ms-playwright
           key: playwright-${{ runner.os }}-ms-playwright
 
+      # Sites run generateSite until check depends on it.
       - name: Generate docs site
         if: ${{ success() && matrix.kind == 'docs' }}
         working-directory: ${{ steps.composites.outputs.working-directory || steps.composites-self.outputs.working-directory }}
