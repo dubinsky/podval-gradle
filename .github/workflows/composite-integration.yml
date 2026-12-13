@@ -77,6 +77,7 @@ jobs:
             kind: build
             production: false
             playwright: false
+            build-command: ./gradlew check -x :docs:generateSite
           - id: opentorah-docs
             repository: opentorah/opentorah
             timeout: 120
@@ -88,19 +89,19 @@ jobs:
             timeout: 120
             kind: site
             production: true
-            playwright: true
+            playwright: false
           - id: www-podval-org
             repository: dubinsky/www.podval.org
             timeout: 120
             kind: site
             production: true
-            playwright: true
+            playwright: false
           - id: alter-rebbe
             repository: opentorah/alter-rebbe.org
             timeout: 120
             kind: site
             production: true
-            playwright: true
+            playwright: false
           - id: chumashquestions
             repository: opentorah/chumashquestions.org
             timeout: 120
@@ -112,7 +113,7 @@ jobs:
             timeout: 120
             kind: site
             production: false
-            playwright: true
+            playwright: false
     steps:
       - name: Check out composite
         id: composites
@@ -152,11 +153,6 @@ jobs:
         working-directory: ${{ steps.composites.outputs.working-directory || steps.composites-self.outputs.working-directory }}
         run: ./gradlew -p domain-infra/besom compileScala
 
-      - name: Check
-        if: ${{ success() && matrix.kind == 'chumash' }}
-        working-directory: ${{ steps.composites.outputs.working-directory || steps.composites-self.outputs.working-directory }}
-        run: ./gradlew --no-daemon check
-
       - name: Cache Playwright browsers
         if: ${{ success() && matrix.playwright }}
         uses: actions/cache@v4
@@ -164,25 +160,25 @@ jobs:
           path: ~/.gradle/ms-playwright
           key: playwright-${{ runner.os }}-ms-playwright
 
-      # Sites run generateSite until check depends on it.
+      # check depends on generateSite.
       - name: Generate docs site
         if: ${{ success() && matrix.kind == 'docs' }}
         working-directory: ${{ steps.composites.outputs.working-directory || steps.composites-self.outputs.working-directory }}
         env:
           SITE_PUBLISHER_PRODUCTION: "true"
-        run: ./gradlew --no-daemon :docs:generateSite
+        run: ./gradlew --no-daemon :docs:check
 
       - name: Generate site
         if: ${{ success() && (matrix.kind == 'site' || matrix.kind == 'chumash') && matrix.production }}
         working-directory: ${{ steps.composites.outputs.working-directory || steps.composites-self.outputs.working-directory }}
         env:
           SITE_PUBLISHER_PRODUCTION: "true"
-        run: ./gradlew --no-daemon generateSite
+        run: ./gradlew --no-daemon check
 
       - name: Generate site
         if: ${{ success() && matrix.kind == 'site' && !matrix.production }}
         working-directory: ${{ steps.composites.outputs.working-directory || steps.composites-self.outputs.working-directory }}
-        run: ./gradlew --no-daemon generateSite
+        run: ./gradlew --no-daemon check
 
       - name: Record checkout
         if: ${{ always() && !cancelled() }}
