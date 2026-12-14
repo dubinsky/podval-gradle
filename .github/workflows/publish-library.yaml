@@ -2,9 +2,9 @@
 # Callers pin this file by commit SHA. They pass secrets from their own
 # publish environment. This repository does not store those secrets.
 #
-# Central caller: action upload, then a second dispatch with action publish
-# and the deployment id from the first run's job summary.
-# Portal caller: action portal, tag only on workflow_dispatch.
+# Central caller: action upload, then action publish with the deployment id.
+# Upload writes that id to the deployment_id output and to the job summary.
+# Portal caller: action portal.
 #
 #   jobs:
 #     publish:
@@ -36,6 +36,10 @@ on:
         required: false
         type: string
         default: ""
+    outputs:
+      deployment_id:
+        description: Central deployment id from action upload. Empty for publish and portal.
+        value: ${{ jobs.publish.outputs.deployment_id }}
     secrets:
       ORG_GRADLE_PROJECT_mavenCentralUsername:
         required: false
@@ -60,7 +64,7 @@ concurrency:
 jobs:
   guard:
     name: Check tag
-    if: github.ref == 'refs/heads/master' && github.event_name == 'workflow_dispatch'
+    if: github.ref == 'refs/heads/master' && (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_run')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -71,7 +75,7 @@ jobs:
           DEPLOYMENT_ID: ${{ inputs.deployment_id }}
         run: |
           set -euo pipefail
-          test "$GITHUB_EVENT_NAME" = workflow_dispatch
+          test "$GITHUB_EVENT_NAME" = workflow_dispatch || test "$GITHUB_EVENT_NAME" = workflow_run
           test "$GITHUB_REF" = refs/heads/master
           case "$ACTION" in
             upload|publish|portal) ;;
@@ -144,10 +148,12 @@ jobs:
   publish:
     name: Publish
     needs: guard
-    if: github.ref == 'refs/heads/master' && github.event_name == 'workflow_dispatch'
+    if: github.ref == 'refs/heads/master' && (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_run')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: publish
+    outputs:
+      deployment_id: ${{ steps.upload.outputs.deployment_id }}
     steps:
       - name: Check dispatch inputs
         env:
@@ -156,7 +162,7 @@ jobs:
           DEPLOYMENT_ID: ${{ inputs.deployment_id }}
         run: |
           set -euo pipefail
-          test "$GITHUB_EVENT_NAME" = workflow_dispatch
+          test "$GITHUB_EVENT_NAME" = workflow_dispatch || test "$GITHUB_EVENT_NAME" = workflow_run
           test "$GITHUB_REF" = refs/heads/master
           case "$ACTION" in
             upload|publish|portal) ;;
@@ -236,6 +242,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
 
       - name: Upload to Central Portal
+        id: upload
         if: inputs.action == 'upload'
         env:
           ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.ORG_GRADLE_PROJECT_mavenCentralUsername }}
@@ -283,9 +290,10 @@ jobs:
             echo "::error::Central upload did not finish with one USER_MANAGED deployment id"
             exit 1
           fi
+          echo "deployment_id=${id}" >> "$GITHUB_OUTPUT"
           {
             echo
-            echo "This upload is not a release. Dispatch again with action \`publish\` and this deployment id, or drop the deployment in the Central Portal UI."
+            echo "This upload is not a release. A tag-push run's publish job reads this deployment id. A manual retry dispatches publish.yaml with action \`publish\` and this id. Reject that approval, or drop the deployment in the Central Portal UI, to leave it unreleased."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publish Central deployment
