@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+# Build entry for Podval+OpenTorah+CognoMath.
+# Installs Temurin 25 where Gradle's Linux toolchain probe looks, then
+# execs layout-composites. Not a desktop step and not a release-skill step.
+set -euo pipefail
+unset CDPATH
+
+here=$(cd -- "$(dirname -- "$0")" && pwd)
+java_home=/usr/lib/jvm/temurin-25-jdk-amd64
+java_bin=$java_home/bin/java
+
+is_java_25() {
+  [[ -x "$java_bin" ]] || return 1
+  # Do not pipe java into grep -q. grep -q exits at the first match and
+  # SIGPIPE's java, so with pipefail the status can be 141 on a good JDK.
+  local version
+  version=$("$java_bin" -version 2>&1 || true)
+  [[ "$version" == *'version "25'* ]]
+}
+
+install_temurin_tarball() {
+  local body parsed checksum link tarball
+  body=$(curl -fsSL --get \
+    --data-urlencode os=linux \
+    --data-urlencode architecture=x64 \
+    --data-urlencode image_type=jdk \
+    --data-urlencode jvm_impl=hotspot \
+    --data-urlencode vendor=eclipse \
+    --data-urlencode release_type=ga \
+    https://api.adoptium.net/v3/assets/latest/25/hotspot)
+  parsed=$(python3 -c '
+import json
+import sys
+
+def fail(message):
+    sys.stderr.write(message + "\n")
+    sys.exit(1)
+
+try:
+    data = json.load(sys.stdin)
+except json.JSONDecodeError:
+    fail("cloud-install: Adoptium asset response is not JSON")
+if not isinstance(data, list) or len(data) == 0:
+    fail("cloud-install: Adoptium asset list is empty")
+item = data[0]
+binary = item.get("binary") if isinstance(item, dict) else None
+package = binary.get("package") if isinstance(binary, dict) else None
+checksum = package.get("checksum") if isinstance(package, dict) else None
+link = package.get("link") if isinstance(package, dict) else None
+if not isinstance(checksum, str) or checksum == "" or not isinstance(link, str) or link == "":
+    fail("cloud-install: Adoptium asset is missing checksum or link")
+sys.stdout.write(checksum + "\n" + link + "\n")
+' <<<"$body")
+  checksum=${parsed%%$'\n'*}
+  link=${parsed#*$'\n'}
+  if [[ -z "$checksum" || -z "$link" ]]; then
+    echo "cloud-install: Adoptium asset is missing checksum or link" >&2
+    exit 1
+  fi
+  tarball=$(mktemp)
+  # shellcheck disable=SC2064
+  trap "rm -f $(printf '%q' "$tarball")" EXIT
+  curl -fsSL --output "$tarball" -- "$link"
+  printf '%s  %s\n' "$checksum" "$tarball" | sha256sum -c -
+  sudo mkdir -p "$java_home"
+  sudo tar -xzf "$tarball" -C "$java_home" --strip-components=1
+  rm -f "$tarball"
+  trap - EXIT
+}
+
+if ! is_java_25; then
+  # Acquire Temurin 25. A missing Adoptium apt suite is not fatal.
+  # The tarball path uses sudo mkdir and tar --strip-components=1.
+  machine=$(uname -m)
+  if [[ "$machine" != "x86_64" ]]; then
+    echo "cloud-install: architecture ${machine} is not x86_64" >&2
+    exit 1
+  fi
+
+  sudo apt-get update
+  sudo apt-get install -y ca-certificates curl gnupg
+
+  if [[ ! -f /etc/apt/sources.list.d/adoptium.list ]]; then
+    curl -fsSL https://packages.adoptium.net/artifactory/api/gpg/key/public \
+      | gpg --dearmor \
+      | sudo tee /etc/apt/trusted.gpg.d/adoptium.gpg >/dev/null
+    version_codename=$(
+      . /etc/os-release
+      printf '%s\n' "$VERSION_CODENAME"
+    )
+    printf 'deb https://packages.adoptium.net/artifactory/deb %s main\n' "$version_codename" \
+      | sudo tee /etc/apt/sources.list.d/adoptium.list >/dev/null
+  fi
+
+  if ! sudo apt-get update; then
+    install_temurin_tarball
+  elif apt-cache show temurin-25-jdk >/dev/null; then
+    sudo apt-get install -y temurin-25-jdk
+  else
+    install_temurin_tarball
+  fi
+fi
+
+is_java_25 || exit 1
+[[ -x "$java_home/bin/javac" ]]
+exec "$here/layout-composites" "$@"
