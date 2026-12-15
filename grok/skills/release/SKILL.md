@@ -271,9 +271,50 @@ Do not dispatch a workflow.
 A 403 from `workflow_dispatch` is not the result of the release.
 Do not hand the release back as commands for a person to run.
 
-Wait for the run of the workflow named in `publish-from-tag.yaml`.
-If the resolve job was skipped, nothing was uploaded, so report the actor login from the tag-push run and stop.
-If the run failed, stop.
+Wait for the run of the workflow file `publish-from-tag.yaml`.
+The event is `workflow_run`.
+The run is the one this tag push started.
+That run id is the caller run id used below.
+The tag SHA is the wrong filter for this caller run.
+It selects `publish-tag.yaml`.
+Do not use the tag SHA to select this caller run.
+The tag SHA is the right filter for the `publish-tag.yaml` run whose actor login is reported below.
+That wait GETs `/repos/{owner}/{repo}/actions/runs/{run_id}` on an interval.
+The gap is short.
+It is not the length of the approval.
+Do not use `gh run watch`.
+That command waits until the run completes and would hold the VM through the approval click.
+After each such GET, read `status` and `conclusion`.
+The run object has no jobs.
+If that GET is not HTTP 200, it is not `waiting` and it is not `completed`.
+Do not print that body.
+Wait the gap and GET the run object again.
+Do not read the rest of this tail on that response.
+If `status` is `queued`, `in_progress`, `requested`, or `pending`, wait the gap and GET the run object again.
+Do not read the rest of this tail on that response.
+If `status` is `waiting`, stop the interval.
+Stopping the interval is not the end of this procedure.
+Do not continue until the run leaves `waiting`.
+Do not GET jobs on this exit.
+The pending-deployments read is only this exit.
+It is the read under "If the interval stopped because `status` is `waiting`" below.
+Do not end the procedure on this exit before that read.
+If `status` is `completed`, stop the interval and read `conclusion`.
+If `conclusion` is `failure`, `cancelled`, `timed_out`, or `startup_failure`, the run has failed: do not say the
+approval line, do not GET pending deployments, and stop.
+If `conclusion` is `success` or `skipped`, one GET of `/repos/{owner}/{repo}/actions/runs/{run_id}/jobs` is allowed.
+Do not retry that jobs GET.
+Do not print that response body.
+If `conclusion` is `success` or `skipped` and that jobs GET is not HTTP 200, report the run status, the conclusion, and
+the HTTP status, do not say the approval line, do not GET pending deployments, and stop.
+If `conclusion` is `success` or `skipped` and job `resolve` has `conclusion` `skipped`, nothing was uploaded, so report
+the actor login from the `publish-tag.yaml` run selected by the tag SHA, do not say the approval line, do not GET
+pending deployments, and stop.
+If `conclusion` is `success` or `skipped` and job `resolve` does not have `conclusion` `skipped`, report the run status
+and the conclusion, do not say the approval line, do not GET pending deployments, and stop.
+If `status` is `completed` and `conclusion` is not `failure`, `cancelled`, `timed_out`, `startup_failure`, `success`, or
+`skipped`, report the run status and the conclusion, do not say the approval line, do not GET pending deployments, and
+stop.
 A Central library (`podvalCentral=true`) is two jobs in that run.
 The first runs `nmcpZipAggregation` and `publishAggregationToCentralPortal` and records the deployment id.
 The job summary line is `Central deployment id: `.
@@ -281,7 +322,39 @@ The second job reads that id and runs `nmcpPublishDeployment`.
 A Portal plugin (the `com.gradle.plugin-publish` case above) is one job.
 Each of those jobs waits for approval on the `publish` environment.
 The agent does not approve.
-If a caller job this library has is still waiting on the `publish` environment, stop.
-The agent does not GET, does not resume after the publish environment wait, and does not start a second agent.
+If the interval stopped because `status` is `waiting`, read pending deployments once.
+That read is `GET /repos/{owner}/{repo}/actions/runs/{run_id}/pending_deployments` for that same caller run id.
+Do not retry that GET.
+Do not print the response body.
+Do not read `wait_timer`.
+Do not POST the pending-deployment approval, even when `current_user_can_approve` is true, and do not pass a comment.
+If the HTTP status is not 200, that is not an empty list and that is not approval, so report the run status and the HTTP
+status, do not say the approval line, and stop.
+If the HTTP status is 200 and an entry has `environment.name` `publish`, the last message is the following sentence and
+nothing else.
+
+```
+Approval is needed on the `publish` environment: https://github.com/<owner>/<repo>/actions/runs/<run_id>.
+```
+
+That page has Review deployments.
+The URL in that sentence uses that same caller run id.
+Do not put a deployment id in that sentence.
+Do not print environment secrets.
+If the HTTP status is 200 and the list is empty, that is not a failed run and is not the approval line, so report the
+run status and the HTTP status, do not classify it as `guard` or as the concurrency queue, do not invent a second run
+id, and stop.
+If the HTTP status is 200 and the list is not empty and no entry has `environment.name` `publish`, do not say the
+approval line, report the run status and the HTTP status, and stop.
+Do not resume after the publish environment wait.
+Do not poll until the run leaves `waiting`.
+Do not start a second agent.
+Do not keep the cloud VM up until the click.
+After the click, the workflow continues without the agent.
+The forbidden poll is the one that stays up until the click or until the POM check finishes.
+The status interval above is not that poll.
+The pending-deployments read is not the POM check.
 The poll in the pinned workflow is the POM check.
 The release does not search `/agent/repos`, does not open a pin pull request, and does not dispatch the weekly job.
+GitHub's email to the required reviewer remains the alert when the chat is closed.
+The agent and the Bot do not replace that mail.
