@@ -5,12 +5,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [0.7.0] - 2026-12-15
 - Callers pin `dependency-updates.yml`, `publish-library.yaml`, and `composite-checkout` to the peeled commit of the
   annotated tag.
   The dependency-updates issue names that tag when a newer `org.podval.conventions` coordinate is in the report.
   The SHA lines for a release are added to that version's changelog after the tag is created.
 - chore: dependency updates
 - Self-apply published `0.6.0`.
+- After `nmcpPublishDeployment` (`action: publish`) and `publishPlugins` (`action: portal`), the publish job checks out
+  `job.workflow_sha` and runs that SHA's `publish_poll.py`.
+  The poll is not the copy of the script on the caller, and it is not whatever `master` says at run time.
+  `action: upload` does not run the step.
+- `dependency-updates.yml` opens or updates one pull request on branch `dependency-updates` and does not merge.
+  A caller that wants that pull request grants `contents: write`, `pull-requests: write`, and `issues: write` on the
+  workflow and on the calling job.
+- `.podval/composites.yml` accepts any owner and any repository name, and any two-segment path, when each segment
+  matches `[A-Za-z0-9._-]+` and is not `.` or `..`.
+  The owner is no longer limited to `dubinsky`, `opentorah`, and `cognomath`.
+  The path root is no longer limited to `Podval`, `OpenTorah`, and `CognoMath`.
+  Commit `439c9f9`.
 
 ## [0.6.0] - 2026-12-09
 - `org.podval.conventions.settings` reads `.podval/composites.yml` from the settings directory and `includeBuild`s
