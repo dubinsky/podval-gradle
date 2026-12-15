@@ -217,6 +217,11 @@ It starts the agent from chat, names the environment, and opens a docs pull requ
 Without the Bot, the person does those starts from the dashboard, from Slack or Teams with
 `@Build env=Podval+OpenTorah+CognoMath`, or accepts that a GitHub `@Build` comment cannot name the environment.
 Approving `publish` stays the person either way.
+In the Cloud Agents dashboard, the agent's last message is the channel.
+When that message is the approval sentence, and the Bot is still waiting on that agent, the Bot says that same sentence.
+A failure, a skipped resolve, and any other agent are not relayed.
+If the Bot has already left that agent, the chat does not learn about the gate later.
+GitHub's email to the required reviewer remains the alert when the chat is closed.
 
 == Desktop and laptop update
 
@@ -275,7 +280,15 @@ The `publish` environment allows the default branch only.
 Approval hands the secrets to the job in the commit that was approved, and that job can print them.
 `prevent_self_review` is off because the only account that can approve is the account that starts the agent.
 The agent does not approve.
+It may read the caller run until `status` is `waiting` or `completed`.
+A failed `conclusion` stops there, and so does a skipped `resolve`.
+Only `waiting` is followed by one read of pending deployments.
+That read is a status read.
+It must not approve that deployment, must not pass a comment to the approval API, and must not print the response.
+It does not read `wait_timer`.
+The POST stays forbidden even when `current_user_can_approve` is true.
 A Bot GitHub connection that is not read-only can approve, so the routine must not.
+Relaying the approval line does not approve.
 A fork pull request does not receive the secrets.
 A pull request opened as the owner is not a fork.
 The environment branch rule is what keeps `refs/pull/*/merge` away from the secrets.
