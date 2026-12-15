@@ -22,17 +22,17 @@ Read the list.
 Do not scan the directory.
 `readdir` order is not the list.
 
-1. `docs/rules/ask-before-implementing.md`
-2. `docs/rules/comments.md`
-3. `docs/rules/scala.md`
-4. `docs/rules/gradle.md`
-5. `docs/rules/default-branch.md`
-6. `docs/rules/history.md`
-7. `docs/rules/cloud-agent.md`
-8. `docs/rules/composite-builds.md`
-9. `docs/rules/filesystem.md`
+1. `grok/rules/ask-before-implementing.md`
+2. `grok/rules/comments.md`
+3. `grok/rules/scala.md`
+4. `grok/rules/gradle.md`
+5. `grok/rules/default-branch.md`
+6. `grok/rules/history.md`
+7. `grok/rules/cloud-agent.md`
+8. `grok/rules/composite-builds.md`
+9. `grok/rules/filesystem.md`
 
-`docs/rules/` is not auto-loaded by being that directory.
+`grok/rules/` is not auto-loaded by being that directory.
 
 Also read the `AGENTS.md` of the repository the command runs in.
 That is the existing per-repo gate, not a new paragraph.
@@ -43,15 +43,15 @@ A design, a plan, a compaction summary, or workspace memory does not replace tha
 
 The person does not add a stop sentence.
 The stop is the file the row names.
-`docs/bot.md` is not in this table.
+`grok/bot.md` is not in this table.
 The Bot reads it.
 An implementation agent does not.
 
 | Prompt the person uses | Also read | Do not read | Stop |
 |---|---|---|---|
-| `Plan <task>.` | the rules and the repository `AGENTS.md` | `docs/review.md`, the release skill | When the plan is written. Do not implement. |
-| `Implement <task>.` | `docs/review.md` | the release skill | As `docs/review.md` says. The prompt does not include "and open the pull request". |
-| `Release <repository>'s next version.` | `docs/skills/release/SKILL.md` | `docs/review.md` | As the skill says. |
+| `Plan <task>.` | the rules and the repository `AGENTS.md` | `grok/review.md`, the release skill | When the plan is written. Do not implement. |
+| `Implement <task>.` | `grok/review.md` | the release skill | As `grok/review.md` says. The prompt does not include "and open the pull request". |
+| `Release <repository>'s next version.` | `grok/skills/release/SKILL.md` | `grok/review.md` | As the skill says. |
 
 ## Checkout
 
@@ -88,13 +88,13 @@ Look in this order:
 When that checkout is present, read the file from it.
 Do not fetch `master` over it.
 Do not `git pull` over a present checkout.
-A stale checkout is the person's update, stated in `docs/manual.adoc`.
+A stale checkout is the person's update, stated in `Grok.adoc`.
 The cloud start with staleness threshold 0 has already pulled the default branch.
 
 When the checkout is absent, fetch the file.
 The harness does not load that URL, and it does not load a file outside the clones.
 The URL prefix is `https://raw.githubusercontent.com/dubinsky/podval-gradle/master/`.
-This file is `https://raw.githubusercontent.com/dubinsky/podval-gradle/master/docs/bootstrap.md`.
+This file is `https://raw.githubusercontent.com/dubinsky/podval-gradle/master/grok/bootstrap.md`.
 The same prefix is how you read a file this file names when the checkout is absent.
 Do not clone the repository in order to read the file.
 A private repository that was not cloned is not readable.

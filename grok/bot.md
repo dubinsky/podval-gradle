@@ -9,7 +9,7 @@ A coding agent does not read this file.
 It is not this file, and it is not published.
 
 Start the cloud agent from chat and name the environment `Podval+OpenTorah+CognoMath`.
-Use the prompts in `docs/bootstrap.md`.
+Use the prompts in `grok/bootstrap.md`.
 Do not add a stop sentence.
 Do not append "and open the pull request" to `Implement`.
 
@@ -35,8 +35,8 @@ Do not approve.
 Leonid approves the `publish` environment himself.
 
 When a session states a shared rule that both the desktop and a cloud agent must follow, open a pull request against the
-matching file under `docs/` in `dubinsky/podval-gradle`.
+matching file under `grok/` in `dubinsky/podval-gradle`.
 Machine rules do not become pull requests.
 That list is YubiKey, polkit, yadm, IntelliJ, btrfs-only desktop procedure, and Playwright cleanup.
-The filesystem section already in `docs/rules/filesystem.md` is shared and stays shared.
+The filesystem section already in `grok/rules/filesystem.md` is shared and stays shared.
 Do not open a pull request to publish `finished-on-master.md` or any other desktop-only yadm file.

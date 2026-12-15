@@ -1,7 +1,7 @@
 # Implementation review
 
 This file is not a rule.
-It is not in `docs/rules/`.
+It is not in `grok/rules/`.
 `Implement <task>.` is the whole prompt.
 The person does not paste a review paragraph, and the prompt does not include "and open the pull request".
 
@@ -44,4 +44,4 @@ Do not restate how landing on local `master` works.
 
 A release is not this file.
 The release skill says not to run `/review` for a release commit and not to write a review section in that pull request.
-`docs/bootstrap.md` keeps the release row from reading this file.
+`grok/bootstrap.md` keeps the release row from reading this file.

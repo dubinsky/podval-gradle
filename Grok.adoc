@@ -15,7 +15,7 @@ Maven coordinates and workflow pins are the README's subject, not this manual's.
 == The paragraph and the two injection sites
 
 The harness injects one paragraph.
-It does not inject `docs/bootstrap.md`.
+It does not inject `grok/bootstrap.md`.
 The paragraph does not change when the rules change.
 It has no title, no date, and no version.
 Pretty-print does not touch the two injected copies.
@@ -24,13 +24,13 @@ This listing is the copy a person pastes.
 The two injected copies are not this file.
 
 ----
-Before any git or Gradle command, read `docs/bootstrap.md` from the podval-gradle checkout when the workspace has it, otherwise read that file from master of https://github.com/dubinsky/podval-gradle, and follow it. A compaction summary is not that file. If this conversation does not contain a read of it from after the last compaction, read it again before any git or Gradle command.
+Before any git or Gradle command, read `grok/bootstrap.md` from the podval-gradle checkout when the workspace has it, otherwise read that file from master of https://github.com/dubinsky/podval-gradle, and follow it. A compaction summary is not that file. If this conversation does not contain a read of it from after the last compaction, read it again before any git or Gradle command.
 ----
 
 The two injection sites are Customize → Rules, and `~/.grok/rules/account-rules.md`.
 No `AGENTS.md` receives the paragraph.
 Existing `AGENTS.md` files stay as they are, including each repository's own gate.
-`docs/bootstrap.md` still tells the agent to read that existing file.
+`grok/bootstrap.md` still tells the agent to read that existing file.
 
 Customize → Rules is the account paste.
 Cloud Agents apply those user rules to Leonid's sessions in every repository.
@@ -47,13 +47,13 @@ It reads this file.
 The desktop GUI injects every file in `~/.grok/rules/` and also reads the paste.
 The file's entire body is that same paragraph, and nothing else.
 The historical filename stays so the yadm path does not move.
-The body is not a copy of `docs/rules/`.
+The body is not a copy of `grok/rules/`.
 
 Those two copies are the injection.
 They stay byte-identical.
 The desktop GUI can see the paragraph twice, from yadm and from the paste.
 The bytes match, so it is one instruction.
-One read of `docs/bootstrap.md` after the last compaction satisfies every injected copy.
+One read of `grok/bootstrap.md` after the last compaction satisfies every injected copy.
 
 The sixteen repositories below are the closure and the checkouts in the saved environment `Podval+OpenTorah+CognoMath`.
 `homelab` stays outside that environment.
@@ -168,7 +168,8 @@ This manual is that person's document.
 An extra directory `docs/closure/` was rejected.
 This repository is already the conventions plugin and the composite checkout.
 Another segment would imply a second component.
-The files sit directly under `docs/`.
+The agent files sit directly under `grok/`.
+This file is `Grok.adoc` at the repository root.
 
 == Platform limits
 
@@ -194,11 +195,11 @@ A private repository that was not cloned is not readable.
 The person types one of these three strings and does not add a stop sentence.
 The person does not add "and open the pull request".
 
-`Plan <task>.` is that row in `docs/bootstrap.md`.
+`Plan <task>.` is that row in `grok/bootstrap.md`.
 
-`Implement <task>.` is that row in `docs/bootstrap.md`.
+`Implement <task>.` is that row in `grok/bootstrap.md`.
 
-`Release <repository>'s next version.` is that row in `docs/bootstrap.md`.
+`Release <repository>'s next version.` is that row in `grok/bootstrap.md`.
 
 == Dashboard path
 
@@ -211,7 +212,7 @@ It does not get a per-run brief from the Bot.
 == With the Bot and without it
 
 The Bot is optional.
-Its procedure is `docs/bot.md`.
+Its procedure is `grok/bot.md`.
 It starts the agent from chat, names the environment, and opens a docs pull request for a shared rule.
 Without the Bot, the person does those starts from the dashboard, from Slack or Teams with
 `@Build env=Podval+OpenTorah+CognoMath`, or accepts that a GitHub `@Build` comment cannot name the environment.
@@ -232,7 +233,13 @@ An outside person creates their own multi-repo environment, pastes the same para
 and uses the same prompts.
 Their environment name is theirs.
 `Podval+OpenTorah+CognoMath` is the name on this machine.
-They do not receive `~/Podval/Keys`, the Cursor API key, or `bin` scripts that read those files.
+They do not receive this machine's secret files, its Cloud Agents API key, or `bin` scripts that read those files.
+The Cloud Agents API key is a Cursor key created with the Agents permission.
+Leave Cursor CLI and SDK off.
+A Grok API key calls the model API and does not call the Cloud Agents API.
+A key whose text starts with `grok_` cannot set Cloud Agent secrets.
+`.envrc` does not export the Cloud Agents key.
+A desktop script reads that file.
 Plugin consumers stop at the README.
 
 The steps to recreate the environment:
@@ -256,9 +263,10 @@ The secret files sit beside the repositories, not inside them.
 direnv is allowed once.
 A cloud release does not read `.envrc`.
 The GitHub environment `publish` holds those same names.
-This manual does not list this machine's filenames or the signing key id.
-Where those files are stays `notes/Programming/Keys.md`.
-This manual points at that note and does not restate its table.
+It is a different store from the desktop files.
+This manual does not list filenames or a signing key id.
+The group `.envrc` names the files.
+Those files are outside the sixteen-repository closure.
 
 == Publish threat model
 
@@ -273,8 +281,6 @@ A pull request opened as the owner is not a fork.
 The environment branch rule is what keeps `refs/pull/*/merge` away from the secrets.
 Upload is `USER_MANAGED` and is not a release.
 The poll runs after the publish action because the publish approval has not happened at upload.
-Where this machine's key files are stays `notes/Programming/Keys.md`.
-This manual points at that note and does not restate the table.
 
 == What a workflow pin does
 
@@ -289,6 +295,6 @@ This manual does not restate it.
 The release does not open pin pull requests.
 It does not search `/agent/repos` and it does not dispatch the weekly job.
 
-The continuation row in `docs/bootstrap.md` is gone.
+The continuation row in `grok/bootstrap.md` is gone.
 The poll in the pinned workflow is the POM check.
 Merging `publish-library.yaml` to `master` still does not change what a tag push runs.

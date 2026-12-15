@@ -538,6 +538,5 @@ Local path next to the other Podval Gradle projects so `includeBuild('../podval-
 
 == Closure development
 
-The procedure for developing the Podval, OpenTorah, and CognoMath repositories together is
-link:docs/manual.adoc[docs/manual.adoc].
+The procedure for developing the Podval, OpenTorah, and CognoMath repositories together is link:Grok.adoc[Grok.adoc].
 Applying the published plugins uses this README, not that manual.
