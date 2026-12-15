@@ -52,7 +52,6 @@ An implementation agent does not.
 | `Plan <task>.` | the rules and the repository `AGENTS.md` | `docs/review.md`, the release skill | When the plan is written. Do not implement. |
 | `Implement <task>.` | `docs/review.md` | the release skill | As `docs/review.md` says. The prompt does not include "and open the pull request". |
 | `Release <repository>'s next version.` | `docs/skills/release/SKILL.md` | `docs/review.md` | As the skill says. |
-| `Continue the release of <repository> <x.y.z>.` | the release skill, from the GitHub section's post-approval check | `docs/review.md` | As that section says. This row is deleted later, under the precondition in `docs/manual.adoc`, section "What a workflow pin does". It is present in the first landing because callers do not poll yet. |
 
 ## Checkout
 

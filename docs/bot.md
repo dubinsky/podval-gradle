@@ -30,15 +30,9 @@ A Grok Bot routine can wake on issue assignment, or on a comment narrowed to one
 A GitHub routine cannot be filtered to comments that contain a word.
 Do not specify a routine that depends on that filter.
 
-While `docs/bootstrap.md` still has the `Continue the release of <repository> <x.y.z>.` row, a release-agent report that
-a caller job is waiting on the `publish` environment starts the existing watch.
-When that run is ready, send that continuation prompt.
-Do not send the prompt while a job is still waiting.
+Do not send the continuation.
 Do not approve.
-A message from the publish-environment routine is not itself the start of the continuation.
-After that row is deleted from `docs/bootstrap.md`, do not send the continuation.
-You still do not approve the `publish` environment.
-Leonid approves it himself.
+Leonid approves the `publish` environment himself.
 
 When a session states a shared rule that both the desktop and a cloud agent must follow, open a pull request against the
 matching file under `docs/` in `dubinsky/podval-gradle`.

@@ -191,7 +191,7 @@ A private repository that was not cloned is not readable.
 
 == The prompts
 
-The person types one of these four strings and does not add a stop sentence.
+The person types one of these three strings and does not add a stop sentence.
 The person does not add "and open the pull request".
 
 `Plan <task>.` is that row in `docs/bootstrap.md`.
@@ -199,8 +199,6 @@ The person does not add "and open the pull request".
 `Implement <task>.` is that row in `docs/bootstrap.md`.
 
 `Release <repository>'s next version.` is that row in `docs/bootstrap.md`.
-
-`Continue the release of <repository> <x.y.z>.` is that row in `docs/bootstrap.md`.
 
 == Dashboard path
 
@@ -214,8 +212,7 @@ It does not get a per-run brief from the Bot.
 
 The Bot is optional.
 Its procedure is `docs/bot.md`.
-It starts the agent from chat and names the environment, sends the continuation while that prompt exists, and opens a
-docs pull request for a shared rule.
+It starts the agent from chat, names the environment, and opens a docs pull request for a shared rule.
 Without the Bot, the person does those starts from the dashboard, from Slack or Teams with
 `@Build env=Podval+OpenTorah+CognoMath`, or accepts that a GitHub `@Build` comment cannot name the environment.
 Approving `publish` stays the person either way.
@@ -292,15 +289,6 @@ This manual does not restate it.
 The release does not open pin pull requests.
 It does not search `/agent/repos` and it does not dispatch the weekly job.
 
-The continuation prompt in `docs/bootstrap.md` stays until every caller that `uses` `publish-library.yaml` pins a peeled
-tag SHA whose file contains the poll.
-That set is `publish-from-tag.yaml` and `publish.yaml` in this repository, `xml`, `site-publisher`, `pulumi`,
-`opentorah/opentorah`, and `scalajs-gradle`.
-`scalajs-gradle`'s `publish-from-tag.yaml` is the portal job, and its `publish.yaml` is the same `action: portal` call
-of `publish-library.yaml`.
-Until that pin is on each of those default branches, a second agent is the only POM check.
-The first agent still stops at the `publish` environment wait and does not resume.
-Deleting the row before that pin lands would leave a release with no POM check.
-Tag pushes run the pinned workflow, not the file on `master`.
-This paragraph points at that pin.
-It does not restate the skill.
+The continuation row in `docs/bootstrap.md` is gone.
+The poll in the pinned workflow is the POM check.
+Merging `publish-library.yaml` to `master` still does not change what a tag push runs.
