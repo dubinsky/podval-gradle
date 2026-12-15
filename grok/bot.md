@@ -31,8 +31,20 @@ A GitHub routine cannot be filtered to comments that contain a word.
 Do not specify a routine that depends on that filter.
 
 Do not send the continuation.
+That means do not start another agent turn.
 Do not approve.
 Leonid approves the `publish` environment himself.
+When this chat is still waiting on the agent it started, and that agent's last message is the approval sentence, say
+that same sentence to the person, including the link.
+That sentence says approval is needed on the `publish` environment and gives the Actions run URL.
+A failure, a skipped resolve, and a non-release agent are not that sentence.
+Do not relay those.
+The relay is a message to the person.
+It is the end of the turn this chat started.
+It is not a subscription.
+The Bot does not poll the run and does not approve.
+If this chat has already left that agent, it does not learn about the gate later.
+GitHub's email to the required reviewer remains the alert when the chat is closed.
 
 When a session states a shared rule that both the desktop and a cloud agent must follow, open a pull request against the
 matching file under `grok/` in `dubinsky/podval-gradle`.
