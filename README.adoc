@@ -239,12 +239,15 @@ includes:
 `org.podval.conventions.settings` registers `dependencyUpdates`.
 `.github/workflows/dependency-updates.yml` runs that task and keeps one GitHub issue, titled "Dependency updates
 available", open while the report has a dependency update or a current-channel Gradle update.
-A clean report closes that issue.
-A Gradle release candidate alone does not open it.
+It also opens or updates one pull request on branch `dependency-updates` and does not merge.
+A clean report closes that issue and that pull request.
+A Gradle release candidate alone does not open the issue.
 
 GitHub runs a reusable workflow only when another workflow calls it.
 Each repository that wants the alert adds a caller.
-Issues must be enabled there, and the caller must grant `contents: read` and `issues: write`.
+Issues must be enabled there.
+The caller must grant `contents: write`, `pull-requests: write`, and `issues: write` on the workflow and on the calling
+job.
 The caller skeleton and the pin are in <<pinning-the-workflows>>.
 `dependency-updates.yml` does not receive publish secrets.
 
@@ -306,10 +309,15 @@ on:
     - cron: "0 12 * * 1"
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
+  pull-requests: write
   issues: write
 jobs:
   dependency-updates:
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
     uses: dubinsky/podval-gradle/.github/workflows/dependency-updates.yml@d87081680f0f44cfe2b915d227af9275f6c197a5 # v0.6.0
 ----
 
