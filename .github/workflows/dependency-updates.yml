@@ -117,9 +117,18 @@ jobs:
             --repository "$GITHUB_REPOSITORY" \
             --result "$result"
 
-          outcome="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["outcome"])' "$result")"
-          needs_wv="$(python3 -c 'import json,sys; print("true" if json.load(open(sys.argv[1]))["needs_write_versions"] else "false")' "$result")"
-          gradle_to="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["gradle_to"])' "$result")"
+          fields="$(python3 -c 'import json,sys; data=json.load(open(sys.argv[1])); print(data["outcome"], "true" if data["needs_write_versions"] else "false", data["gradle_to"], sep="\t")' "$result")"
+          IFS=$'\t' read -r outcome needs_wv gradle_to <<<"$fields"
+
+          fail() {
+            python3 "$script" fail \
+              --root "$GITHUB_WORKSPACE" \
+              --result "$result" \
+              --report-txt "$REPORT_TXT" \
+              --report-json "$REPORT_JSON" \
+              --message "$1"
+            exit 1
+          }
 
           if [[ "$outcome" == "clean" ]]; then
             python3 "$script" close-clean \
@@ -133,56 +142,36 @@ jobs:
           if [[ "$needs_wv" == "true" && -f src/main/scala/org/podval/tools/backend/VersionsWriter.scala ]]; then
             tasks_out="$RUNNER_TEMP/gradle-tasks.txt"
             if ! ./gradlew tasks --all --console=plain >"$tasks_out"; then
-              python3 "$script" fail \
-                --root "$GITHUB_WORKSPACE" \
-                --result "$result" \
-                --report-txt "$REPORT_TXT" \
-                --report-json "$REPORT_JSON" \
-                --message "writeVersions failed"
-              exit 1
+              fail "writeVersions failed"
             fi
             if grep -E '^writeVersions( |$)' "$tasks_out" >/dev/null; then
-              git status --porcelain > "$RUNNER_TEMP/status-before.txt"
+              if ! python3 "$script" snapshot \
+                --root "$GITHUB_WORKSPACE" \
+                --out "$RUNNER_TEMP/tree-before.json"; then
+                fail "writeVersions failed"
+              fi
               if ! ./gradlew writeVersions; then
-                python3 "$script" fail \
-                  --root "$GITHUB_WORKSPACE" \
-                  --result "$result" \
-                  --report-txt "$REPORT_TXT" \
-                  --report-json "$REPORT_JSON" \
-                  --message "writeVersions failed"
-                exit 1
+                fail "writeVersions failed"
               fi
               if ! ./gradlew test --tests org.podval.tools.backend.VersionsWriterTest; then
-                python3 "$script" fail \
-                  --root "$GITHUB_WORKSPACE" \
-                  --result "$result" \
-                  --report-txt "$REPORT_TXT" \
-                  --report-json "$REPORT_JSON" \
-                  --message "dirty generated file"
-                exit 1
+                fail "dirty generated file"
               fi
               if ! python3 "$script" check-generated \
                 --root "$GITHUB_WORKSPACE" \
-                --before "$RUNNER_TEMP/status-before.txt" \
+                --before "$RUNNER_TEMP/tree-before.json" \
                 --result "$result" \
                 --report-txt "$REPORT_TXT" \
                 --report-json "$REPORT_JSON"; then
                 exit 1
               fi
             else
-              echo "::warning::writeVersions task is absent; not running it"
+              fail "writeVersions task is absent"
             fi
           fi
 
           if [[ -n "$gradle_to" ]]; then
             if ! ./gradlew wrapper --gradle-version "$gradle_to"; then
-              python3 "$script" fail \
-                --root "$GITHUB_WORKSPACE" \
-                --result "$result" \
-                --report-txt "$REPORT_TXT" \
-                --report-json "$REPORT_JSON" \
-                --message "gradle wrapper failed"
-              exit 1
+              fail "gradle wrapper failed"
             fi
           fi
 

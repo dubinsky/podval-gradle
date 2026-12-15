@@ -526,6 +526,20 @@ class PlanTest(unittest.TestCase):
         plain = du.push_command("")
         self.assertEqual(plain, ["git", "push", "origin", "HEAD:refs/heads/dependency-updates"])
         self.assertFalse(any(arg.startswith("--force") for arg in plain))
+        self.assertEqual(
+            du.generated_extra(
+                {"build.gradle": "a", "gradle.properties": "old", "README.adoc": "r"},
+                {
+                    "build.gradle": "b",
+                    "gradle.properties": "new",
+                    "README.adoc": "r",
+                    "notes.md": "n",
+                },
+            ),
+            ["build.gradle", "notes.md"],
+        )
+        self.assertEqual(du.gradle_running_version({"gradle": {"running": {"version": "9.9.4"}}}), "9.9.4")
+        self.assertEqual(du.gradle_running_version({}), "")
         absent = du.plan_after_commit(0, "", False, None, "head")
         self.assertEqual(absent.pr_action, "create")
         self.assertEqual(absent.push_argv, tuple(plain))
@@ -549,9 +563,10 @@ class PlanTest(unittest.TestCase):
 
     def test_push_refuses_master_and_non_sha(self):
         with self.assertRaises(SystemExit):
-            du.assert_safe_push(["git", "push", "origin", "HEAD:refs/heads/master"])
+            du.assert_safe_push("refs/heads/master")
         with self.assertRaises(SystemExit):
-            du.assert_safe_push(["git", "push", "origin", "HEAD:main"])
+            du.assert_safe_push("main")
+        du.assert_safe_push("refs/heads/dependency-updates")
         with self.assertRaises(SystemExit):
             du.push_command("not a sha")
         source = Path(du.__file__).read_text(encoding="utf-8")
@@ -641,6 +656,11 @@ class WorkflowFileTest(unittest.TestCase):
         self.assertNotIn("--revision", text)
         self.assertNotIn("gh pr merge", text)
         self.assertNotIn("--delete-branch", text)
+        self.assertNotIn("not running it", text)
+        self.assertIn('fail "writeVersions task is absent"', text)
+        self.assertEqual(text.count("python3 -c"), 1)
+        self.assertIn("fail() {", text)
+        self.assertIn('snapshot \\', text)
         for key in ("contents: write", "pull-requests: write", "issues: write"):
             self.assertIn(key, text)
         check = CHECK.read_text(encoding="utf-8")

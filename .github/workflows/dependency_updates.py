@@ -4,6 +4,7 @@ The workflow runs Gradle. This module does not.
 """
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -495,18 +496,10 @@ def property_selected(
     return False
 
 
-def gradle_running_version(report: dict, root: Path) -> str:
+def gradle_running_version(report: dict) -> str:
     running = ((report.get("gradle") or {}).get("running") or {}).get("version")
     if isinstance(running, str) and running.strip():
         return running.strip()
-    wrapper = root / "gradle" / "wrapper" / "gradle-wrapper.properties"
-    if wrapper.is_file():
-        match = re.search(
-            r"gradle-([0-9][0-9A-Za-z.]*)-(?:bin|all)\.zip",
-            wrapper.read_text(encoding="utf-8"),
-        )
-        if match:
-            return match.group(1)
     return ""
 
 
@@ -618,7 +611,7 @@ def apply_edits(root: Path, report: dict, repository: str) -> EditResult:
     gradle_failure = bool(current.get("isFailure"))
     gradle_version = _text(current.get("version"))
     gradle_reason = _text(current.get("reason"))
-    gradle_from = gradle_running_version(report, root)
+    gradle_from = gradle_running_version(report)
     gradle_bump = gradle_update and not gradle_failure and bool(gradle_version)
     pin = workflow_pin_version(report) or ""
     pin_field = f"v{pin}" if pin else ""
@@ -898,49 +891,33 @@ def trees_match(
     return remote_tree == head_tree
 
 
-def push_destination(argv: list[str]) -> str | None:
-    if "--delete" in argv:
-        for arg in argv:
-            if arg.startswith("refs/"):
-                return arg
-        return None
-    for arg in argv:
-        if arg.startswith("-") or arg in ("git", "push", "origin"):
-            continue
-        if ":" in arg:
-            return arg.split(":", 1)[1]
-    return None
-
-
-def assert_safe_push(argv: list[str]) -> None:
-    destination = push_destination(argv)
-    if destination is None or destination in PROTECTED_DESTINATIONS:
+def assert_safe_push(destination: str) -> None:
+    if destination in PROTECTED_DESTINATIONS:
         print("::error::refusing to push master or main")
         raise SystemExit(1)
 
 
 def push_command(remote_sha: str) -> list[str]:
+    destination = "refs/heads/dependency-updates"
+    assert_safe_push(destination)
     if remote_sha and SHA_RE.fullmatch(remote_sha) is None:
         print("::error::refusing to push; fetched SHA is not a commit id")
         raise SystemExit(1)
     if remote_sha:
-        argv = [
+        return [
             "git",
             "push",
-            f"--force-with-lease=refs/heads/dependency-updates:{remote_sha}",
+            f"--force-with-lease={destination}:{remote_sha}",
             "origin",
-            "HEAD:refs/heads/dependency-updates",
+            f"HEAD:{destination}",
         ]
-    else:
-        argv = ["git", "push", "origin", "HEAD:refs/heads/dependency-updates"]
-    assert_safe_push(argv)
-    return argv
+    return ["git", "push", "origin", f"HEAD:{destination}"]
 
 
 def delete_branch_argv() -> list[str]:
-    argv = ["git", "push", "origin", "--delete", "refs/heads/dependency-updates"]
-    assert_safe_push(argv)
-    return argv
+    destination = "refs/heads/dependency-updates"
+    assert_safe_push(destination)
+    return ["git", "push", "origin", "--delete", destination]
 
 
 def gh_create_argv(body_file: str) -> list[str]:
@@ -1103,10 +1080,35 @@ def path_allowed(repository: str, path: str, diff: str, selections: list[dict]) 
     return False
 
 
-def generated_extra(before: str, after: str) -> list[str]:
-    previous = {path for _code, path in parse_porcelain(before)}
-    current = {path for _code, path in parse_porcelain(after)}
-    return sorted(current - previous - GENERATED_PATHS)
+def generated_extra(before: dict[str, str], after: dict[str, str]) -> list[str]:
+    extra = []
+    for path in sorted(set(before) | set(after)):
+        norm = path.replace("\\", "/")
+        if norm in GENERATED_PATHS:
+            continue
+        if before.get(path) != after.get(path):
+            extra.append(norm)
+    return extra
+
+
+def worktree_digest(root: Path) -> dict[str, str]:
+    listed: list[str] = []
+    for argv in (
+        ["git", "ls-files", "-z"],
+        ["git", "ls-files", "-z", "--others", "--exclude-standard"],
+    ):
+        completed = subprocess.run(argv, cwd=root, text=True, capture_output=True)
+        if completed.returncode != 0:
+            raise RuntimeError("git ls-files rejected: " + _clip(completed.stderr))
+        listed.extend(part for part in completed.stdout.split("\0") if part)
+    digest = {}
+    for rel in listed:
+        path = root / rel
+        if path.is_file():
+            digest[rel] = hashlib.sha256(path.read_bytes()).hexdigest()
+        else:
+            digest[rel] = ""
+    return digest
 
 
 def render_pr_body(result: dict) -> str:
@@ -1326,7 +1328,7 @@ def _close_pull_request(root: Path) -> None:
     completed = _run(gh_close_argv(), root)
     if completed.returncode != 0:
         err = (completed.stderr or "") + (completed.stdout or "")
-        print(f"::warning::gh pr close dependency-updates failed: {_clip(err)}")
+        raise RuntimeError(_clip(err) or "gh pr close failed")
 
 
 def _working_diff(root: Path, code: str, path: str) -> str:
@@ -1367,15 +1369,18 @@ def cmd_close_clean(args: argparse.Namespace) -> int:
     idle = plan_idle(report_clean=True, open_pr_count=len(numbers))
     if idle.error:
         _die(root, result, report_text, idle.error)
+    if idle.close_pr:
+        try:
+            _close_pull_request(root)
+        except RuntimeError as exc:
+            _die(root, result, report_text, f"gh pr close rejected: {exc}")
+    if idle.delete_branch:
+        _delete_remote_branch(root)
     try:
         if idle.close_issue:
             _close_issue(root)
     except RuntimeError as exc:
         _die(root, result, report_text, f"gh issue close rejected: {exc}")
-    if idle.close_pr:
-        _close_pull_request(root)
-    if idle.delete_branch:
-        _delete_remote_branch(root)
     return 0
 
 
@@ -1387,15 +1392,32 @@ def cmd_fail(args: argparse.Namespace) -> int:
     return 1
 
 
+def cmd_snapshot(args: argparse.Namespace) -> int:
+    root = Path(args.root)
+    try:
+        digest = worktree_digest(root)
+    except RuntimeError as exc:
+        print(f"::error::{exc}")
+        return 1
+    Path(args.out).write_text(
+        json.dumps(digest, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    return 0
+
+
 def cmd_check_generated(args: argparse.Namespace) -> int:
     root = Path(args.root)
-    before = Path(args.before).read_text(encoding="utf-8")
-    completed = _run(["git", "status", "--porcelain"], root)
-    extra = generated_extra(before, completed.stdout)
-    if not extra:
-        return 0
     result = _load_result(Path(args.result))
     report_text = _load_report_text(Path(args.report_txt), Path(args.report_json))
+    before = json.loads(Path(args.before).read_text(encoding="utf-8"))
+    try:
+        after = worktree_digest(root)
+    except RuntimeError as exc:
+        _die(root, result, report_text, str(exc))
+    extra = generated_extra(before, after)
+    if not extra:
+        return 0
     _die(root, result, report_text, "dirty generated file: " + ", ".join(extra))
     return 1
 
@@ -1432,7 +1454,10 @@ def cmd_ship(args: argparse.Namespace) -> int:
         if idle.create_pr or idle.push or idle.close_issue:
             _die(root, result, report_text, "idle plan would open or close the wrong record")
         if idle.close_pr:
-            _close_pull_request(root)
+            try:
+                _close_pull_request(root)
+            except RuntimeError as exc:
+                _die(root, result, report_text, f"gh pr close rejected: {exc}")
         if idle.delete_branch:
             _delete_remote_branch(root)
         try:
@@ -1515,10 +1540,6 @@ def cmd_ship(args: argparse.Namespace) -> int:
     except RuntimeError as exc:
         _die(root, result, report_text, f"gh pr list rejected: {exc}")
     pr_number = after[0] if after else None
-    if pr_number is None:
-        match = re.search(r"/pull/(\d+)", (opened.stdout or "") + (opened.stderr or ""))
-        if match:
-            pr_number = int(match.group(1))
     try:
         _upsert_issue(root, _issue_body(result, report_text, pr_number, None))
     except RuntimeError as exc:
@@ -1536,6 +1557,11 @@ def main(argv: list[str] | None = None) -> int:
     edit.add_argument("--repository", required=True)
     edit.add_argument("--result", required=True)
     edit.set_defaults(func=cmd_edit)
+
+    snap = sub.add_parser("snapshot")
+    snap.add_argument("--root", required=True)
+    snap.add_argument("--out", required=True)
+    snap.set_defaults(func=cmd_snapshot)
 
     for name, func in (
         ("close-clean", cmd_close_clean),
