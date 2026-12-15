@@ -3,6 +3,8 @@
 #
 # Alert: one issue titled "Dependency updates available", and at most one pull request
 # on branch dependency-updates.
+# The issue is the report. A pull request needs a diff. Dependabot's pull request is
+# the whole update because it only reports a uses: line or an action tag it can rewrite.
 #   - a dependency update, or a current-channel Gradle update → create or update that issue
 #     and open or update that pull request
 #   - neither → close the open issue and that pull request if present

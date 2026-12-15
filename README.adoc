@@ -242,6 +242,16 @@ available", open while the report has a dependency update or a current-channel G
 It also opens or updates one pull request on branch `dependency-updates` and does not merge.
 A clean report closes that issue and that pull request.
 A Gradle release candidate alone does not open the issue.
+The pull request is the patch this job is allowed to write.
+The issue is the report.
+`dependencyUpdates` lists coordinates this job will not rewrite.
+Those lines have no diff, so they cannot be a pull request.
+When the allowlist produces no commit, the issue stays open and a leftover pull request on `dependency-updates` is
+closed.
+When the job does write a commit, the issue stays open and names that pull request.
+Its body keeps the lines the pull request did not apply, and the full report.
+Dependabot only reports a `uses:` line or an action tag it can rewrite, so its pull request is the whole update.
+That file is in <<pinning-the-workflows>>.
 
 GitHub runs a reusable workflow only when another workflow calls it.
 Each repository that wants the alert adds a caller.
