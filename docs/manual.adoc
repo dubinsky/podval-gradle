@@ -193,20 +193,14 @@ A private repository that was not cloned is not readable.
 
 The person types one of these four strings and does not add a stop sentence.
 The person does not add "and open the pull request".
-Each row is in `docs/bootstrap.md`.
 
-`Plan <task>.` reads the rules and the repository `AGENTS.md`, does not read `docs/review.md` or the release skill, and
-stops when the plan is written.
+`Plan <task>.` is that row in `docs/bootstrap.md`.
 
-`Implement <task>.` reads `docs/review.md`, does not read the release skill, and stops as that file says.
+`Implement <task>.` is that row in `docs/bootstrap.md`.
 
-`Release <repository>'s next version.` reads `docs/skills/release/SKILL.md`, does not read `docs/review.md`, and stops
-as the skill says.
+`Release <repository>'s next version.` is that row in `docs/bootstrap.md`.
 
-`Continue the release of <repository> <x.y.z>.` reads the release skill from the GitHub section's post-approval check,
-does not read `docs/review.md`, and stops as that section says.
-That row stays.
-Its lifetime is the section "What a workflow pin does".
+`Continue the release of <repository> <x.y.z>.` is that row in `docs/bootstrap.md`.
 
 == Dashboard path
 
@@ -233,8 +227,6 @@ The next session reads the new file because of the paragraph.
 The body is not copied into yadm and not pasted.
 The laptop needs the checkout at the same path and the same pull.
 When the checkout is absent, the agent's fetch of `master` is the fallback, and that fetch is the agent's tool call.
-The agent does not `git pull` over a present checkout.
-A cloud start with staleness threshold 0 has already pulled the default branch.
 
 == This machine, and an outside person
 
@@ -300,9 +292,10 @@ This manual does not restate it.
 The continuation prompt in `docs/bootstrap.md` and `docs/bot.md` stays until the pin above contains the poll for every
 caller, and until the consumer-pin tail of `docs/skills/release/SKILL.md` has been removed because the weekly job is
 then what opens those pull requests.
-That caller set is this repository's `publish-from-tag.yaml` and `publish.yaml`, the same two files in `xml`,
-`site-publisher`, `pulumi`, and `opentorah/opentorah`, and `scalajs-gradle`'s `publish-from-tag.yaml`, which is the
-portal job.
+That caller set is `publish-from-tag.yaml` and `publish.yaml` in this repository, `xml`, `site-publisher`, `pulumi`,
+`opentorah/opentorah`, and `scalajs-gradle`.
+`scalajs-gradle`'s `publish-from-tag.yaml` is the portal job, and its `publish.yaml` is the same `action: portal` call
+of `publish-library.yaml`.
 Until both are true, a second agent is the only POM check, the first agent still stops at the `publish` environment wait
 and does not resume, and deleting the row would leave a release with neither an agent pin pull request nor a weekly-job
 pull request.

@@ -33,8 +33,6 @@ Do not specify a routine that depends on that filter.
 While `docs/bootstrap.md` still has the `Continue the release of <repository> <x.y.z>.` row, a release-agent report that
 a caller job is waiting on the `publish` environment starts the existing watch.
 When that run is ready, send that continuation prompt.
-Ready is what the release skill's GitHub section says: do not treat a waiting job as ready, and do not treat a skipped
-`resolve` as success.
 Do not send the prompt while a job is still waiting.
 Do not approve.
 A message from the publish-environment routine is not itself the start of the continuation.
