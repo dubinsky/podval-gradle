@@ -289,16 +289,18 @@ Do not dispatch another repository's workflow.
 The README section "Pinning the workflows and the action" is the pin shape.
 This manual does not restate it.
 
-The continuation prompt in `docs/bootstrap.md` and `docs/bot.md` stays until the pin above contains the poll for every
-caller, and until the consumer-pin tail of `docs/skills/release/SKILL.md` has been removed because the weekly job is
-then what opens those pull requests.
-That caller set is `publish-from-tag.yaml` and `publish.yaml` in this repository, `xml`, `site-publisher`, `pulumi`,
+The release does not open pin pull requests.
+It does not search `/agent/repos` and it does not dispatch the weekly job.
+
+The continuation prompt in `docs/bootstrap.md` stays until every caller that `uses` `publish-library.yaml` pins a peeled
+tag SHA whose file contains the poll.
+That set is `publish-from-tag.yaml` and `publish.yaml` in this repository, `xml`, `site-publisher`, `pulumi`,
 `opentorah/opentorah`, and `scalajs-gradle`.
 `scalajs-gradle`'s `publish-from-tag.yaml` is the portal job, and its `publish.yaml` is the same `action: portal` call
 of `publish-library.yaml`.
-Until both are true, a second agent is the only POM check, the first agent still stops at the `publish` environment wait
-and does not resume, and deleting the row would leave a release with neither an agent pin pull request nor a weekly-job
-pull request.
-If the poll is live and that tail is still the only opener, do not delete the row and do not delete the tail.
+Until that pin is on each of those default branches, a second agent is the only POM check.
+The first agent still stops at the `publish` environment wait and does not resume.
+Deleting the row before that pin lands would leave a release with no POM check.
+Tag pushes run the pinned workflow, not the file on `master`.
 This paragraph points at that pin.
 It does not restate the skill.

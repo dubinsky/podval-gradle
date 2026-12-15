@@ -69,34 +69,3 @@ Desktop upload builds `HEAD`.
 The GitHub workflow builds the tag.
 This commit must not change anything the jar, the POM, or the plugin marker contains.
 The release push sends the release commit, this commit, and the tag together.
-
-After that tag is on `origin`, update the callers.
-That change is not part of the release commit.
-Use branch `workflow-pin-x.y.z` in the caller repositories.
-Do not create that branch in this repository.
-Move every `uses` line for `dubinsky/podval-gradle/.github` under `/home/dub/Podval`, `/home/dub/OpenTorah`, and
-`/home/dub/CognoMath` onto `<PIN> # vx.y.z`.
-Add `.github/dependabot.yml` here and in each of those repositories only after every such line in that repository is
-already that peeled SHA with that comment:
-
-```
-version: 2
-updates:
-  - package-ecosystem: github-actions
-    directory: /
-    schedule:
-      interval: weekly
-      day: monday
-```
-
-`Podval/infra`, `OpenTorah/infra`, and `CognoMath/infra` add this ignore.
-Do not ignore `dubinsky/podval-gradle`.
-
-```
-    ignore:
-      - dependency-name: "dubinsky/pulumi/.github/workflows/pulumi-up.yaml"
-```
-
-If the first infra pull request still names that workflow, use the name from the pull request title.
-Do not merge that pull request until the ignore matches it.
-Do not change `src/`, `build.gradle`, or `gradle.properties` in the caller change.

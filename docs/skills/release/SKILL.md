@@ -68,7 +68,8 @@ Each `gradleProperty` name that chooses an includeBuild directory, and each `pro
 Pass every such property as `-P<property>=/pins-only-absent`.
 Do not create `/pins-only-absent`.
 A command-line property overrides `gradle.properties` and `~/.gradle/gradle.properties`.
-`includeBuild` runs only when that path is a directory containing `settings.gradle`, so the missing path leaves the published coordinate in place.
+`includeBuild` runs only when that path is a directory containing `settings.gradle`, so the missing path leaves the
+published coordinate in place.
 
 When `AGENTS.md` names how long to wait for a command, block the shell for that long.
 That bound is the whole command, not each shell call.
@@ -176,21 +177,19 @@ Read the coordinates from the build, not from the README.
 `settings.gradle` `rootProject.name` and `project(...).name` are the project names.
 A Maven publication that does not set `artifactId` uses the project name.
 Each `gradlePlugin` plugin id adds the marker `<id>:<id>.gradle.plugin:<version>`.
-Request `https://repo1.maven.org/maven2/<group>/<artifactId>/<version>/<artifactId>-<version>.pom`, with each `.` in the group turned into `/`.
+Request `https://repo1.maven.org/maven2/<group>/<artifactId>/<version>/<artifactId>-<version>.pom`, with each `.` in the
+group turned into `/`.
 HTTP 200 on each of those POMs is the check.
 A 404 from a path built out of a directory name is the wrong coordinate.
 Run `./gradlew nmcpPublishDeployment -PnmcpDeploymentId=…` only after a release of that deployment is requested.
 
-A build that applies `com.gradle.plugin-publish`, and whose `gradle.properties` has no `podvalCentral=true`, publishes
-a Gradle plugin to the Plugin Portal.
+A build that applies `com.gradle.plugin-publish`, and whose `gradle.properties` has no `podvalCentral=true`, publishes a
+Gradle plugin to the Plugin Portal.
 It reads `GRADLE_PUBLISH_KEY` and `GRADLE_PUBLISH_SECRET`.
 Publish with `./gradlew publishPlugins` and the same `-P` flags as the gate.
 Do not run the nmcp tasks there.
 
 The changelog and the annotated tag are the release record.
-After the repo1 check succeeds, set this version in each consumer that pins the previous one.
-Commit that on the consumer's local master.
-Do not push.
 
 ## GitHub
 
@@ -206,7 +205,8 @@ That file checks nothing out and holds no secrets.
 `publish-from-tag.yaml` runs when that workflow completes.
 Read its `name`.
 GitHub loads `publish-from-tag.yaml` from the default branch.
-Before pushing the tag, `publish-tag.yaml` must be in the release commit and `publish-from-tag.yaml` must be on `origin/master`.
+Before pushing the tag, `publish-tag.yaml` must be in the release commit and `publish-from-tag.yaml` must be on
+`origin/master`.
 If either file is missing, remote publication is not set up.
 Do not invent a workflow file, and do not run the desktop upload tasks.
 `publish.yaml` stays `workflow_dispatch` for a person to retry by hand.
@@ -289,9 +289,11 @@ The version `x.y.z` is the version that message names.
 The prompt names the repository and `x.y.z`.
 Use that pair.
 Do not look for a tag when the message names the version.
-If the message names the repository and not the version, take the version from the newest annotated tag on `origin/master`.
+If the message names the repository and not the version, take the version from the newest annotated tag on
+`origin/master`.
 Fetch `origin/master` first.
-A tag counts when it is annotated, it is reachable from `origin/master`, and the peeled commit's first line, after chopping a trailing ` (#<number>)`, is `- release: <that version>;`.
+A tag counts when it is annotated, it is reachable from `origin/master`, and the peeled commit's first line, after
+chopping a trailing ` (#<number>)`, is `- release: <that version>;`.
 The version inside that subject is the version of that tag.
 Newest means the peeled commit that is the latest on `origin/master`.
 Every other such commit is its ancestor.
@@ -340,7 +342,8 @@ Read the coordinates from the build files, not from the README, and not by runni
 `settings.gradle` `rootProject.name` and `project(...).name` are the project names.
 A Maven publication that does not set `artifactId` uses the project name.
 Each `gradlePlugin` plugin id adds the marker `<id>:<id>.gradle.plugin:<version>`.
-Request `https://repo1.maven.org/maven2/<group>/<artifactId>/<version>/<artifactId>-<version>.pom`, with each `.` in the group turned into `/`.
+Request `https://repo1.maven.org/maven2/<group>/<artifactId>/<version>/<artifactId>-<version>.pom`, with each `.` in the
+group turned into `/`.
 A 404 from a path built out of a directory name is the wrong coordinate.
 Stop and correct the path.
 Do not wait on that 404.
@@ -365,7 +368,8 @@ The marker is `<id>:<id>.gradle.plugin:<version>`.
 The group is the plugin id.
 `build.gradle` `group` is the library module.
 The artifact id is `<id>.gradle.plugin`.
-Request `https://plugins.gradle.org/m2/<group>/<artifactId>/<version>/<artifactId>-<version>.pom`, with each `.` in the group turned into `/`.
+Request `https://plugins.gradle.org/m2/<group>/<artifactId>/<version>/<artifactId>-<version>.pom`, with each `.` in the
+group turned into `/`.
 A 404 from a path built out of a directory name, or out of `build.gradle` `group`, is the wrong coordinate.
 Stop and correct the path.
 Do not wait on that 404.
@@ -379,78 +383,4 @@ Do not start a watcher, a background sleep, or another process.
 A later message runs this check again.
 It does not republish.
 HTTP 200 on each of those POMs is the check.
-Then open its pin pull requests the same way as a Central library.
-
-The previous version is the next `## [a.b.c]` heading after `## [x.y.z]` in `CHANGELOG.md`.
-Ignore `## [Unreleased]`.
-In file order that heading is below the release just cut.
-`## [Unreleased]` is the heading above it, and it is not a version.
-Do not read the previous version from the README.
-Search `*.gradle` files in the clones for a same-line hit.
-A hit is one line whose coordinate is a Maven `group:artifactId` from the POM list, or a plugin id from that list, and whose version on that same line is the previous version.
-The plugin-id line is `id '<id>' version '<previous>'` in `settings.gradle` or `build.gradle`.
-Do not search for the marker artifact `<id>.gradle.plugin`.
-A line with no version, such as `id 'org.podval.conventions'` with the version only on the settings plugin, is not a hit.
-Ignore changelog prose and README examples.
-`opentorah.org/CHANGELOG.md` still has old `Pin xml` bullets under `## [Unreleased]`.
-Those are not hits.
-These trees have no version-catalog pin and no `gradle.properties` indirection for these coordinates.
-Same-line version only.
-Do not invent a catalog lookup.
-The search reads the working tree after the start pull.
-Update stale builds is on and the threshold is 0, so that pull moves each clone to the current default-branch tip before this search.
-Do not read the Build snapshot SHA.
-The clones are the checkouts under `/agent/repos`.
-Do not clone a repository that is not already there.
-Do not run the consumer's Gradle.
-Do not search the library repository being released.
-For xml `0.9.1` the hits were `implementation 'org.podval:org.podval.xml:0.9.1'` in `dubinsky/site-publisher` `publisher/build.gradle` and `api 'org.podval:org.podval.xml:0.9.1'` in `opentorah/opentorah` `core/build.gradle`.
-That pair is one shape.
-Another shape is `id 'org.podval.conventions.settings' version '0.6.0'` and `id 'org.podval.tools.site-publisher' version '0.13.0'`.
-`podval-gradle` publishes plugin ids and no consumer pins its Maven module the way xml is pinned.
-A pin of a different library is not this release.
-One pull request per consumer repository may change every hit in that repository.
-
-Podval infra, OpenTorah infra, and CognoMath infra are consumers when they have a hit, and they are not consumers when they do not.
-Do not skip them only because the library is not `org.podval.tools.pulumi`.
-Do not open an infra pull request when the post-pull tree has no hit.
-An xml release has no hit there.
-A pulumi release does: `implementation 'org.podval.tools:org.podval.tools.pulumi:0.7.0'` in each infra `build.gradle`.
-A podval-gradle release does: `id 'org.podval.conventions.settings' version '0.6.0'` in each infra `settings.gradle`.
-Open one pull request per infra repository that has a hit.
-Do not merge it.
-Merging one of those repositories runs `pulumi up --yes`.
-That pull request's CI does not run `pulumi preview`.
-`pulumi/domain-infra/besom` is inside the pulumi repository.
-`pulumi/settings.gradle` does not `include` that sample.
-The only besom exception is a line for `org.podval.tools.pulumi` inside the pulumi repository.
-The search already skips the library repository, so a pulumi release does not edit that line and does not edit any other file under `besom`.
-Do not change it in the release commit.
-The release commit does not change a consumer's pin.
-A pin pull request in any other repository still changes every same-line hit, including under `besom`.
-A podval-gradle release changes `id 'org.podval.conventions.settings' version '0.6.0'` in `pulumi/domain-infra/besom/settings.gradle` and the same line in `pulumi/settings.gradle`.
-
-Naming the consumers is not the end.
-For each other repository whose post-pull default branch still has a hit, set this version on every such line.
-If the line is already this version, skip it.
-If every hit in that repository is already this version, do not open a pull request.
-That is the duplicate guard.
-An open pull request that already sets this version is a second reason not to open another.
-It is not what protects xml `0.10.0`.
-Those two pull requests are merged, and `origin` already has `0.10.0`.
-If that consumer has `## [Unreleased]` in `CHANGELOG.md`, add one bullet `Pin <rootProject.name> x.y.z.` under it.
-Do not change the consumer's own version.
-`<rootProject.name>` is `settings.gradle` `rootProject.name` of the library being released, not each artifact id.
-One subject covers every line the pull request changes.
-The commit subject is exactly `- chore: pin <rootProject.name> x.y.z;`.
-For xml, `rootProject.name` is `org.podval.xml`, so the subject is `- chore: pin org.podval.xml 0.10.0;`.
-For site-publisher it is `site-publisher`, and that one subject covers both `org.podval.tools.publisher` and `org.podval.tools.site-publisher`.
-For podval-gradle it is `org.podval.conventions`, and that one subject covers the three plugin ids.
-The branch is `pin-<rootProject.name>-x.y.z` in that consumer repository only.
-The same branch name in two consumer repositories is fine.
-Do not create that branch in the library repository.
-This is not one includeBuild change, so it is not one shared feature branch across the library and the consumers.
-Open a pull request in that consumer.
-The pull request title is the commit subject.
-Do not merge it.
-Do not push that repository's `master`.
+The release does not search `/agent/repos`, does not open a pin pull request, and does not dispatch the weekly job.
