@@ -1,11 +1,15 @@
 # Reusable dependency-update check for a repository that applies
 # org.podval.conventions.settings (the root dependencyUpdates task and its rejectVersionIf).
 #
-# Alert: one issue titled "Dependency updates available".
+# Alert: one issue titled "Dependency updates available", and at most one pull request
+# on branch dependency-updates.
 #   - a dependency update, or a current-channel Gradle update → create or update that issue
-#   - neither → close the open issue if present
+#     and open or update that pull request
+#   - neither → close the open issue and that pull request if present
+# The job does not merge and does not push master.
 # A Gradle release candidate alone does not open the issue. The full report is still
 # in the issue body when the issue is open.
+# This workflow does not receive publish secrets.
 #
 # Caller (another repository). Pin the peeled commit of annotated tag vX.Y.Z.
 # Put `# vX.Y.Z` on that line. Copy the SHA from that version's changelog.
@@ -17,10 +21,15 @@
 #       - cron: "0 12 * * 1"
 #     workflow_dispatch:
 #   permissions:
-#     contents: read
+#     contents: write
+#     pull-requests: write
 #     issues: write
 #   jobs:
 #     dependency-updates:
+#       permissions:
+#         contents: write
+#         pull-requests: write
+#         issues: write
 #       uses: dubinsky/podval-gradle/.github/workflows/dependency-updates.yml@d87081680f0f44cfe2b915d227af9275f6c197a5 # v0.6.0
 #
 # This repository's caller is dependency-updates-check.yml, which uses the relative path.
@@ -31,7 +40,8 @@ on:
   workflow_call:
 
 permissions:
-  contents: read
+  contents: write
+  pull-requests: write
   issues: write
 
 concurrency:
@@ -42,9 +52,35 @@ jobs:
   dependency-updates:
     name: Check for dependency updates
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - name: Check out the code
         uses: actions/checkout@v6
+        with:
+          ref: master
+          persist-credentials: true
+
+      - name: Check out the called workflow
+        env:
+          SHA: ${{ job.workflow_sha }}
+        run: |
+          set -euo pipefail
+          tool="$RUNNER_TEMP/podval-gradle-workflow"
+          rm -rf "$tool"
+          git init "$tool"
+          git -C "$tool" remote add origin https://github.com/dubinsky/podval-gradle.git
+          if ! git -C "$tool" fetch --depth 1 origin "$SHA"; then
+            echo "::error::tool checkout fetch failed"
+            exit 1
+          fi
+          if ! git -C "$tool" checkout --detach FETCH_HEAD; then
+            echo "::error::tool checkout failed"
+            exit 1
+          fi
+          if [[ "$(git -C "$tool" rev-parse HEAD)" != "$SHA" ]]; then
+            echo "::error::tool checkout is not job.workflow_sha"
+            exit 1
+          fi
 
       - name: Set up Java (Temurin 25)
         uses: actions/setup-java@v5
@@ -58,119 +94,100 @@ jobs:
       - name: Run dependencyUpdates
         run: ./gradlew dependencyUpdates --output-formatter=json,plain
 
-      - name: Parse report and notify via Issue
+      - name: Apply updates and open a pull request
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          ISSUE_TITLE: Dependency updates available
+          GIT_TERMINAL_PROMPT: "0"
           REPORT_TXT: build/dependencyUpdates/report.txt
           REPORT_JSON: build/dependencyUpdates/report.json
         run: |
           set -euo pipefail
+          tool="$RUNNER_TEMP/podval-gradle-workflow"
+          script="$tool/.github/workflows/dependency_updates.py"
+          result="$RUNNER_TEMP/edit.json"
 
           if [[ ! -f "$REPORT_JSON" ]]; then
             echo "::error::Missing $REPORT_JSON"
             exit 1
           fi
 
-          OUTDATED="$(python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); print(r.get("outdated",{}).get("count",0))' "$REPORT_JSON")"
-          GRADLE_UPDATE="$(python3 -c 'import json,sys; c=json.load(open(sys.argv[1])).get("gradle",{}).get("current",{}); print("true" if c.get("isUpdateAvailable") else "false")' "$REPORT_JSON")"
-          GRADLE_FAILURE="$(python3 -c 'import json,sys; c=json.load(open(sys.argv[1])).get("gradle",{}).get("current",{}); print("true" if c.get("isFailure") else "false")' "$REPORT_JSON")"
-          GRADLE_VERSION="$(python3 -c 'import json,sys; c=json.load(open(sys.argv[1])).get("gradle",{}).get("current",{}); print(c.get("version") or "")' "$REPORT_JSON")"
-          GRADLE_REASON="$(python3 -c 'import json,sys; c=json.load(open(sys.argv[1])).get("gradle",{}).get("current",{}); print(c.get("reason") or "")' "$REPORT_JSON")"
-          PIN_VERSION="$(python3 - "$REPORT_JSON" <<'PY'
-          import json, re, sys
-          report = json.load(open(sys.argv[1]))
-          rows = (report.get("outdated") or {}).get("dependencies") or []
-          wanted = {
-              ("org.podval.conventions.settings", "org.podval.conventions.settings.gradle.plugin"),
-              ("org.podval.conventions", "org.podval.conventions.gradle.plugin"),
-              ("org.podval.conventions.publish", "org.podval.conventions.publish.gradle.plugin"),
-              ("org.podval.conventions", "org.podval.conventions"),
-          }
-          settings_key = ("org.podval.conventions.settings", "org.podval.conventions.settings.gradle.plugin")
-          version_re = re.compile(r"^[0-9]+(\.[0-9]+)+$")
+          python3 "$script" edit \
+            --root "$GITHUB_WORKSPACE" \
+            --report "$REPORT_JSON" \
+            --repository "$GITHUB_REPOSITORY" \
+            --result "$result"
 
-          def chosen(row):
-              available = row.get("available") or {}
-              for field in ("release", "milestone"):
-                  value = available.get(field)
-                  if isinstance(value, str) and version_re.fullmatch(value):
-                      return value
-              return None
+          outcome="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["outcome"])' "$result")"
+          needs_wv="$(python3 -c 'import json,sys; print("true" if json.load(open(sys.argv[1]))["needs_write_versions"] else "false")' "$result")"
+          gradle_to="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["gradle_to"])' "$result")"
 
-          found = []
-          for row in rows:
-              key = (row.get("group"), row.get("name"))
-              if key not in wanted:
-                  continue
-              version = chosen(row)
-              if version:
-                  found.append((key, version))
-              else:
-                  print("::warning::outdated org.podval.conventions coordinate has no dotted-numeric release or milestone", file=sys.stderr)
-          version = next((value for key, value in found if key == settings_key), None)
-          if version is None and found:
-              version = found[0][1]
-          if version is not None:
-              others = sorted({value for key, value in found if value != version})
-              if others:
-                  print("::warning::workflow pin sentence keeps %s; also saw %s" % (version, ", ".join(others)), file=sys.stderr)
-          print(version or "")
-          PY
-          )"
-
-          echo "outdated.count=$OUTDATED gradle.current.update=$GRADLE_UPDATE version=${GRADLE_VERSION} workflow-pin-sentence=${PIN_VERSION:+v${PIN_VERSION}}"
-          if [[ "$GRADLE_FAILURE" == "true" ]]; then
-            echo "::warning::Gradle current-channel check failed: ${GRADLE_REASON}"
+          if [[ "$outcome" == "clean" ]]; then
+            python3 "$script" close-clean \
+              --root "$GITHUB_WORKSPACE" \
+              --result "$result" \
+              --report-txt "$REPORT_TXT" \
+              --report-json "$REPORT_JSON"
+            exit 0
           fi
 
-          EXISTING="$(gh issue list --state open --limit 50 --json number,title \
-            --jq ".[] | select(.title == \"${ISSUE_TITLE}\") | .number" | head -n1 || true)"
-
-          if [[ "$OUTDATED" -gt 0 || "$GRADLE_UPDATE" == "true" ]]; then
-            if [[ "$GRADLE_UPDATE" == "true" ]]; then
-              GRADLE_LINE="Gradle current channel: **${GRADLE_VERSION}** is available."
-            else
-              GRADLE_LINE="Gradle current channel: no update."
+          if [[ "$needs_wv" == "true" && -f src/main/scala/org/podval/tools/backend/VersionsWriter.scala ]]; then
+            tasks_out="$RUNNER_TEMP/gradle-tasks.txt"
+            if ! ./gradlew tasks --all --console=plain >"$tasks_out"; then
+              python3 "$script" fail \
+                --root "$GITHUB_WORKSPACE" \
+                --result "$result" \
+                --report-txt "$REPORT_TXT" \
+                --report-json "$REPORT_JSON" \
+                --message "writeVersions failed"
+              exit 1
             fi
-            BODY_FILE="$(mktemp)"
-            {
-              echo "Automated report from [\`dependencyUpdates\`](https://github.com/ben-manes/gradle-versions-plugin)."
-              echo
-              echo "Outdated dependencies: **${OUTDATED}**"
-              echo
-              if [[ -n "$PIN_VERSION" ]]; then
-                echo "The workflow pin is the commit of tag \`v${PIN_VERSION}\` on \`dubinsky/podval-gradle\`."
-                echo
+            if grep -E '^writeVersions( |$)' "$tasks_out" >/dev/null; then
+              git status --porcelain > "$RUNNER_TEMP/status-before.txt"
+              if ! ./gradlew writeVersions; then
+                python3 "$script" fail \
+                  --root "$GITHUB_WORKSPACE" \
+                  --result "$result" \
+                  --report-txt "$REPORT_TXT" \
+                  --report-json "$REPORT_JSON" \
+                  --message "writeVersions failed"
+                exit 1
               fi
-              echo "$GRADLE_LINE"
-              echo
-              echo "<details><summary>Full report</summary>"
-              echo
-              echo '```'
-              if [[ -f "$REPORT_TXT" ]]; then
-                cat "$REPORT_TXT"
-              else
-                python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1])), indent=2))' "$REPORT_JSON"
+              if ! ./gradlew test --tests org.podval.tools.backend.VersionsWriterTest; then
+                python3 "$script" fail \
+                  --root "$GITHUB_WORKSPACE" \
+                  --result "$result" \
+                  --report-txt "$REPORT_TXT" \
+                  --report-json "$REPORT_JSON" \
+                  --message "dirty generated file"
+                exit 1
               fi
-              echo '```'
-              echo
-              echo "</details>"
-              echo
-              echo "_Updated on each run while a dependency update or a current-channel Gradle update remains. Closed when neither remains. A Gradle release candidate alone does not keep this issue open._"
-            } > "$BODY_FILE"
-
-            if [[ -n "${EXISTING}" ]]; then
-              echo "Updating open issue #${EXISTING}"
-              gh issue edit "$EXISTING" --body-file "$BODY_FILE"
+              if ! python3 "$script" check-generated \
+                --root "$GITHUB_WORKSPACE" \
+                --before "$RUNNER_TEMP/status-before.txt" \
+                --result "$result" \
+                --report-txt "$REPORT_TXT" \
+                --report-json "$REPORT_JSON"; then
+                exit 1
+              fi
             else
-              echo "Creating issue: ${ISSUE_TITLE}"
-              gh issue create --title "$ISSUE_TITLE" --body-file "$BODY_FILE"
-            fi
-          else
-            echo "No dependency or current-channel Gradle updates."
-            if [[ -n "${EXISTING}" ]]; then
-              echo "Closing issue #${EXISTING}"
-              gh issue close "$EXISTING" --comment "No dependency or current-channel Gradle updates on the latest run. Closing automatically."
+              echo "::warning::writeVersions task is absent; not running it"
             fi
           fi
+
+          if [[ -n "$gradle_to" ]]; then
+            if ! ./gradlew wrapper --gradle-version "$gradle_to"; then
+              python3 "$script" fail \
+                --root "$GITHUB_WORKSPACE" \
+                --result "$result" \
+                --report-txt "$REPORT_TXT" \
+                --report-json "$REPORT_JSON" \
+                --message "gradle wrapper failed"
+              exit 1
+            fi
+          fi
+
+          python3 "$script" ship \
+            --root "$GITHUB_WORKSPACE" \
+            --result "$result" \
+            --report-txt "$REPORT_TXT" \
+            --report-json "$REPORT_JSON"
