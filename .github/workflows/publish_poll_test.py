@@ -234,6 +234,11 @@ class TaskListTest(unittest.TestCase):
                 "publish - Publishes all publications produced by this project.",
                 "nmcpPublishDeployment - Publishes the deployment.",
                 "generatePomFileForIgnoredPublication",
+                "publisher:generatePomFileForLibraryPublication - Generates the Maven POM file for publication 'library'.",
+                "publisher:generatePomFileForLibraryPublication - Generates the Maven POM file for publication 'library'.",
+                "plugin:generatePomFileForLibraryPublication - Generates the Maven POM file for publication 'library'.",
+                "publisher:publish - Publishes all publications produced by this project.",
+                "publisher:generatePomFileForIgnoredPublication",
                 "generatePomFileForPluginMavenPublication - Generates the Maven POM file for publication 'pluginMaven'.",
             ]
         )
@@ -241,6 +246,8 @@ class TaskListTest(unittest.TestCase):
             poll.publication_tasks(text),
             [
                 "generatePomFileForMavenPublication",
+                "publisher:generatePomFileForLibraryPublication",
+                "plugin:generatePomFileForLibraryPublication",
                 "generatePomFileForPluginMavenPublication",
             ],
         )
@@ -249,6 +256,7 @@ class TaskListTest(unittest.TestCase):
         args = poll.pom_gradle_args(
             [
                 "generatePomFileForMavenPublication",
+                "publisher:generatePomFileForLibraryPublication",
                 "generatePomFileForPluginMavenPublication",
             ]
         )
@@ -258,6 +266,7 @@ class TaskListTest(unittest.TestCase):
                 "--no-configuration-cache",
                 "--console=plain",
                 "generatePomFileForMavenPublication",
+                "publisher:generatePomFileForLibraryPublication",
                 "generatePomFileForPluginMavenPublication",
             ],
         )
@@ -270,6 +279,8 @@ class TaskListTest(unittest.TestCase):
         )
         with self.assertRaises(poll.PollFailure):
             poll.pom_gradle_args([])
+        with self.assertRaises(poll.PollFailure):
+            poll.pom_gradle_args(["publisher:publish"])
 
     def test_curl_does_not_follow_redirects(self):
         command = poll.curl_command(

@@ -73,7 +73,9 @@ def publication_tasks(text: str) -> list[str]:
 
 
 def _is_pom_task(token: str) -> bool:
-    return token.startswith("generatePomFileFor") and token.endswith("Publication")
+    # Gradle 9 prints a subproject task as project:name. Match the name, pass the token.
+    name = token.rsplit(":", 1)[-1]
+    return name.startswith("generatePomFileFor") and name.endswith("Publication")
 
 
 def tasks_gradle_args() -> list[str]:
@@ -134,10 +136,6 @@ def read_coordinates(path: Path) -> tuple[str, str, str]:
     )
 
 
-def _relative(path: Path, root: Path) -> str:
-    return path.relative_to(root).as_posix()
-
-
 def maven_url(action: str, group: str, artifact: str, version: str) -> str:
     base = HOSTS[action]
     group_path = group.replace(".", "/")
@@ -155,7 +153,7 @@ def urls_for(root: Path, action: str, tag: str) -> list[str]:
     urls: list[str] = []
     for path in poms:
         group, artifact, pom_version = read_coordinates(path)
-        label = _relative(path, root)
+        label = path.relative_to(root).as_posix()
         if not group or not artifact or not pom_version:
             raise PollFailure(
                 f"{label} is missing groupId, artifactId, or version; refusing before any GET"
@@ -177,10 +175,6 @@ def append_summary(lines: list[str]) -> None:
         handle.write("\n")
 
 
-def _status_of(fetch, url: str) -> str:
-    return str(fetch(url)).strip() or "000"
-
-
 def poll_urls(urls: list[str], fetch, sleep, summary=None, log=None) -> None:
     if not urls:
         raise PollFailure("no correct POM URLs; refusing before any GET")
@@ -189,7 +183,7 @@ def poll_urls(urls: list[str], fetch, sleep, summary=None, log=None) -> None:
     last: dict[str, str] = {}
     for round_index in range(1, ROUNDS + 1):
         for url in urls:
-            last[url] = _status_of(fetch, url)
+            last[url] = str(fetch(url)).strip() or "000"
         emit(f"round {round_index} " + " ".join(f"{url} {last[url]}" for url in urls))
         if all(code == "200" for code in last.values()):
             write([f"{url} {last[url]}" for url in urls])
@@ -201,9 +195,9 @@ def poll_urls(urls: list[str], fetch, sleep, summary=None, log=None) -> None:
         sleep(SLEEP_SECONDS)
 
 
-def poll_publications(root: Path, action: str, tag: str, fetch, sleep, summary=None) -> None:
+def poll_publications(root: Path, action: str, tag: str, fetch, sleep) -> None:
     urls = urls_for(root, action, tag)
-    poll_urls(urls, fetch, sleep, summary)
+    poll_urls(urls, fetch, sleep)
 
 
 def run_gradle(root: Path, args: list[str], capture: bool) -> str:
@@ -231,11 +225,11 @@ def generate_poms(root: Path) -> None:
     run_gradle(root, pom_gradle_args(tasks), capture=False)
 
 
-def run(root: Path, action: str, tag: str, fetch=curl_status, sleep=time.sleep) -> None:
+def run(root: Path, action: str, tag: str) -> None:
     if action not in HOSTS:
         raise PollFailure(f"action {action} does not poll")
     generate_poms(root)
-    poll_publications(root, action, tag, fetch, sleep)
+    poll_publications(root, action, tag, curl_status, time.sleep)
 
 
 def main(argv: list[str] | None = None) -> int:
