@@ -150,7 +150,7 @@ jobs:
     needs: guard
     if: github.ref == 'refs/heads/master' && (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_run')
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: ${{ (inputs.action == 'publish' || inputs.action == 'portal') && 180 || 30 }}
     environment: publish
     outputs:
       deployment_id: ${{ steps.upload.outputs.deployment_id }}
@@ -320,11 +320,7 @@ jobs:
             exit 1
           fi
           ./gradlew --no-configuration-cache --console=plain nmcpPublishDeployment "-PnmcpDeploymentId=${NMCP_DEPLOYMENT_ID}"
-          {
-            echo "Published Central deployment id: \`${NMCP_DEPLOYMENT_ID}\`"
-            echo
-            echo "The version is on its way to Maven Central. repo1 is the check that it is downloadable."
-          } >> "$GITHUB_STEP_SUMMARY"
+          echo "Published Central deployment id: \`${NMCP_DEPLOYMENT_ID}\`" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publish to the Plugin Portal
         if: inputs.action == 'portal'
@@ -346,3 +342,34 @@ jobs:
           {
             echo "Plugin Portal publishPlugins finished for \`${TAG}\`."
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # The caller checkout is the tag being published. It does not contain this script.
+      # job.workflow_sha is the reusable workflow. github.workflow_sha is the caller.
+      - name: Poll published POMs
+        if: inputs.action == 'publish' || inputs.action == 'portal'
+        env:
+          TAG: ${{ inputs.tag }}
+          ACTION: ${{ inputs.action }}
+          SHA: ${{ job.workflow_sha }}
+        run: |
+          set -euo pipefail
+          tool="$RUNNER_TEMP/podval-gradle-workflow"
+          rm -rf "$tool"
+          git init "$tool"
+          git -C "$tool" remote add origin https://github.com/dubinsky/podval-gradle.git
+          if ! git -C "$tool" fetch --depth 1 origin "$SHA"; then
+            echo "::error::tool checkout fetch failed"
+            exit 1
+          fi
+          if ! git -C "$tool" checkout --detach FETCH_HEAD; then
+            echo "::error::tool checkout failed"
+            exit 1
+          fi
+          if [[ "$(git -C "$tool" rev-parse HEAD)" != "$SHA" ]]; then
+            echo "::error::tool checkout is not job.workflow_sha"
+            exit 1
+          fi
+          python3 "$tool/.github/workflows/publish_poll.py" \
+            --root "$GITHUB_WORKSPACE" \
+            --action "$ACTION" \
+            --tag "$TAG"
