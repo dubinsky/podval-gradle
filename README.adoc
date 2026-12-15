@@ -279,16 +279,14 @@ Copy the lines you call.
 Do not invent a SHA.
 Do not copy the SHA of a later commit that only edited the changelog.
 
-Until that changelog block exists, the only release pin that matches the file people already run is dependency-updates
-at `v0.6.0`.
-`publish-library.yaml` is not in tag `v0.6.0`.
-The `composite-checkout` tree in tag `v0.6.0` is older than the action current callers run.
-Neither of those is pinned to `v0.6.0`.
-The next changelog entry is the first one that lists all three.
+----
+uses: dubinsky/podval-gradle/.github/workflows/publish-library.yaml@0fc3eeb397f3a1e9b14e6e9d910cd5a9609b4140 # v0.7.0
+uses: dubinsky/podval-gradle/.github/workflows/dependency-updates.yml@0fc3eeb397f3a1e9b14e6e9d910cd5a9609b4140 # v0.7.0
+uses: dubinsky/podval-gradle/.github/actions/composite-checkout@0fc3eeb397f3a1e9b14e6e9d910cd5a9609b4140 # v0.7.0
+----
 
-----
-uses: dubinsky/podval-gradle/.github/workflows/dependency-updates.yml@d87081680f0f44cfe2b915d227af9275f6c197a5 # v0.6.0
-----
+The comment is valid only when the SHA is `v0.7.0^{}`.
+The README inside the tag still shows the previous pin, so copy from `master`, not from `git checkout v0.7.0`.
 
 The shape of those three lines, before the release SHA is known:
 
@@ -318,7 +316,7 @@ jobs:
       contents: write
       pull-requests: write
       issues: write
-    uses: dubinsky/podval-gradle/.github/workflows/dependency-updates.yml@d87081680f0f44cfe2b915d227af9275f6c197a5 # v0.6.0
+    uses: dubinsky/podval-gradle/.github/workflows/dependency-updates.yml@0fc3eeb397f3a1e9b14e6e9d910cd5a9609b4140 # v0.7.0
 ----
 
 Add `.github/dependabot.yml` only after every `dubinsky/podval-gradle` `uses:` line in that repository is already a

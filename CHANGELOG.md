@@ -26,6 +26,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
   The path root is no longer limited to `Podval`, `OpenTorah`, and `CognoMath`.
   Commit `439c9f9`.
 
+Workflow pins for tag `v0.7.0`.
+The commit is `v0.7.0^{}` = `0fc3eeb397f3a1e9b14e6e9d910cd5a9609b4140`.
+
+```yaml
+uses: dubinsky/podval-gradle/.github/workflows/publish-library.yaml@0fc3eeb397f3a1e9b14e6e9d910cd5a9609b4140 # v0.7.0
+uses: dubinsky/podval-gradle/.github/workflows/dependency-updates.yml@0fc3eeb397f3a1e9b14e6e9d910cd5a9609b4140 # v0.7.0
+uses: dubinsky/podval-gradle/.github/actions/composite-checkout@0fc3eeb397f3a1e9b14e6e9d910cd5a9609b4140 # v0.7.0
+```
+
 ## [0.6.0] - 2026-12-09
 - `org.podval.conventions.settings` reads `.podval/composites.yml` from the settings directory and `includeBuild`s
   present library checkouts.
