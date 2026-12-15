@@ -1,0 +1,311 @@
+= Closure development
+:toc:
+:toclevels: 2
+
+Procedures the agent executes are in the file that procedure names.
+This manual points at that file.
+Someone who only applies the published plugins uses the README, not this manual.
+
+== What this repository is
+
+This repository is the conventions plugin, the composite checkout, and this procedure.
+The composite checkout is `.cursor/environment.json` and `bin/cloud-install`.
+Maven coordinates and workflow pins are the README's subject, not this manual's.
+
+== The paragraph and the two injection sites
+
+The harness injects one paragraph.
+It does not inject `docs/bootstrap.md`.
+The paragraph does not change when the rules change.
+It has no title, no date, and no version.
+Pretty-print does not touch the two injected copies.
+They stay one physical paragraph, even past column 120.
+This listing is the copy a person pastes.
+The two injected copies are not this file.
+
+----
+Before any git or Gradle command, read `docs/bootstrap.md` from the podval-gradle checkout when the workspace has it, otherwise read that file from master of https://github.com/dubinsky/podval-gradle, and follow it. A compaction summary is not that file. If this conversation does not contain a read of it from after the last compaction, read it again before any git or Gradle command.
+----
+
+The two injection sites are Customize → Rules, and `~/.grok/rules/account-rules.md`.
+No `AGENTS.md` receives the paragraph.
+Existing `AGENTS.md` files stay as they are, including each repository's own gate.
+`docs/bootstrap.md` still tells the agent to read that existing file.
+
+Customize → Rules is the account paste.
+Cloud Agents apply those user rules to Leonid's sessions in every repository.
+A dashboard start and a GitHub `@Build` start are both his Cloud Agent, so both receive the paste.
+The 7 December 2026 rename to `@Build` did not skip user rules and did not add `env=` on GitHub.
+The paste is the three sentences, one physical paragraph, and nothing else.
+Cloud agents, Grok Web, and the desktop GUI read this box.
+The desktop TUI does not.
+An outside person pastes the same paragraph into their own Customize → Rules.
+
+`~/.grok/rules/account-rules.md` is tracked by yadm as a real file, mode `100644`.
+The desktop TUI does not read the paste.
+It reads this file.
+The desktop GUI injects every file in `~/.grok/rules/` and also reads the paste.
+The file's entire body is that same paragraph, and nothing else.
+The historical filename stays so the yadm path does not move.
+The body is not a copy of `docs/rules/`.
+
+Those two copies are the injection.
+They stay byte-identical.
+The desktop GUI can see the paragraph twice, from yadm and from the paste.
+The bytes match, so it is one instruction.
+One read of `docs/bootstrap.md` after the last compaction satisfies every injected copy.
+
+The sixteen repositories below are the closure and the checkouts in the saved environment `Podval+OpenTorah+CognoMath`.
+`homelab` stays outside that environment.
+These repositories do not receive the paragraph.
+
+[cols="1,2,2",options="header"]
+|===
+|Group |Checkout |GitHub
+
+|Podval
+|`~/Podval/podval-gradle`
+|`dubinsky/podval-gradle`
+
+|Podval
+|`~/Podval/xml`
+|`dubinsky/xml`
+
+|Podval
+|`~/Podval/site-publisher`
+|`dubinsky/site-publisher`
+
+|Podval
+|`~/Podval/scalajs-gradle`
+|`dubinsky/scalajs-gradle`
+
+|Podval
+|`~/Podval/pulumi`
+|`dubinsky/pulumi`
+
+|Podval
+|`~/Podval/cross-compile-example`
+|`dubinsky/cross-compile-example`
+
+|Podval
+|`~/Podval/gphoto-sync`
+|`dubinsky/gphoto-sync`
+
+|Podval
+|`~/Podval/dub.podval.org`
+|`dubinsky/dubinsky`
+
+|Podval
+|`~/Podval/www.podval.org`
+|`dubinsky/www.podval.org`
+
+|Podval
+|`~/Podval/infra`
+|`dubinsky/podval-infra`
+
+|OpenTorah
+|`~/OpenTorah/opentorah.org`
+|`opentorah/opentorah`
+
+|OpenTorah
+|`~/OpenTorah/alter-rebbe.org`
+|`opentorah/alter-rebbe.org`
+
+|OpenTorah
+|`~/OpenTorah/chumashquestions.org`
+|`opentorah/chumashquestions.org`
+
+|OpenTorah
+|`~/OpenTorah/infra`
+|`opentorah/infra`
+
+|CognoMath
+|`~/CognoMath/mathworlds-site`
+|`cognomath/mathworlds-site`
+
+|CognoMath
+|`~/CognoMath/infra`
+|`cognomath/infra`
+|===
+
+== Why this layout
+
+There is one procedure.
+The rejected layouts below are not a second one.
+
+Keeping the rule bodies in the paste and in yadm was rejected.
+The paste is one account-wide box, injected into every session.
+Every change is a manual edit a cloud agent cannot make.
+Pasting the release skill injects it into sessions that are not a release.
+The desktop GUI would load the body from the file and from the paste.
+The paragraph is stable.
+The file it names is not.
+
+Putting the files in `~/.grok` and symlinking the checkout was rejected.
+yadm stores real files, mode `100644`.
+A symlink updates the pointer on `yadm pull` and leaves the text where it was.
+The laptop and the desktop would not share the text.
+GNU Stow's symlink layout was rejected for the same reason.
+`extra_rule_dirs` was rejected with that idea.
+Cloud agents do not read `~/.grok`.
+
+Committing the rules as `.grok/rules` or `.cursor/rules/*.mdc` inside this repository was rejected.
+Repository `.grok/rules` auto-loads only when the session's repository is this one, only the Terminal UI loads it, and
+only for the repository the session started in.
+`.cursor/rules/*.mdc` is what the Agents Window and cloud agents auto-load, which would put the release skill and the
+review text on every session in this repository and on no session that started in another repository.
+Those texts are read only for their operation.
+Cloud Agents apply Customize → Rules in every repository.
+`AGENTS.md` stays each repository's own gate.
+
+Leaving the notes in the vault and pointing `AGENTS.md` at them was rejected.
+The vault is not one of the sixteen clones in every session.
+A one-repository cloud agent does not have it.
+An `AGENTS.md` link to a vault path does not load that file.
+An outside person does not have this Obsidian vault.
+This manual is that person's document.
+
+An extra directory `docs/closure/` was rejected.
+This repository is already the conventions plugin and the composite checkout.
+Another segment would imply a second component.
+The files sit directly under `docs/`.
+
+== Platform limits
+
+Compaction does not keep a fetched file.
+`preCompact`'s reply is ignored.
+The harness does not load a GitHub URL or a file outside the clones.
+Agents Window and cloud agents do not load `.grok/rules`.
+The Terminal UI loads repository `.grok/rules` only for the repository the session started in.
+
+As of 7 December 2026 the mention is `@Build` on Slack, Linear, and GitHub.
+Some Grok Build doc pages still show `@cursor` (My Machines, pools).
+This manual says `@Build`.
+A GitHub `@Build` comment cannot pass `env=` and does not select the sixteen-repo environment by name.
+Slack and Teams can: `@Build env=Podval+OpenTorah+CognoMath`.
+There is no `@bot` on a GitHub issue.
+A GitHub routine cannot be filtered to a word in a comment.
+
+A one-repository cloud session has no siblings, includeBuild does not run, and the pins win.
+A private repository that was not cloned is not readable.
+
+== The prompts
+
+The person types one of these four strings and does not add a stop sentence.
+The person does not add "and open the pull request".
+Each row is in `docs/bootstrap.md`.
+
+`Plan <task>.` reads the rules and the repository `AGENTS.md`, does not read `docs/review.md` or the release skill, and
+stops when the plan is written.
+
+`Implement <task>.` reads `docs/review.md`, does not read the release skill, and stops as that file says.
+
+`Release <repository>'s next version.` reads `docs/skills/release/SKILL.md`, does not read `docs/review.md`, and stops
+as the skill says.
+
+`Continue the release of <repository> <x.y.z>.` reads the release skill from the GitHub section's post-approval check,
+does not read `docs/review.md`, and stops as that section says.
+That row stays.
+Its lifetime is the section "What a workflow pin does".
+
+== Dashboard path
+
+This path is documented and must keep working.
+It does not depend on the Bot.
+In the Cloud Agents dashboard, open `Podval+OpenTorah+CognoMath`, open Builds, and start an agent from a Build.
+That start has the sixteen checkouts and the account paste.
+It does not get a per-run brief from the Bot.
+
+== With the Bot and without it
+
+The Bot is optional.
+Its procedure is `docs/bot.md`.
+It starts the agent from chat and names the environment, sends the continuation while that prompt exists, and opens a
+docs pull request for a shared rule.
+Without the Bot, the person does those starts from the dashboard, from Slack or Teams with
+`@Build env=Podval+OpenTorah+CognoMath`, or accepts that a GitHub `@Build` comment cannot name the environment.
+Approving `publish` stays the person either way.
+
+== Desktop and laptop update
+
+The update is `git pull` in `~/Podval/podval-gradle`.
+The next session reads the new file because of the paragraph.
+The body is not copied into yadm and not pasted.
+The laptop needs the checkout at the same path and the same pull.
+When the checkout is absent, the agent's fetch of `master` is the fallback, and that fetch is the agent's tool call.
+The agent does not `git pull` over a present checkout.
+A cloud start with staleness threshold 0 has already pulled the default branch.
+
+== This machine, and an outside person
+
+The saved environment name, `bin/cloud-install`, and the desktop key files are what this machine already has.
+An outside person creates their own multi-repo environment, pastes the same paragraph into their own Customize → Rules,
+and uses the same prompts.
+Their environment name is theirs.
+`Podval+OpenTorah+CognoMath` is the name on this machine.
+They do not receive `~/Podval/Keys`, the Cursor API key, or `bin` scripts that read those files.
+Plugin consumers stop at the README.
+
+The steps to recreate the environment:
+
+. Select the sixteen repositories in the table in "The paragraph and the two injection sites".
+. Set *environment.json location* to `podval-gradle/.cursor/environment.json` (a new environment starts at None).
+. The file on `master` sets `install` to `/agent/repos/podval-gradle/bin/cloud-install`, which installs Temurin 25 and
+  runs `layout-composites`.
+. Turn *Update stale builds* on and set the staleness threshold to 0 (the product default is 24 hours).
+. Saving starts a Build.
+. The environment is ready only after that Build succeeds.
+. Until then, new agent VMs do not have the Temurin 25 that `bin/cloud-install` installs.
+
+== Desktop secrets
+
+direnv loads one group `.envrc` when you enter that directory.
+The file exports `ORG_GRADLE_PROJECT_mavenCentralUsername`, `ORG_GRADLE_PROJECT_mavenCentralPassword`,
+`ORG_GRADLE_PROJECT_signingKey`, and `ORG_GRADLE_PROJECT_signingPassword`.
+A Plugin Portal publish also exports `GRADLE_PUBLISH_KEY` and `GRADLE_PUBLISH_SECRET`.
+The secret files sit beside the repositories, not inside them.
+direnv is allowed once.
+A cloud release does not read `.envrc`.
+The GitHub environment `publish` holds those same names.
+This manual does not list this machine's filenames or the signing key id.
+Where those files are stays `notes/Programming/Keys.md`.
+This manual points at that note and does not restate its table.
+
+== Publish threat model
+
+Public logs are world-readable.
+The `publish` environment allows the default branch only.
+Approval hands the secrets to the job in the commit that was approved, and that job can print them.
+`prevent_self_review` is off because the only account that can approve is the account that starts the agent.
+The agent does not approve.
+A Bot GitHub connection that is not read-only can approve, so the routine must not.
+A fork pull request does not receive the secrets.
+A pull request opened as the owner is not a fork.
+The environment branch rule is what keeps `refs/pull/*/merge` away from the secrets.
+Upload is `USER_MANAGED` and is not a release.
+The poll runs after the publish action because the publish approval has not happened at upload.
+Where this machine's key files are stays `notes/Programming/Keys.md`.
+This manual points at that note and does not restate the table.
+
+== What a workflow pin does
+
+Callers pin `publish-library.yaml` to a peeled tag SHA.
+The poll does not run on a caller until that pin moves.
+GitHub loads the caller workflow from the default branch, and that workflow calls the pinned SHA, so merging a new
+`publish-library.yaml` to `master` does not change what a tag push runs.
+Do not dispatch another repository's workflow.
+The README section "Pinning the workflows and the action" is the pin shape.
+This manual does not restate it.
+
+The continuation prompt in `docs/bootstrap.md` and `docs/bot.md` stays until the pin above contains the poll for every
+caller, and until the consumer-pin tail of `docs/skills/release/SKILL.md` has been removed because the weekly job is
+then what opens those pull requests.
+That caller set is this repository's `publish-from-tag.yaml` and `publish.yaml`, the same two files in `xml`,
+`site-publisher`, `pulumi`, and `opentorah/opentorah`, and `scalajs-gradle`'s `publish-from-tag.yaml`, which is the
+portal job.
+Until both are true, a second agent is the only POM check, the first agent still stops at the `publish` environment wait
+and does not resume, and deleting the row would leave a release with neither an agent pin pull request nor a weekly-job
+pull request.
+If the poll is live and that tail is still the only opener, do not delete the row and do not delete the tail.
+This paragraph points at that pin.
+It does not restate the skill.

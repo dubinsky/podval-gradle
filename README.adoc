@@ -537,3 +537,9 @@ MathWorlds — a website composite for build logic.
 This repo is only Gradle conventions.
 Local path next to the other Podval Gradle projects so `includeBuild('../podval-gradle')` matches `../site-publisher` /
 `../xml`.
+
+== Closure development
+
+The procedure for developing the Podval, OpenTorah, and CognoMath repositories together is
+link:docs/manual.adoc[docs/manual.adoc].
+Applying the published plugins uses this README, not that manual.
