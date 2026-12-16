@@ -33,17 +33,103 @@ Do not send the continuation.
 That means do not start another agent turn.
 Do not approve.
 The person approves the `publish` environment.
-When this chat is still waiting on the agent it started, and that agent's last message is the approval sentence, say
-that same sentence to the person, including the link.
-That sentence says approval is needed on the `publish` environment and gives the Actions run URL.
-A failure, a skipped resolve, and a non-release agent are not that sentence.
-Do not relay those.
-The relay is a message to the person.
-It is the end of the turn this chat started.
-It is not a subscription.
-The Bot does not poll the run and does not approve.
-If this chat has already left that agent, it does not learn about the gate later.
-GitHub's email to the required reviewer remains the alert when the chat is closed.
+Saying the approval line does not approve.
+
+When the release agent this chat started has finished, and its last message names the tag `vx.y.z` and links to
+`publish-from-tag.yaml`, watch the caller run that tag push started.
+A release this chat did not start is outside the watch.
+A non-release agent is outside the watch.
+
+The caller run is the run of workflow file `publish-from-tag.yaml` whose event is `workflow_run`.
+The tag SHA selects the `publish-tag.yaml` run only.
+That run is the one whose actor login is reported when `resolve` is skipped.
+Do not treat a tag-SHA filter of the repository's runs as the caller.
+That filter selects `publish-tag.yaml`.
+The caller is the `publish-from-tag.yaml` run with event `workflow_run` whose head SHA is that tagged commit and
+which started after that Publish tag run completed.
+When several caller runs match, use the earliest one.
+The selection reads are public unauthenticated GETs of the newest runs of each workflow file.
+Send no token and no `Authorization` header.
+Do not use an authenticated GitHub connection for any read in this watch.
+
+```
+/repos/{owner}/{repo}/actions/workflows/publish-tag.yaml/runs
+/repos/{owner}/{repo}/actions/workflows/publish-from-tag.yaml/runs
+```
+
+Until the caller run id is known, repeat those reads.
+The gap is about one minute.
+`Publish tag` completes before `Publish from tag` exists.
+
+Once the run id is known, each pass GETs the run URL.
+It GETs the jobs URL when `status` is `waiting` or `completed`.
+The watch uses those two URLs.
+The actor login, when `resolve` is skipped, is that same run URL for the Publish tag run id.
+The gap stays about one minute.
+
+```
+/repos/{owner}/{repo}/actions/runs/{run_id}
+/repos/{owner}/{repo}/actions/runs/{run_id}/jobs
+```
+
+Do not GET `pending_deployments`.
+That endpoint requires authentication even on a public repository.
+Do not POST.
+Do not call the approval API.
+Do not pass a comment.
+Do not print a response body.
+Do not read `wait_timer`.
+Do not use `gh run watch`.
+
+After each run GET, read `status` and `conclusion`.
+The run object has no jobs.
+If that GET is not HTTP 200, wait the gap and GET the run again.
+If `status` is `queued`, `in_progress`, `requested`, or `pending`, wait the gap and GET the run again.
+If `status` is `waiting`, GET the jobs URL.
+If that jobs GET is not HTTP 200, do not say the approval line on this pass, wait the gap, and GET the run again.
+If that jobs GET is HTTP 200 and no job has `status` `waiting`, do not say the approval line, do not classify
+that pass as `guard` or as the concurrency queue, do not invent a second run id, wait the gap, and GET the run
+again.
+If that jobs GET is HTTP 200, each job whose `status` is `waiting` is a gate.
+The job name is the `name` that GET returned, such as `upload / Publish` or `publish / Publish`.
+A Central release reports `upload / Publish` and then `publish / Publish`.
+A Portal release reports its one waiting job.
+For each such job name, say the sentence once.
+While that job's `status` stays `waiting`, do not say the sentence again.
+After that job has left `waiting`, the next job whose `status` is `waiting` is the next gate.
+The sentence is a message to the person.
+GitHub's email to the required reviewer still goes out.
+
+```
+Approval is needed on the `publish` environment for `<job name>`: https://github.com/<owner>/<repo>/actions/runs/<run_id>.
+```
+
+That page has Review deployments.
+The URL uses that caller run id.
+Do not put a deployment id in that sentence.
+Do not print environment secrets.
+Do not stop the watch while `status` is `waiting`.
+
+If `status` is `completed`, stop the watch and read `conclusion`.
+One jobs GET names the jobs.
+If that jobs GET is not HTTP 200, report the run status, the conclusion, and the HTTP status, and do not say the
+approval line.
+If that jobs GET is HTTP 200 and `conclusion` is `failure`, `cancelled`, `timed_out`, or `startup_failure`, report
+that conclusion, the name of each job whose `conclusion` is one of those four, and the run URL.
+If that jobs GET is HTTP 200 and `conclusion` is `success` or `skipped` and job `resolve` has `conclusion`
+`skipped`, nothing was uploaded: report the actor login from the `publish-tag.yaml` run selected by the tag SHA,
+and do not say the approval line.
+That login is on a GET of `/repos/{owner}/{repo}/actions/runs/{run_id}` for that Publish tag run id.
+If that jobs GET is HTTP 200 and `conclusion` is `success` and job `resolve` does not have `conclusion` `skipped`,
+report success and the run URL.
+If that jobs GET is HTTP 200 and `conclusion` is `skipped` and job `resolve` does not have `conclusion` `skipped`,
+report the run status and the conclusion.
+If that jobs GET is HTTP 200 and `conclusion` is not `failure`, `cancelled`, `timed_out`, `startup_failure`,
+`success`, or `skipped`, report the run status and the conclusion.
+Do not start another agent turn after any of these messages.
+
+The jobs read is a status read.
+The poll in the pinned workflow is the POM check.
 
 When a session states a shared rule that both the desktop and a cloud agent must follow, open a pull request against the
 matching file under `grok/` in `dubinsky/podval-gradle`.
