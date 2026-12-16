@@ -143,6 +143,8 @@ The person does not add "and open the pull request".
 
 This path is documented and must keep working.
 It does not depend on the Bot.
+A release on that path prints the workflow link and ends.
+GitHub's email to the required reviewer and the Actions page are the alerts for each `publish` gate.
 In the Cloud Agents dashboard, open `closure`, open Builds, and start an agent from a Build.
 That start has the repositories checked out for that environment and the account paste.
 It does not get a per-run brief from the Bot.
@@ -155,11 +157,14 @@ It starts the agent from chat, names the environment, and opens a docs pull requ
 Without the Bot, the person does those starts from the dashboard, from Slack or Teams with `@Build env=closure`, or
 accepts that a GitHub `@Build` comment cannot name the environment.
 Approving `publish` stays the person either way.
-In the Cloud Agents dashboard, the agent's last message is the channel.
-When that message is the approval sentence, and the Bot is still waiting on that agent, the Bot says that same sentence.
-A failure, a skipped resolve, and any other agent are not relayed.
-If the Bot has already left that agent, the chat does not learn about the gate later.
-GitHub's email to the required reviewer remains the alert when the chat is closed.
+The release agent prints the link to the Publish from tag workflow and ends.
+`grok/bot.md` is the watch of that run: each `publish` gate, then the conclusion.
+The watch is an unauthenticated GET of the run and of its jobs, about once a minute.
+The Bot does not approve, and it does not start another agent turn.
+A release the Bot did not start is outside that watch.
+GitHub's email to the required reviewer and the Actions page are then the alerts for each gate.
+A cloud agent does not stay up across that approval.
+`Plan`, `Implement`, and `Release` stay the three prompts.
 
 == Desktop and laptop update
 
@@ -225,16 +230,21 @@ Public logs are world-readable.
 The `publish` environment allows the default branch only.
 Approval hands the secrets to the job in the commit that was approved, and that job can print them.
 `prevent_self_review` is off because the only account that can approve is the account that starts the agent.
-The agent does not approve.
-It may read the caller run until `status` is `waiting` or `completed`.
-A failed `conclusion` stops there, and so does a skipped `resolve`.
-Only `waiting` is followed by one read of pending deployments.
-That read is a status read.
-It must not approve that deployment, must not pass a comment to the approval API, and must not print the response.
+The agent does not approve and does not read the caller run.
+The Bot reads that run until `status` is `completed`.
+A job whose `status` is `waiting` is one gate.
+Those reads are unauthenticated GETs of `/repos/{owner}/{repo}/actions/runs/{run_id}` and
+`/repos/{owner}/{repo}/actions/runs/{run_id}/jobs` on a public repository.
+The gap is about one minute.
+The watch does not call `pending_deployments`.
+That endpoint requires authentication even on a public repository.
+The watch sends no token.
+It does not POST, does not pass a comment to the approval API, and does not print the response.
 It does not read `wait_timer`.
 The POST stays forbidden even when `current_user_can_approve` is true.
-A Bot GitHub connection that is not read-only can approve, so the routine must not.
-Relaying the approval line does not approve.
+A Bot GitHub connection that is not read-only can approve, so the watch does not use that connection.
+Saying the approval line does not approve.
+A failed `conclusion` ends the watch, and so does a skipped `resolve`.
 A fork pull request does not receive the secrets.
 A pull request opened as the owner is not a fork.
 The environment branch rule is what keeps `refs/pull/*/merge` away from the secrets.
