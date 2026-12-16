@@ -77,7 +77,7 @@ jobs:
             kind: build
             production: false
             playwright: false
-            build-command: ./gradlew check -x :docs:generateSite
+            build-command: ./gradlew --stacktrace check -x :docs:generateSite
           - id: opentorah-docs
             repository: opentorah/opentorah
             timeout: 120
@@ -146,12 +146,12 @@ jobs:
       - name: Check
         if: ${{ success() && (matrix.kind == 'build' || matrix.kind == 'pulumi') }}
         working-directory: ${{ steps.composites.outputs.working-directory || steps.composites-self.outputs.working-directory }}
-        run: ${{ matrix.build-command || './gradlew check' }}
+        run: ${{ matrix.build-command || './gradlew --stacktrace check' }}
 
       - name: Compile the sample
         if: ${{ success() && matrix.kind == 'pulumi' }}
         working-directory: ${{ steps.composites.outputs.working-directory || steps.composites-self.outputs.working-directory }}
-        run: ./gradlew -p domain-infra/besom compileScala
+        run: ./gradlew -p domain-infra/besom --stacktrace compileScala
 
       - name: Cache Playwright browsers
         if: ${{ success() && matrix.playwright }}
@@ -166,19 +166,19 @@ jobs:
         working-directory: ${{ steps.composites.outputs.working-directory || steps.composites-self.outputs.working-directory }}
         env:
           SITE_PUBLISHER_PRODUCTION: "true"
-        run: ./gradlew --no-daemon :docs:check
+        run: ./gradlew --no-daemon --stacktrace :docs:check
 
       - name: Generate site
         if: ${{ success() && (matrix.kind == 'site' || matrix.kind == 'chumash') && matrix.production }}
         working-directory: ${{ steps.composites.outputs.working-directory || steps.composites-self.outputs.working-directory }}
         env:
           SITE_PUBLISHER_PRODUCTION: "true"
-        run: ./gradlew --no-daemon check
+        run: ./gradlew --no-daemon --stacktrace check
 
       - name: Generate site
         if: ${{ success() && matrix.kind == 'site' && !matrix.production }}
         working-directory: ${{ steps.composites.outputs.working-directory || steps.composites-self.outputs.working-directory }}
-        run: ./gradlew --no-daemon check
+        run: ./gradlew --no-daemon --stacktrace check
 
       - name: Record checkout
         if: ${{ always() && !cancelled() }}
