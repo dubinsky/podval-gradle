@@ -76,14 +76,13 @@ If the `gitdir:` line or `commondir` cannot be read, the checkout does not count
 
 Look in this order:
 
-1. `~/Podval/podval-gradle`, if that directory's config, read as above, matches.
-2. `/agent/repos/podval-gradle`, if that directory's config, read as above, matches.
-3. Any other workspace checkout whose config, read as above, matches, including a one-repository session whose workspace
+1. `/agent/repos/podval-gradle`, if that directory's config, read as above, matches.
+2. Any other workspace checkout whose config, read as above, matches, including a one-repository session whose workspace
    root is this repository, a linked worktree, and a cloud directory Grok Build renamed.
-   Grok Build renames the two `infra` clones.
+   Grok Build renames a directory when two selected repositories share a name.
    It does not rename this one.
-   The config read still covers a renamed directory.
-4. Otherwise the raw `master` URL below.
+   The origin read still matches.
+3. Otherwise the raw `master` URL below.
 
 When that checkout is present, read the file from it.
 Do not fetch `master` over it.

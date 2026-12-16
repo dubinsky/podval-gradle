@@ -58,7 +58,18 @@ Keep the sentence that `master` is the page to copy.
 Do not add another `id 'org.podval.conventions…' version '…'` line.
 The plugin-id lines stay on the version the release commit set.
 
-Pretty-print `CHANGELOG.md` and `README.adoc` with `/home/dub/Podval/site-publisher/bin/pretty-print`.
+Pretty-print `CHANGELOG.md` and `README.adoc` with `bin/pretty-print` from the site-publisher checkout.
+Identify that checkout by the `origin` URL `github.com/dubinsky/site-publisher`, ssh or https, with or without `.git`.
+Read the `url` under `[remote "origin"]` from git config, the way `grok/bootstrap.md` reads an origin.
+When `.git` is a file, follow `gitdir:` and `commondir`.
+Do not run `git remote`.
+Try `../site-publisher` relative to this checkout.
+Use it only when that origin matches and `bin/pretty-print` is in that directory.
+If it is absent, or the origin does not match, stop and say the site-publisher checkout is absent.
+Do not search `/home/dub`.
+Do not walk the home directory.
+Do not read a `sitePublisherDir` include from this repo's manifest.
+`includes` is empty.
 Run `./gradlew checkReadmeVersion` once.
 
 Before the commit, `git diff --name-only vx.y.z^{}` and `git status --porcelain` may name only `CHANGELOG.md` and

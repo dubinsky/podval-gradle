@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build entry for Podval+OpenTorah+CognoMath.
+# Build entry for the closure environment.
 # Installs Temurin 25 where Gradle's Linux toolchain probe looks, then
 # execs layout-composites. Not a desktop step and not a release-skill step.
 set -euo pipefail

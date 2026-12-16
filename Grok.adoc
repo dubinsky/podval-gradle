@@ -33,8 +33,8 @@ Existing `AGENTS.md` files stay as they are, including each repository's own gat
 `grok/bootstrap.md` still tells the agent to read that existing file.
 
 Customize → Rules is the account paste.
-Cloud Agents apply those user rules to Leonid's sessions in every repository.
-A dashboard start and a GitHub `@Build` start are both his Cloud Agent, so both receive the paste.
+Cloud Agents apply those user rules to the person's sessions in every repository.
+A dashboard start and a GitHub `@Build` start are both that account's Cloud Agent, so both receive the paste.
 The 7 December 2026 rename to `@Build` did not skip user rules and did not add `env=` on GitHub.
 The paste is the three sentences, one physical paragraph, and nothing else.
 Cloud agents, Grok Web, and the desktop GUI read this box.
@@ -55,78 +55,16 @@ The desktop GUI can see the paragraph twice, from yadm and from the paste.
 The bytes match, so it is one instruction.
 One read of `grok/bootstrap.md` after the last compaction satisfies every injected copy.
 
-The sixteen repositories below are the closure and the checkouts in the saved environment `Podval+OpenTorah+CognoMath`.
-`homelab` stays outside that environment.
-These repositories do not receive the paragraph.
-
-[cols="1,2,2",options="header"]
-|===
-|Group |Checkout |GitHub
-
-|Podval
-|`~/Podval/podval-gradle`
-|`dubinsky/podval-gradle`
-
-|Podval
-|`~/Podval/xml`
-|`dubinsky/xml`
-
-|Podval
-|`~/Podval/site-publisher`
-|`dubinsky/site-publisher`
-
-|Podval
-|`~/Podval/scalajs-gradle`
-|`dubinsky/scalajs-gradle`
-
-|Podval
-|`~/Podval/pulumi`
-|`dubinsky/pulumi`
-
-|Podval
-|`~/Podval/cross-compile-example`
-|`dubinsky/cross-compile-example`
-
-|Podval
-|`~/Podval/gphoto-sync`
-|`dubinsky/gphoto-sync`
-
-|Podval
-|`~/Podval/dub.podval.org`
-|`dubinsky/dubinsky`
-
-|Podval
-|`~/Podval/www.podval.org`
-|`dubinsky/www.podval.org`
-
-|Podval
-|`~/Podval/infra`
-|`dubinsky/podval-infra`
-
-|OpenTorah
-|`~/OpenTorah/opentorah.org`
-|`opentorah/opentorah`
-
-|OpenTorah
-|`~/OpenTorah/alter-rebbe.org`
-|`opentorah/alter-rebbe.org`
-
-|OpenTorah
-|`~/OpenTorah/chumashquestions.org`
-|`opentorah/chumashquestions.org`
-
-|OpenTorah
-|`~/OpenTorah/infra`
-|`opentorah/infra`
-
-|CognoMath
-|`~/CognoMath/mathworlds-site`
-|`cognomath/mathworlds-site`
-
-|CognoMath
-|`~/CognoMath/infra`
-|`cognomath/infra`
-|===
+The closure is the manifests.
+The Cloud Agents environment of that name is those repositories checked out together.
+The name is `closure`.
+It is the procedure's name, in the same role as the GitHub environment name `publish`.
+A repository is in that selection when its manifest points at another selected repository, or another selected manifest
+points at it.
+A repository that is not selected stays out.
+Membership is that selection, not a table in this file.
+One manifest example is the README's, with `repo: opentorah/opentorah`, `self: OpenTorah/opentorah.org`, and three
+includes.
 
 == Why this layout
 
@@ -159,7 +97,7 @@ Cloud Agents apply Customize → Rules in every repository.
 `AGENTS.md` stays each repository's own gate.
 
 Leaving the notes in the vault and pointing `AGENTS.md` at them was rejected.
-The vault is not one of the sixteen clones in every session.
+The vault is not one of the selected repositories in every session.
 A one-repository cloud agent does not have it.
 An `AGENTS.md` link to a vault path does not load that file.
 An outside person does not have this Obsidian vault.
@@ -182,8 +120,8 @@ The Terminal UI loads repository `.grok/rules` only for the repository the sessi
 As of 7 December 2026 the mention is `@Build` on Slack, Linear, and GitHub.
 Some Grok Build doc pages still show `@cursor` (My Machines, pools).
 This manual says `@Build`.
-A GitHub `@Build` comment cannot pass `env=` and does not select the sixteen-repo environment by name.
-Slack and Teams can: `@Build env=Podval+OpenTorah+CognoMath`.
+A GitHub `@Build` comment cannot pass `env=` and therefore cannot name an environment.
+Slack and Teams can: `@Build env=closure`.
 There is no `@bot` on a GitHub issue.
 A GitHub routine cannot be filtered to a word in a comment.
 
@@ -205,8 +143,8 @@ The person does not add "and open the pull request".
 
 This path is documented and must keep working.
 It does not depend on the Bot.
-In the Cloud Agents dashboard, open `Podval+OpenTorah+CognoMath`, open Builds, and start an agent from a Build.
-That start has the sixteen checkouts and the account paste.
+In the Cloud Agents dashboard, open `closure`, open Builds, and start an agent from a Build.
+That start has the repositories checked out for that environment and the account paste.
 It does not get a per-run brief from the Bot.
 
 == With the Bot and without it
@@ -214,8 +152,8 @@ It does not get a per-run brief from the Bot.
 The Bot is optional.
 Its procedure is `grok/bot.md`.
 It starts the agent from chat, names the environment, and opens a docs pull request for a shared rule.
-Without the Bot, the person does those starts from the dashboard, from Slack or Teams with
-`@Build env=Podval+OpenTorah+CognoMath`, or accepts that a GitHub `@Build` comment cannot name the environment.
+Without the Bot, the person does those starts from the dashboard, from Slack or Teams with `@Build env=closure`, or
+accepts that a GitHub `@Build` comment cannot name the environment.
 Approving `publish` stays the person either way.
 In the Cloud Agents dashboard, the agent's last message is the channel.
 When that message is the approval sentence, and the Bot is still waiting on that agent, the Bot says that same sentence.
@@ -225,19 +163,20 @@ GitHub's email to the required reviewer remains the alert when the chat is close
 
 == Desktop and laptop update
 
-The update is `git pull` in `~/Podval/podval-gradle`.
+The update is `git pull` in the podval-gradle checkout, identified the way `grok/bootstrap.md` identifies it.
+That is an `origin` URL `github.com/dubinsky/podval-gradle`, ssh or https, with or without `.git`.
+A directory that is merely named `podval-gradle` does not count.
+`~/Podval/podval-gradle` is not the required path.
 The next session reads the new file because of the paragraph.
 The body is not copied into yadm and not pasted.
-The laptop needs the checkout at the same path and the same pull.
+The laptop needs that same checkout and the same pull.
 When the checkout is absent, the agent's fetch of `master` is the fallback, and that fetch is the agent's tool call.
 
 == This machine, and an outside person
 
 The saved environment name, `bin/cloud-install`, and the desktop key files are what this machine already has.
-An outside person creates their own multi-repo environment, pastes the same paragraph into their own Customize → Rules,
-and uses the same prompts.
-Their environment name is theirs.
-`Podval+OpenTorah+CognoMath` is the name on this machine.
+An outside person creates the environment `closure`, pastes the same paragraph into their own Customize → Rules, and
+uses the same prompts.
 They do not receive this machine's secret files, its Cloud Agents API key, or `bin` scripts that read those files.
 The Cloud Agents API key is a Cursor key created with the Agents permission.
 Leave Cursor CLI and SDK off.
@@ -249,14 +188,21 @@ Plugin consumers stop at the README.
 
 The steps to recreate the environment:
 
-. Select the sixteen repositories in the table in "The paragraph and the two injection sites".
-. Set *environment.json location* to `podval-gradle/.cursor/environment.json` (a new environment starts at None).
+. Select the repositories whose manifests point at each other.
+  A repository that is not selected stays out.
+  Membership is that selection, not a table in this file.
+. Set *environment.json location* to this repo's `.cursor/environment.json`.
+  A new environment starts at None.
 . The file on `master` sets `install` to `/agent/repos/podval-gradle/bin/cloud-install`, which installs Temurin 25 and
   runs `layout-composites`.
-. Turn *Update stale builds* on and set the staleness threshold to 0 (the product default is 24 hours).
+  The install script is `bin/cloud-install`.
+. Turn *Update stale builds* on and set the staleness threshold to 0.
+  The product default is 24 hours.
+  Do not set a different threshold.
 . Saving starts a Build.
-. The environment is ready only after that Build succeeds.
-. Until then, new agent VMs do not have the Temurin 25 that `bin/cloud-install` installs.
+  The environment is ready only after that Build succeeds.
+  Until then, new agent VMs do not have the Temurin 25 that `bin/cloud-install` installs.
+. The saved environment name is `closure`.
 
 == Desktop secrets
 
@@ -271,7 +217,7 @@ The GitHub environment `publish` holds those same names.
 It is a different store from the desktop files.
 This manual does not list filenames or a signing key id.
 The group `.envrc` names the files.
-Those files are outside the sixteen-repository closure.
+Those files are outside the repositories selected for the closure.
 
 == Publish threat model
 

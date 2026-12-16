@@ -204,7 +204,7 @@ The install script derives the `getOrElse` relative path from `self` and the inc
 The manifest does not store that relative path.
 
 Grok Build's Cloud Agent Build clones the repositories selected for an environment as sibling directories.
-On the listing Build of environment `Podval+OpenTorah+CognoMath` the parent was `/agent/repos/`.
+On the listing Build of environment `closure` the parent was `/agent/repos/`.
 A sibling directory cannot hold two checkouts of the same name.
 `opentorah/infra` and `cognomath/infra` were checked out there as `opentorah-infra` and `cognomath-infra`.
 Grok Build chose those names.
@@ -445,8 +445,11 @@ A file that git already tracks stays tracked until `git rm --cached .scalafmt.co
 
 A local checkout of this repository supplies the bytes.
 The Gradle property `podvalGradleDir` is that directory, the same property `settings.gradle` passes to `includeBuild`.
-When the property is unset, the plugin tries `../podval-gradle`, `../../Podval/podval-gradle`, and
-`../../../podval-gradle`, and uses the first directory that contains `settings.gradle` and `.scalafmt.conf`.
+When the property is unset, the plugin reads `.podval/composites.yml` from the settings directory.
+The checkout is the relative path of the include whose property is `podvalGradleDir`.
+When that file is absent, or it has no such include, the plugin tries `../podval-gradle` and then
+`../../../podval-gradle`, both relative to the settings directory, and uses the first directory that contains
+`settings.gradle` and `.scalafmt.conf`.
 When no checkout is present, the build downloads
 `https://raw.githubusercontent.com/dubinsky/podval-gradle/master/.scalafmt.conf`.
 `podvalScalafmtConfUrl` replaces that URL.
@@ -520,12 +523,20 @@ A jar that contains only `META-INF/gradle-plugins/*.properties` still fails the 
 `org.podval.conventions.settings`, with `Could not find implementation class`, after this repo's tests have passed.
 `java-gradle-plugin` only warns when the implementation class is missing from the jar.
 
-Find consumers by searching checked-out trees for `id 'org.podval.conventions.settings'`.
-Search `/home/dub/Podval`, `/home/dub/OpenTorah`, and `/home/dub/CognoMath`.
+A consumer is one git checkout whose `settings.gradle` applies `id 'org.podval.conventions.settings'`.
+Find those checkouts from manifests already on disk and from directories that are present.
+Do not start from a home-directory path.
+The roots are the parent of this checkout, and the parent of that parent.
+From either root, a child whose `.git` is a file or a directory is present.
+A child that is not a checkout is searched one level further and no deeper.
+One git checkout is one consumer.
+Run the gate its `AGENTS.md` names, once, with the working directory set to that checkout.
+A nested `settings.gradle` is how the walk knows that checkout's gate must be the one that already names the nested
+build.
+It is not a second Gradle root, and it is not a place to re-invoke the checkout gate.
 Skip a directory that is not checked out.
 In this repo run `./gradlew check`.
 That `check` runs the tests and `checkReadmeVersion`.
-In each consumer, run the gate that consumer's `AGENTS.md` names, from that checkout.
 One normal run in each checkout.
 Do not follow it with `--offline`, `--rerun-tasks`, or a second run with the cache off.
 A configuration failure is a failure.
@@ -548,5 +559,5 @@ Local path next to the other Podval Gradle projects so `includeBuild('../podval-
 
 == Closure development
 
-The procedure for developing the Podval, OpenTorah, and CognoMath repositories together is link:Grok.adoc[Grok.adoc].
+The procedure for developing repositories that include each other is link:Grok.adoc[Grok.adoc].
 Applying the published plugins uses this README, not that manual.

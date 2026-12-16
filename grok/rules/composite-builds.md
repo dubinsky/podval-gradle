@@ -67,8 +67,8 @@ Do not merge, rebase, or reset it.
 Landing a consumer that calls an API present only on the dependency's master is allowed.
 GitHub CI of that consumer compiles the source graph.
 Publishing that consumer still waits on the pins-only release gate.
-Pushing waits until Leonid asks.
-When he says the feature is done, the repositories to push are the ones the feature changed.
+Pushing waits until the person asks.
+When the person says the feature is done, the repositories to push are the ones the feature changed.
 A dependency that was only compiled against does not need a commit, and does not need a pin bump, before that push.
 Do not push by yourself.
 
@@ -80,22 +80,6 @@ A design, a plan, a compaction summary, or workspace memory does not replace tha
 Run the gate it names, and run the consumers it names.
 A push does not run that walk.
 
-A push of dubinsky/podval-infra, opentorah/infra, or cognomath/infra runs pulumi up.
-That workflow stays mode pins.
-Before that push, from the infra checkout, run:
-
-./gradlew clean build -PpodvalGradleDir=/pins-only-absent -PpulumiDir=/pins-only-absent
-
-Do not create /pins-only-absent.
-Do not push if that command fails.
-A green infra CI.yaml does not count.
-A green ./gradlew build or ./gradlew check without those -P flags does not count, because a present sibling is
-substituted.
-Do not run pulumi up as the check.
-
-On the cloud environment Podval+OpenTorah+CognoMath the start has already pulled the latest default branch.
-The staleness threshold is 0.
-Do not set it.
 Do not detach a clone merely to recreate origin/master.
 In each other clone, and only when the shared name is not master, stop if git status --porcelain is non-empty.
 Report the path and the status.

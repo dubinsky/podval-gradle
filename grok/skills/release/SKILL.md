@@ -1,7 +1,7 @@
 ---
 name: release
 description: >
-  Cut a release of one of Leonid's libraries: changelog, version, annotated tag,
+  Cut a release of one of the person's libraries: changelog, version, annotated tag,
   push, and Maven Central or the Gradle Plugin Portal. Then delete branches
   already contained in that commit or in master.
   Use when a release is requested in a library checkout, or /release is run.
@@ -235,10 +235,10 @@ The commit whose subject is `- release: x.y.z;` would then lack the follow-up, a
 The first line of the squash message is `- release: x.y.z;`.
 GitHub appends ` (#<number>)` to that line in the squash dialog.
 Leave that suffix.
-Do not tell Leonid to delete it.
+Do not tell the person to delete it.
 Chop that suffix off before comparing.
 A body that GitHub appends is not part of the subject.
-In the pull request, say that he squash-merges and leaves the ` (#<number>)` GitHub put on the subject.
+In the pull request, say that the person squash-merges and leaves the ` (#<number>)` GitHub put on the subject.
 
 Wait until that commit is on `origin/master`.
 Fetch `master` with `git fetch origin master:refs/remotes/origin/master`.
