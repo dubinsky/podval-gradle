@@ -3,6 +3,8 @@ package org.podval.conventions;
 import com.diffplug.gradle.spotless.SpotlessExtension;
 import org.gradle.api.GradleException;
 import org.gradle.api.Project;
+import org.gradle.api.file.Directory;
+import org.gradle.api.file.RegularFile;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -22,12 +24,12 @@ final class ScalafmtConf {
     "https://raw.githubusercontent.com/dubinsky/podval-gradle/master/.scalafmt.conf";
 
   /**
-   * Defaults used by consumer {@code settings.gradle} files when {@code podvalGradleDir} is unset.
+   * Used when {@code podvalGradleDir} is unset and the settings-directory manifest is absent
+   * or has no include with that property. Resolved against the settings directory.
    * The first directory that contains both {@code settings.gradle} and {@code .scalafmt.conf} wins.
    */
-  private static final List<String> CHECKOUTS = List.of(
+  private static final List<String> FALLBACKS = List.of(
     "../podval-gradle",
-    "../../Podval/podval-gradle",
     "../../../podval-gradle"
   );
 
@@ -58,8 +60,28 @@ final class ScalafmtConf {
     if (configured != null) {
       return confIn(root.file(configured));
     }
-    for (String relative : CHECKOUTS) {
-      File conf = confIn(root.file(relative));
+    Directory settingsDirectory = root.getLayout().getSettingsDirectory();
+    File settingsDir = settingsDirectory.getAsFile();
+    RegularFile manifestFile = settingsDirectory.file(".podval/composites.yml");
+    byte[] bytes = root.getProviders().fileContents(manifestFile).getAsBytes().getOrNull();
+    if (bytes != null) {
+      String manifestPath = manifestFile.getAsFile().getAbsolutePath();
+      String text = ConventionsSettingsPlugin.decodeUtf8(bytes, manifestPath);
+      CompositesManifest.Manifest manifest;
+      try {
+        manifest = CompositesManifest.parse(text);
+      } catch (CompositesManifest.ParseException failure) {
+        throw new GradleException(manifestPath + ": " + failure.getMessage());
+      }
+      for (CompositesManifest.Include include : manifest.includes()) {
+        if (DIR_PROPERTY.equals(include.property())) {
+          String relative = CompositesManifest.relativePath(manifest.selfPath(), include.path());
+          return confIn(CompositesManifest.configuredFile(settingsDir, relative));
+        }
+      }
+    }
+    for (String relative : FALLBACKS) {
+      File conf = confIn(CompositesManifest.configuredFile(settingsDir, relative));
       if (conf != null) {
         return conf;
       }

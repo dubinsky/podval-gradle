@@ -2116,6 +2116,141 @@ final class ConventionsPluginTest {
   }
 
   @Test
+  void manifestRelativeSuppliesScalafmtConf() throws IOException {
+    Path root = projectDir.resolve("OpenTorah/app");
+    Files.createDirectories(root);
+    writeManifest(root, "opentorah/opentorah", "OpenTorah/opentorah.org", """
+        - repo: dubinsky/podval-gradle
+          path: Podval/podval-gradle
+          property: podvalGradleDir
+      """);
+    Path checkout = confCheckout(projectDir.resolve("Podval/podval-gradle"), "maxColumn = 77\n");
+    writeScalaFormatBuild(root);
+    bareRunner(root, "help").build();
+    assertEquals(confText("maxColumn = 77\n"), Files.readString(root.resolve(".scalafmt.conf")));
+    assertTrue(Files.isRegularFile(checkout.resolve(".scalafmt.conf")));
+  }
+
+  @Test
+  void sameGroupManifestRelativeSuppliesScalafmtConf() throws IOException {
+    Path root = projectDir.resolve("Podval/site");
+    Files.createDirectories(root);
+    writeManifest(root, "dubinsky/www.podval.org", "Podval/www.podval.org", """
+        - repo: dubinsky/podval-gradle
+          path: Podval/podval-gradle
+          property: podvalGradleDir
+      """);
+    confCheckout(projectDir.resolve("Podval/podval-gradle"), "maxColumn = 66\n");
+    writeScalaFormatBuild(root);
+    bareRunner(root, "help").build();
+    assertEquals(confText("maxColumn = 66\n"), Files.readString(root.resolve(".scalafmt.conf")));
+  }
+
+  @Test
+  void besomShapeFallbackWhenManifestIsAbsent() throws IOException {
+    Path root = projectDir.resolve("group/repo/nested/besom");
+    Files.createDirectories(root);
+    confCheckout(projectDir.resolve("group/podval-gradle"), "maxColumn = 55\n");
+    writeScalaFormatBuild(root);
+    bareRunner(root, "help").build();
+    assertEquals(confText("maxColumn = 55\n"), Files.readString(root.resolve(".scalafmt.conf")));
+  }
+
+  @Test
+  void emptyIncludesUsesSiblingFallback() throws IOException {
+    String body = confText("maxColumn = 44\n");
+    HttpServer server = confServer(body);
+    try {
+      Path root = projectDir.resolve("a/b/c/site");
+      Files.createDirectories(root);
+      writeManifest(root, "example/site", "Example/site", "");
+      confCheckout(projectDir.resolve("a/b/c/podval-gradle"), "maxColumn = 33\n");
+      writeScalaFormatBuild(root);
+      int port = server.getAddress().getPort();
+      bareRunner(root, "help", "-PpodvalScalafmtConfUrl=http://127.0.0.1:" + port + "/.scalafmt.conf").build();
+      assertEquals(confText("maxColumn = 33\n"), Files.readString(root.resolve(".scalafmt.conf")));
+    } finally {
+      server.stop(0);
+    }
+  }
+
+  @Test
+  void fallbackSiblingWhenNoManifest() throws IOException {
+    Path root = projectDir.resolve("a/b/c/site");
+    Files.createDirectories(root);
+    confCheckout(projectDir.resolve("a/b/c/podval-gradle"), "maxColumn = 22\n");
+    writeScalaFormatBuild(root);
+    bareRunner(root, "help").build();
+    assertEquals(confText("maxColumn = 22\n"), Files.readString(root.resolve(".scalafmt.conf")));
+  }
+
+  @Test
+  void manifestMissDoesNotUseFallback() throws IOException {
+    String body = confText("maxColumn = 11\n");
+    HttpServer server = confServer(body);
+    try {
+      Path root = projectDir.resolve("a/b/site");
+      Files.createDirectories(root);
+      writeManifest(root, "example/site", "Example/site", """
+          - repo: example/missing
+            path: Example/missing
+            property: podvalGradleDir
+        """);
+      confCheckout(projectDir.resolve("a/b/podval-gradle"), "maxColumn = 99\n");
+      writeScalaFormatBuild(root);
+      int port = server.getAddress().getPort();
+      bareRunner(root, "help", "-PpodvalScalafmtConfUrl=http://127.0.0.1:" + port + "/.scalafmt.conf").build();
+      assertEquals(body, Files.readString(root.resolve(".scalafmt.conf")));
+    } finally {
+      server.stop(0);
+    }
+  }
+
+  @Test
+  void propertyWinsOverManifest() throws IOException {
+    Path root = projectDir.resolve("OpenTorah/app");
+    Files.createDirectories(root);
+    writeManifest(root, "opentorah/opentorah", "OpenTorah/opentorah.org", """
+        - repo: dubinsky/podval-gradle
+          path: Podval/podval-gradle
+          property: podvalGradleDir
+      """);
+    confCheckout(projectDir.resolve("Podval/podval-gradle"), "maxColumn = 77\n");
+    Path other = confCheckout(projectDir.resolve("other"), "maxColumn = 88\n");
+    writeScalaFormatBuild(root);
+    bareRunner(root, "help", "-PpodvalGradleDir=" + other).build();
+    assertEquals(confText("maxColumn = 88\n"), Files.readString(root.resolve(".scalafmt.conf")));
+  }
+
+  @Test
+  void malformedManifestFailsBeforeDownload() throws IOException {
+    String body = confText("maxColumn = 10\n");
+    HttpServer server = confServer(body);
+    try {
+      Path root = projectDir.resolve("OpenTorah/app");
+      Files.createDirectories(root);
+      Path manifest = root.resolve(".podval/composites.yml");
+      Files.createDirectories(manifest.getParent());
+      Files.writeString(manifest, "repo:\texample/site\nself: Example/site\nincludes: []\n", StandardCharsets.UTF_8);
+      writeScalaFormatBuild(root);
+      int port = server.getAddress().getPort();
+      BuildResult failed = bareRunner(
+        root,
+        "help",
+        "-PpodvalScalafmtConfUrl=http://127.0.0.1:" + port + "/.scalafmt.conf"
+      ).buildAndFail();
+      String output = failed.getOutput();
+      assertTrue(output.contains(manifest.toAbsolutePath().toString()), output);
+      assertTrue(output.contains("tabs are not allowed"), output);
+      if (Files.exists(root.resolve(".scalafmt.conf"))) {
+        assertFalse(Files.readString(root.resolve(".scalafmt.conf")).contains("maxColumn = 10"), output);
+      }
+    } finally {
+      server.stop(0);
+    }
+  }
+
+  @Test
   void formatScalaUnsetSkipsSpotless() throws IOException {
     writeSettingsWithConventions();
     Files.writeString(projectDir.resolve(".gitignore"), "build/\n", StandardCharsets.UTF_8);
@@ -2590,6 +2725,66 @@ final class ConventionsPluginTest {
       """,
       StandardCharsets.UTF_8
     );
+  }
+
+  private static String confText(String maxColumnLine) {
+    return "version = 3.11.5\nrunner.dialect = scala3\n" + maxColumnLine;
+  }
+
+  private static HttpServer confServer(String body) throws IOException {
+    HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    server.createContext("/.scalafmt.conf", exchange -> {
+      byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+      exchange.sendResponseHeaders(200, bytes.length);
+      try (OutputStream out = exchange.getResponseBody()) {
+        out.write(bytes);
+      }
+    });
+    server.start();
+    return server;
+  }
+
+  private static void writeManifest(Path root, String repo, String self, String includes) throws IOException {
+    String items = includes.isBlank() ? " []" : "\n" + includes.stripTrailing();
+    Path manifest = root.resolve(".podval/composites.yml");
+    Files.createDirectories(manifest.getParent());
+    Files.writeString(
+      manifest,
+      "repo: " + repo + "\nself: " + self + "\nincludes:" + items + "\n",
+      StandardCharsets.UTF_8
+    );
+  }
+
+  private static Path confCheckout(Path dir, String maxColumnLine) throws IOException {
+    Files.createDirectories(dir);
+    Files.writeString(dir.resolve("settings.gradle"), "rootProject.name = 'conf'\n", StandardCharsets.UTF_8);
+    Files.writeString(dir.resolve(".scalafmt.conf"), confText(maxColumnLine), StandardCharsets.UTF_8);
+    return dir;
+  }
+
+  private static void writeScalaFormatBuild(Path root) throws IOException {
+    Files.writeString(root.resolve("settings.gradle"), "rootProject.name = 'format-test'\n", StandardCharsets.UTF_8);
+    Files.writeString(
+      root.resolve("build.gradle"),
+      """
+      plugins {
+        id 'scala'
+        id 'org.podval.conventions'
+      }
+      podval {
+        formatScala = true
+      }
+      """,
+      StandardCharsets.UTF_8
+    );
+  }
+
+  private static GradleRunner bareRunner(Path dir, String... arguments) {
+    return GradleRunner.create()
+      .withProjectDir(dir.toFile())
+      .withPluginClasspath()
+      .withArguments(arguments)
+      .forwardOutput();
   }
 
   private GradleRunner runner(String... arguments) {

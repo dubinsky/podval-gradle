@@ -125,13 +125,11 @@ public final class ConventionsSettingsPlugin implements Plugin<Settings> {
   }
 
   private static boolean skipped(CompositesManifest.Include include) {
-    return "dubinsky/podval-gradle".equals(include.repo())
-      || "podvalGradleDir".equals(include.property())
-      || "dubinsky/scalajs-gradle".equals(include.repo())
+    return "podvalGradleDir".equals(include.property())
       || "scalajsGradleDir".equals(include.property());
   }
 
-  private static String decodeUtf8(byte[] bytes, String manifestPath) {
+  static String decodeUtf8(byte[] bytes, String manifestPath) {
     try {
       CharsetDecoder decoder = StandardCharsets.UTF_8.newDecoder()
         .onMalformedInput(CodingErrorAction.REPORT)

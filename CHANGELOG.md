@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+- `org.podval.conventions.settings` skips `includeBuild` only when the include `property` is `podvalGradleDir` or
+  `scalajsGradleDir`.
+  The GitHub coordinates are not a skip list.
+- When `podval.formatScala` is true and `podvalGradleDir` is unset, the shared `.scalafmt.conf` is taken from the
+  checkout named by the `podvalGradleDir` include in the settings directory's `.podval/composites.yml`.
+  A build with no manifest, or no such include, tries `../podval-gradle` and then `../../../podval-gradle`, both
+  relative to that settings directory.
+
 ## [0.7.0] - 2026-12-15
 - Callers pin `dependency-updates.yml`, `publish-library.yaml`, and `composite-checkout` to the peeled commit of the
   annotated tag.

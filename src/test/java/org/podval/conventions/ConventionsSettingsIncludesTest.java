@@ -155,6 +155,58 @@ final class ConventionsSettingsIncludesTest {
   }
 
   @Test
+  void coordinateIsIncludedWhenThePropertyIsNotSkipped() throws IOException {
+    Path consumer = consumer("site");
+    Path checkout = checkout("podval-gradle");
+    writeManifest(
+      consumer,
+      libraryManifest("libraryDir", "dubinsky/podval-gradle", "Podval/podval-gradle")
+    );
+    writeSettings(consumer, settings("", ""));
+    BuildResult result = run(consumer, "help");
+    assertIncluded(result, checkout);
+  }
+
+  @Test
+  void propertySkipsWhenTheCoordinateDoesNotMatch() throws IOException {
+    Path consumer = consumer("site");
+    checkout("widgets");
+    writeManifest(
+      consumer,
+      libraryManifest("podvalGradleDir", "example/widgets", "Podval/widgets")
+    );
+    writeSettings(consumer, settings("", ""));
+    BuildResult result = run(consumer, "help");
+    assertTrue(result.getOutput().contains("INCLUDED_COUNT 0"), result.getOutput());
+  }
+
+  @Test
+  void scalajsCoordinateIsIncludedWhenThePropertyIsNotSkipped() throws IOException {
+    Path consumer = consumer("site");
+    Path checkout = checkout("scalajs-gradle");
+    writeManifest(
+      consumer,
+      libraryManifest("widgetsDir", "dubinsky/scalajs-gradle", "Podval/scalajs-gradle")
+    );
+    writeSettings(consumer, settings("", ""));
+    BuildResult result = run(consumer, "help");
+    assertIncluded(result, checkout);
+  }
+
+  @Test
+  void scalajsPropertySkipsWhenTheCoordinateDoesNotMatch() throws IOException {
+    Path consumer = consumer("site");
+    checkout("scalajs");
+    writeManifest(
+      consumer,
+      libraryManifest("scalajsGradleDir", "example/scalajs", "Podval/scalajs")
+    );
+    writeSettings(consumer, settings("", ""));
+    BuildResult result = run(consumer, "help");
+    assertTrue(result.getOutput().contains("INCLUDED_COUNT 0"), result.getOutput());
+  }
+
+  @Test
   void sitePublisherDirIsIncluded() throws IOException {
     Path consumer = consumer("site");
     Path publisher = checkout("site-publisher");
