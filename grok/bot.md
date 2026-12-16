@@ -40,14 +40,14 @@ When the release agent this chat started has finished, and its last message name
 A release this chat did not start is outside the watch.
 A non-release agent is outside the watch.
 
-The caller run is the run of workflow file `publish-from-tag.yaml` whose event is `workflow_run`.
-The tag SHA selects the `publish-tag.yaml` run only.
+The Publish tag run is the `publish-tag.yaml` run whose `head_branch` is `vx.y.z`.
+That run's head SHA is the tagged commit.
 That run is the one whose actor login is reported when `resolve` is skipped.
-Do not treat a tag-SHA filter of the repository's runs as the caller.
-That filter selects `publish-tag.yaml`.
-The caller is the `publish-from-tag.yaml` run with event `workflow_run` whose head SHA is that tagged commit and
-which started after that Publish tag run completed.
-When several caller runs match, use the earliest one.
+Do not select the caller by the tag SHA or by head SHA.
+On a `workflow_run`, `head_sha` is the default branch, which is the tagged commit only when that commit is still
+the branch tip.
+The caller is the earliest `publish-from-tag.yaml` run whose event is `workflow_run` and whose `created_at` is
+after that Publish tag run completed.
 The selection reads are public unauthenticated GETs of the newest runs of each workflow file.
 Send no token and no `Authorization` header.
 Do not use an authenticated GitHub connection for any read in this watch.
@@ -117,7 +117,7 @@ approval line.
 If that jobs GET is HTTP 200 and `conclusion` is `failure`, `cancelled`, `timed_out`, or `startup_failure`, report
 that conclusion, the name of each job whose `conclusion` is one of those four, and the run URL.
 If that jobs GET is HTTP 200 and `conclusion` is `success` or `skipped` and job `resolve` has `conclusion`
-`skipped`, nothing was uploaded: report the actor login from the `publish-tag.yaml` run selected by the tag SHA,
+`skipped`, nothing was uploaded: report the actor login from the Publish tag run whose `head_branch` is `vx.y.z`,
 and do not say the approval line.
 That login is on a GET of `/repos/{owner}/{repo}/actions/runs/{run_id}` for that Publish tag run id.
 If that jobs GET is HTTP 200 and `conclusion` is `success` and job `resolve` does not have `conclusion` `skipped`,
