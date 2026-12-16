@@ -73,7 +73,7 @@ The gap stays about one minute.
 ```
 
 Do not GET `pending_deployments`.
-That endpoint requires authentication even on a public repository.
+The approval POST is on that resource.
 Do not POST.
 Do not call the approval API.
 Do not pass a comment.

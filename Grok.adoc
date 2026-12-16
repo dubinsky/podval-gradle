@@ -237,7 +237,7 @@ Those reads are unauthenticated GETs of `/repos/{owner}/{repo}/actions/runs/{run
 `/repos/{owner}/{repo}/actions/runs/{run_id}/jobs` on a public repository.
 The gap is about one minute.
 The watch does not call `pending_deployments`.
-That endpoint requires authentication even on a public repository.
+The approval POST is on that resource.
 The watch sends no token.
 It does not POST, does not pass a comment to the approval API, and does not print the response.
 It does not read `wait_timer`.
