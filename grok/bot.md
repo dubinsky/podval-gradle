@@ -51,3 +51,11 @@ Machine rules do not become pull requests.
 That list is YubiKey, polkit, yadm, IntelliJ, btrfs-only desktop procedure, and Playwright cleanup.
 The filesystem section already in `grok/rules/filesystem.md` is shared and stays shared.
 Do not open a pull request to publish `finished-on-master.md` or any other desktop-only yadm file.
+
+When the Bot has an idea that would change how a future session, release, review, or agent run goes, it opens an
+issue in `dubinsky/podval-gradle` describing the idea, what prompted it, and the proposed change to the matching
+file under `grok/`.
+It tells the person the issue link in chat.
+It does not open a pull request or change any repository for that idea unless the person asks.
+An idea about one repository's code goes to that repository's issues instead.
+If an open issue already covers the idea, it comments there instead of opening a new one.
