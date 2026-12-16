@@ -25,11 +25,17 @@ This is a Cloud Agent or Grok Web.
 Open a pull request.
 Do not push `master`.
 Before opening the pull request, run `/review` so a separate review agent reads the diff.
-Fix the bugs from that review.
-Run `/review` once more.
-Stop after that second `/review`.
-Do not keep looping until the reviewer reports nothing.
-Open the pull request, list that review's remaining findings in the body, and do not fix them.
+When `/review` reports bugs, fix those bugs and run `/review` again.
+Repeat until a `/review` reports no bugs or four `/review` runs are done.
+Do not run `/review` a fifth time.
+Do not fix the bugs the fourth `/review` reports.
+A nit, a style note, or a residual risk is not a bug.
+List it in the pull request body.
+Leave it unfixed.
+Do not run another `/review` because of one.
+When a `/review` reports no bugs, open the pull request.
+When four `/review` runs are done and bugs are still open, open the pull request anyway.
+State at the top of its body that open bugs remain, and list them.
 After the pull request is open, watch it with `/subscribe` and address later review comments and CI on that same agent.
 Opening the pull request does not subscribe by itself.
 Do not push `master`.
