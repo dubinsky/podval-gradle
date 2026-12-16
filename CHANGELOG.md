@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-16
 - `org.podval.conventions.settings` skips `includeBuild` only when the include `property` is `podvalGradleDir` or
   `scalajsGradleDir`.
   The GitHub coordinates are not a skip list.

@@ -72,9 +72,9 @@ Settings already registers `dependencyUpdates`.
 Maven coordinates (plugin markers on Central; not the Gradle Plugin Portal):
 
 ----
-id 'org.podval.conventions.settings' version '0.7.0'
-id 'org.podval.conventions' version '0.7.0'
-id 'org.podval.conventions.publish' version '0.7.0'
+id 'org.podval.conventions.settings' version '0.8.0'
+id 'org.podval.conventions' version '0.8.0'
+id 'org.podval.conventions.publish' version '0.8.0'
 ----
 
 This repo pins the last Central release on `org.podval.conventions.settings` and does not `includeBuild` itself.
@@ -103,7 +103,7 @@ pluginManagement {
   }
 }
 plugins {
-  id 'org.podval.conventions.settings' version '0.7.0'
+  id 'org.podval.conventions.settings' version '0.8.0'
 }
 podvalSettings {
   acceptVersionIf { it.contains('-jre') }
@@ -151,7 +151,7 @@ pluginManagement {
   }
 }
 plugins {
-  id 'org.podval.conventions.settings' version '0.7.0'
+  id 'org.podval.conventions.settings' version '0.8.0'
 }
 ----
 
