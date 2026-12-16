@@ -184,6 +184,27 @@ relative_path() {
   fi
 }
 
+# A segment matches [A-Za-z0-9._-]+ and is not "." or "..". The class matches both of those.
+checkout_relative() {
+  local relative="$1" seg_a seg_b
+  if [[ "$relative" =~ ^\.\./([A-Za-z0-9._-]+)$ ]]; then
+    seg_a="${BASH_REMATCH[1]}"
+    if [[ "$seg_a" == "." || "$seg_a" == ".." ]]; then
+      return 1
+    fi
+    return 0
+  fi
+  if [[ "$relative" =~ ^\.\./\.\./([A-Za-z0-9._-]+)/([A-Za-z0-9._-]+)$ ]]; then
+    seg_a="${BASH_REMATCH[1]}"
+    seg_b="${BASH_REMATCH[2]}"
+    if [[ "$seg_a" == "." || "$seg_a" == ".." || "$seg_b" == "." || "$seg_b" == ".." ]]; then
+      return 1
+    fi
+    return 0
+  fi
+  return 1
+}
+
 update_properties() {
   local file="$HOME/.gradle/gradle.properties"
   local -A unmarked=()
@@ -351,7 +372,7 @@ if [[ -n "$edges" ]]; then
           exit 1
         fi
         relative=$(relative_path "${SELF_OF[$owner]}" "$field_path")
-        if [[ ! "$relative" =~ ^\.\./[A-Za-z0-9._-]+$ && ! "$relative" =~ ^\.\./\.\./(Podval|OpenTorah|CognoMath)/[A-Za-z0-9._-]+$ ]]; then
+        if ! checkout_relative "$relative"; then
           echo "layout-composites: derived relative $relative is not a checkout relative" >&2
           exit 1
         fi

@@ -13,6 +13,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
   checkout named by the `podvalGradleDir` include in the settings directory's `.podval/composites.yml`.
   A build with no manifest, or no such include, tries `../podval-gradle` and then `../../../podval-gradle`, both
   relative to that settings directory.
+- `bin/layout-composites` accepts a derived relative of `../<segment>` or `../../<segment>/<segment>`.
+  A segment matches `[A-Za-z0-9._-]+` and is not `.` or `..`.
+  `Podval`, `OpenTorah`, and `CognoMath` are not an allow-list.
 
 ## [0.7.0] - 2026-12-15
 - Callers pin `dependency-updates.yml`, `publish-library.yaml`, and `composite-checkout` to the peeled commit of the
