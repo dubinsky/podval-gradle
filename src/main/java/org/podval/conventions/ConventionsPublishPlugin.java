@@ -9,6 +9,7 @@ import org.gradle.api.file.ConfigurableFileCollection;
 import org.gradle.api.file.DuplicatesStrategy;
 import org.gradle.api.internal.file.copy.CopySpecInternal;
 import org.gradle.api.internal.file.copy.DefaultCopySpec;
+import org.gradle.api.plugins.BasePluginExtension;
 import org.gradle.api.plugins.JavaPlugin;
 import org.gradle.api.plugins.JavaPluginExtension;
 import org.gradle.api.provider.Provider;
@@ -47,7 +48,15 @@ public final class ConventionsPublishPlugin implements Plugin<Project> {
     extension.getOrgName().convention(DEFAULT_ORG_NAME);
     extension.getOrgUrl().convention(DEFAULT_ORG_URL);
     extension.getDeveloperEmail().convention(DEFAULT_DEVELOPER_EMAIL);
-    extension.getName().convention(project.provider(project::getName));
+    // Realized when the POM or the jar manifest is written, after base.archivesName is set.
+    // The default archivesName is the project name.
+    extension.getName().convention(project.provider(() -> {
+      BasePluginExtension base = project.getExtensions().findByType(BasePluginExtension.class);
+      if (base == null) {
+        return project.getName();
+      }
+      return base.getArchivesName().get();
+    }));
     // gradleProperty stays changing, so configuration cache probes the orElse fallback
     // even when the property is present. Return it again instead of throwing.
     Provider<String> gitHubRepository = project.getProviders().gradleProperty("gitHubRepository");
