@@ -1739,6 +1739,66 @@ final class ConventionsPluginTest {
   }
 
   @Test
+  void implementationTitleUsesArchivesName() throws IOException {
+    writeSettingsWithConventions();
+    writeBuild(
+      """
+      plugins {
+        id 'java-library'
+        id 'org.podval.conventions.publish'
+      }
+      version = '1.2.3'
+      base.archivesName = 'mylib'
+      podvalPublish {
+        gitHubRepository = 'dubinsky/xml'
+      }
+      """
+    );
+    BuildResult result = runner("jar", "generatePomFileForLibraryPublication").build();
+    assertEquals(TaskOutcome.SUCCESS, result.task(":jar").getOutcome());
+    Path jar = projectDir.resolve("build/libs/mylib-1.2.3.jar");
+    assertTrue(Files.isRegularFile(jar), jar.toString());
+    try (JarFile jarFile = new JarFile(jar.toFile())) {
+      assertEquals(
+        "mylib",
+        jarFile.getManifest().getMainAttributes().getValue("Implementation-Title")
+      );
+    }
+    String pom = Files.readString(projectDir.resolve("build/publications/library/pom-default.xml"));
+    assertTrue(pom.contains("<name>mylib</name>"), pom);
+  }
+
+  @Test
+  void explicitPublishNameWinsOverArchivesName() throws IOException {
+    writeSettingsWithConventions();
+    writeBuild(
+      """
+      plugins {
+        id 'java-library'
+        id 'org.podval.conventions.publish'
+      }
+      version = '1.2.3'
+      base.archivesName = 'mylib'
+      podvalPublish {
+        gitHubRepository = 'dubinsky/xml'
+        name = 'Podval XML'
+      }
+      """
+    );
+    BuildResult result = runner("jar", "generatePomFileForLibraryPublication").build();
+    assertEquals(TaskOutcome.SUCCESS, result.task(":jar").getOutcome());
+    Path jar = projectDir.resolve("build/libs/mylib-1.2.3.jar");
+    try (JarFile jarFile = new JarFile(jar.toFile())) {
+      assertEquals(
+        "Podval XML",
+        jarFile.getManifest().getMainAttributes().getValue("Implementation-Title")
+      );
+    }
+    String pom = Files.readString(projectDir.resolve("build/publications/library/pom-default.xml"));
+    assertTrue(pom.contains("<name>Podval XML</name>"), pom);
+  }
+
+  @Test
   void configurationCacheReusesJarAndPom() throws IOException {
     writeJarAndPomBuild();
     runner("jar", "generatePomFileForLibraryPublication", "--configuration-cache").build();

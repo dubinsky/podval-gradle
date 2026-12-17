@@ -27,8 +27,8 @@ ISSUE_FOOTER = (
     "Closed when neither remains. A Gradle release candidate alone does not keep this issue open._"
 )
 SCALA_SCRIPT_SENTENCE = (
-    "cross-compile-example/bin/check-scala-versions still lists the previous defaults; "
-    "this workflow does not rewrite that list; VersionsWriter does not write that script."
+    "cross-compile-example/settings.gradle still lists the previous defaults; "
+    "this workflow does not rewrite that map; VersionsWriter does not write that file."
 )
 BOT_NAME = "github-actions[bot]"
 BOT_EMAIL = "41898282+github-actions[bot]@users.noreply.github.com"
@@ -1128,7 +1128,7 @@ def render_pr_body(result: dict) -> str:
         )
     lines.append("")
     if result.get("scala_script"):
-        lines.append("Scala script")
+        lines.append("Scala versions")
         lines.append("")
         lines.append(f"- {SCALA_SCRIPT_SENTENCE}")
         lines.append("")

@@ -53,7 +53,8 @@ Does **not** call `allowJdkRestrictedAccess()`.
 `org.podval.conventions.publish` (`build.gradle`; libraries and Gradle-plugin projects)::
 Applies `maven-publish` and `signing`.
 `javadocJar` from ScalaDoc **before** `withJavadocJar()`; `withSourcesJar()`; jar `duplicatesStrategy = EXCLUDE` and an
-Implementation-* manifest (`Implementation-Title` comes from `podvalPublish.name`, which defaults to the project name);
+Implementation-* manifest (`Implementation-Title` comes from `podvalPublish.name`, which defaults to `base.archivesName`,
+and `base.archivesName` defaults to the project name);
 Maven publication POM (SCM, issues, CI, Apache-2.0, developer) and in-memory signing from `signingKey` /
 `signingPassword`.
 Creates a `library` publication for Java libraries.
@@ -471,7 +472,7 @@ plugins {
 }
 podvalPublish {
   gitHubRepository = 'dubinsky/xml'   // assignment wins over the Gradle property
-  name = 'Podval XML'                 // POM <name>; default project.name
+  name = 'Podval XML'                 // POM <name>; default base.archivesName
   inceptionYear = '2026'
   orgName = 'Podval Group'            // default
   orgUrl = 'https://www.podval.org'   // default

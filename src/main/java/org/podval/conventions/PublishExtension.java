@@ -7,7 +7,7 @@ public abstract class PublishExtension {
   /** GitHub {@code owner/repo}, e.g. {@code dubinsky/xml}. Gradle property {@code gitHubRepository}, else required. */
   public abstract Property<String> getGitHubRepository();
 
-  /** POM {@code <name>}. Default: {@code project.name}. */
+  /** POM {@code <name>}. Default: {@code base.archivesName}, which itself defaults to {@code project.name}. */
   public abstract Property<String> getName();
 
   /** POM {@code <inceptionYear>}. Optional. */

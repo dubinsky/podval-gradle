@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- `podvalPublish.name` defaults to `base.archivesName`.
+  `base.archivesName` defaults to the project name.
+  An explicit `podvalPublish.name` still wins.
+  The composite job for `cross-compile-example` runs `./gradlew build`.
 
 ## [0.8.0] - 2026-12-16
 - `org.podval.conventions.settings` skips `includeBuild` only when the include `property` is `podvalGradleDir` or

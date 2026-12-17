@@ -376,7 +376,7 @@ class ScalaJsTest(unittest.TestCase):
             self.assertTrue(result.needs_write_versions)
             body = du.render_pr_body(result.as_json())
             self.assertIn(du.SCALA_SCRIPT_SENTENCE, body)
-            self.assertIn("Scala script", body)
+            self.assertIn("Scala versions", body)
 
     def test_gradle_version_literal_not_plugin_version(self):
         with tempfile.TemporaryDirectory() as tmp:
