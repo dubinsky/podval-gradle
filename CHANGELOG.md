@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- Callers look up the peeled commit of a release tag.
+  A post-tag commit no longer records workflow pin SHAs in this file or in `README.adoc`.
 - `podvalPublish.name` defaults to `base.archivesName`.
   `base.archivesName` defaults to the project name.
   An explicit `podvalPublish.name` still wins.

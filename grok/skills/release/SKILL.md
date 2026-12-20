@@ -107,12 +107,7 @@ The GitHub section creates the tag after the release commit is on the default br
 ## Publish
 
 This section applies on the desktop.
-Read this repository's `AGENTS.md` before the push.
-When it describes a commit that follows the annotated tag, make that commit first.
-Push the release commit, that commit when it exists, and the tag, together.
-Otherwise push the release commit and the tag.
-Do not push the tag before that later commit.
-Do not move the tag onto it.
+Push the release commit and the tag together.
 Do not amend the tagged commit.
 A Cloud Agent does not push `master`.
 The GitHub section is that path.
@@ -217,7 +212,6 @@ Do not add `-P` flags.
 
 The release commit is one commit on a branch.
 Its subject is `- release: x.y.z;`.
-A follow-up commit on that branch may have another subject.
 Open a pull request.
 Do not push `master`.
 Do not merge the pull request.
@@ -231,7 +225,6 @@ Merge commits are disabled.
 When the branch has one commit, rebase or squash lands that subject on a new SHA.
 When the branch has more than one commit, the merge is a squash.
 A rebase would put every commit on `master`.
-The commit whose subject is `- release: x.y.z;` would then lack the follow-up, and that is the commit the tag points at.
 The first line of the squash message is `- release: x.y.z;`.
 GitHub appends ` (#<number>)` to that line in the squash dialog.
 Leave that suffix.
@@ -271,8 +264,7 @@ Do not dispatch a workflow.
 A 403 from `workflow_dispatch` is not the result of the release.
 Do not hand the release back as commands for a person to run.
 
-The last message names the workflow in `publish-from-tag.yaml`, names the tag `vx.y.z`, and links to that workflow
-file.
+The last message names the workflow in `publish-from-tag.yaml`, names the tag `vx.y.z`, and links to that workflow file.
 
 ```
 https://github.com/<owner>/<repo>/actions/workflows/publish-from-tag.yaml

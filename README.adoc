@@ -54,9 +54,8 @@ Does **not** call `allowJdkRestrictedAccess()`.
 Applies `maven-publish` and `signing`.
 `javadocJar` from ScalaDoc **before** `withJavadocJar()`; `withSourcesJar()`; jar `duplicatesStrategy = EXCLUDE` and an
 Implementation-* manifest (`Implementation-Title` comes from `podvalPublish.name`, which defaults to `base.archivesName`,
-and `base.archivesName` defaults to the project name);
-Maven publication POM (SCM, issues, CI, Apache-2.0, developer) and in-memory signing from `signingKey` /
-`signingPassword`.
+and `base.archivesName` defaults to the project name); Maven publication POM (SCM, issues, CI, Apache-2.0, developer)
+and in-memory signing from `signingKey` / `signingPassword`.
 Creates a `library` publication for Java libraries.
 Does not create `library` for Gradle plugin projects (`pluginMaven` and marker publications are those coordinates).
 `scala` or `java-gradle-plugin` and this plugin work in either order in the same build script, because that work runs in
@@ -285,21 +284,15 @@ If the SHA is not that tag's commit, Dependabot can move the line to the latest 
 not the latest release.
 GitHub documents that behavior for the GitHub Actions ecosystem.
 
-The concrete lines for a release are in `CHANGELOG.md` under that version.
-Copy the lines you call.
+Look up the peeled commit of the release tag:
+
+----
+git ls-remote --tags https://github.com/dubinsky/podval-gradle 'vX.Y.Z^{}'
+----
+
+Replace `vX.Y.Z` with the release tag.
+The first field of the matching line is `<peeled>`.
 Do not invent a SHA.
-Do not copy the SHA of a later commit that only edited the changelog.
-
-----
-uses: dubinsky/podval-gradle/.github/workflows/publish-library.yaml@0fc3eeb397f3a1e9b14e6e9d910cd5a9609b4140 # v0.7.0
-uses: dubinsky/podval-gradle/.github/workflows/dependency-updates.yml@0fc3eeb397f3a1e9b14e6e9d910cd5a9609b4140 # v0.7.0
-uses: dubinsky/podval-gradle/.github/actions/composite-checkout@0fc3eeb397f3a1e9b14e6e9d910cd5a9609b4140 # v0.7.0
-----
-
-The comment is valid only when the SHA is `v0.7.0^{}`.
-The README inside the tag still shows the previous pin, so copy from `master`, not from `git checkout v0.7.0`.
-
-The shape of those three lines, before the release SHA is known:
 
 ----
 uses: dubinsky/podval-gradle/.github/workflows/publish-library.yaml@<peeled> # vX.Y.Z
@@ -307,7 +300,7 @@ uses: dubinsky/podval-gradle/.github/workflows/dependency-updates.yml@<peeled> #
 uses: dubinsky/podval-gradle/.github/actions/composite-checkout@<peeled> # vX.Y.Z
 ----
 
-Order is publish, then dependency-updates, then composite-checkout, in the changelog and in this section.
+Order is publish, then dependency-updates, then composite-checkout.
 
 Caller skeleton for the weekly job:
 
@@ -327,7 +320,7 @@ jobs:
       contents: write
       pull-requests: write
       issues: write
-    uses: dubinsky/podval-gradle/.github/workflows/dependency-updates.yml@0fc3eeb397f3a1e9b14e6e9d910cd5a9609b4140 # v0.7.0
+    uses: dubinsky/podval-gradle/.github/workflows/dependency-updates.yml@<peeled> # vX.Y.Z
 ----
 
 Add `.github/dependabot.yml` only after every `dubinsky/podval-gradle` `uses:` line in that repository is already a
