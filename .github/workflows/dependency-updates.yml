@@ -14,7 +14,9 @@
 # This workflow does not receive publish secrets.
 #
 # Caller (another repository). Pin the peeled commit of annotated tag vX.Y.Z.
-# Put `# vX.Y.Z` on that line. Copy the SHA from that version's changelog.
+# Put `# vX.Y.Z` on that line.
+# Look up the SHA with:
+#   git ls-remote --tags https://github.com/dubinsky/podval-gradle 'vX.Y.Z^{}'
 # Do not pin a tag. Issues must be enabled on the caller repository.
 #
 #   name: Dependency updates
@@ -32,7 +34,7 @@
 #         contents: write
 #         pull-requests: write
 #         issues: write
-#       uses: dubinsky/podval-gradle/.github/workflows/dependency-updates.yml@0fc3eeb397f3a1e9b14e6e9d910cd5a9609b4140 # v0.7.0
+#       uses: dubinsky/podval-gradle/.github/workflows/dependency-updates.yml@<peeled> # vX.Y.Z
 #
 # This repository's caller is dependency-updates-check.yml, which uses the relative path.
 
