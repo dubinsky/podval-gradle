@@ -143,7 +143,7 @@ The person does not add "and open the pull request".
 
 This path is documented and must keep working.
 It does not depend on the Bot.
-A release on that path prints the workflow link and ends.
+A release on that path dispatches `publish.yaml`, prints the workflow link, and ends.
 GitHub's email to the required reviewer and the Actions page are the alerts for each `publish` gate.
 In the Cloud Agents dashboard, open `closure`, open Builds, and start an agent from a Build.
 That start has the repositories checked out for that environment and the account paste.
@@ -157,13 +157,15 @@ It starts the agent from chat, names the environment, and opens a docs pull requ
 Without the Bot, the person does those starts from the dashboard, from Slack or Teams with `@Build env=closure`, or
 accepts that a GitHub `@Build` comment cannot name the environment.
 Approving `publish` stays the person either way.
-The release agent prints the link to the Publish from tag workflow and ends.
-`grok/bot.md` is the watch of that run: each `publish` gate, then the conclusion.
+The release agent dispatches `publish.yaml`, and a Central release waits for the upload run so it can dispatch `publish`.
+The last message prints the Publish workflow link and ends.
+`grok/bot.md` is the watch of that last run: each `publish` gate, then the conclusion.
 The watch is an unauthenticated GET of the run and of its jobs, about once a minute.
 The Bot does not approve, and it does not start another agent turn.
 A release the Bot did not start is outside that watch.
 GitHub's email to the required reviewer and the Actions page are then the alerts for each gate.
-A cloud agent does not stay up across that approval.
+A cloud agent stays up for a Central upload approval.
+It does not stay up across the later Central `publish` approval, or across a Portal approval.
 `Plan`, `Implement`, and `Release` stay the three prompts.
 
 == Desktop and laptop update
@@ -230,7 +232,8 @@ Public logs are world-readable.
 The `publish` environment allows the default branch only.
 Approval hands the secrets to the job in the commit that was approved, and that job can print them.
 `prevent_self_review` is off because the only account that can approve is the account that starts the agent.
-The agent does not approve and does not read the caller run.
+The agent does not approve.
+A Central release agent reads the upload run until that run completes, then dispatches `publish`.
 The Bot reads that run until `status` is `completed`.
 A job whose `status` is `waiting` is one gate.
 Those reads are unauthenticated GETs of `/repos/{owner}/{repo}/actions/runs/{run_id}` and
@@ -244,7 +247,7 @@ It does not read `wait_timer`.
 The POST stays forbidden even when `current_user_can_approve` is true.
 A Bot GitHub connection that is not read-only can approve, so the watch does not use that connection.
 Saying the approval line does not approve.
-A failed `conclusion` ends the watch, and so does a skipped `resolve`.
+A failed `conclusion` ends the watch.
 A fork pull request does not receive the secrets.
 A pull request opened as the owner is not a fork.
 The environment branch rule is what keeps `refs/pull/*/merge` away from the secrets.
@@ -256,7 +259,7 @@ The poll runs after the publish action because the publish approval has not happ
 Callers pin `publish-library.yaml` to a peeled tag SHA.
 The poll does not run on a caller until that pin moves.
 GitHub loads the caller workflow from the default branch, and that workflow calls the pinned SHA, so merging a new
-`publish-library.yaml` to `master` does not change what a tag push runs.
+`publish-library.yaml` to `master` does not change what a `publish.yaml` dispatch runs.
 Do not dispatch another repository's workflow.
 The README section "Pinning the workflows and the action" is the pin shape.
 This manual does not restate it.
@@ -266,4 +269,4 @@ It does not search `/agent/repos` and it does not dispatch the weekly job.
 
 The continuation row in `grok/bootstrap.md` is gone.
 The poll in the pinned workflow is the POM check.
-Merging `publish-library.yaml` to `master` still does not change what a tag push runs.
+Merging `publish-library.yaml` to `master` still does not change what a `publish.yaml` dispatch runs.

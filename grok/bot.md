@@ -36,35 +36,31 @@ The person approves the `publish` environment.
 Saying the approval line does not approve.
 
 When the release agent this chat started has finished, and its last message names the tag `vx.y.z` and links to
-`publish-from-tag.yaml`, watch the caller run that tag push started.
+`publish.yaml`, watch the caller run that dispatch started.
 A release this chat did not start is outside the watch.
 A non-release agent is outside the watch.
 
-The Publish tag run is the `publish-tag.yaml` run whose `head_branch` is `vx.y.z`.
-That run's head SHA is the tagged commit.
-That run is the one whose actor login is reported when `resolve` is skipped.
+The caller is the earliest `publish.yaml` run whose event is `workflow_dispatch`, whose `head_branch` is `master`,
+and whose display title is `Publish vx.y.z publish` or `Publish vx.y.z portal`.
+A Central upload run is `Publish vx.y.z upload`.
+The release agent waits on that upload run and then dispatches `publish`.
+Watch the upload run only when the release agent has not yet finished.
 Do not select the caller by the tag SHA or by head SHA.
-On a `workflow_run`, `head_sha` is the default branch, which is the tagged commit only when that commit is still
-the branch tip.
-The caller is the earliest `publish-from-tag.yaml` run whose event is `workflow_run` and whose `created_at` is
-after that Publish tag run completed.
-The selection reads are public unauthenticated GETs of the newest runs of each workflow file.
+On a `workflow_dispatch` of `publish.yaml`, `head_sha` is the default branch tip.
+The selection reads are public unauthenticated GETs of the newest runs of that workflow file.
 Send no token and no `Authorization` header.
 Do not use an authenticated GitHub connection for any read in this watch.
 
 ```
-/repos/{owner}/{repo}/actions/workflows/publish-tag.yaml/runs
-/repos/{owner}/{repo}/actions/workflows/publish-from-tag.yaml/runs
+/repos/{owner}/{repo}/actions/workflows/publish.yaml/runs
 ```
 
-Until the caller run id is known, repeat those reads.
+Until the caller run id is known, repeat that read.
 The gap is about one minute.
-`Publish tag` completes before `Publish from tag` exists.
 
 Once the run id is known, each pass GETs the run URL.
 It GETs the jobs URL when `status` is `waiting` or `completed`.
 The watch uses those two URLs.
-The actor login, when `resolve` is skipped, is that same run URL for the Publish tag run id.
 The gap stays about one minute.
 
 ```
@@ -91,8 +87,9 @@ If that jobs GET is HTTP 200 and no job has `status` `waiting`, do not say the a
 that pass as `guard` or as the concurrency queue, do not invent a second run id, wait the gap, and GET the run
 again.
 If that jobs GET is HTTP 200, each job whose `status` is `waiting` is a gate.
-The job name is the `name` that GET returned, such as `upload / Publish` or `publish / Publish`.
-A Central release reports `upload / Publish` and then `publish / Publish`.
+The job name is the `name` that GET returned, such as `publish / Publish`.
+A Central upload dispatch reports `publish / Publish`.
+A later Central publish dispatch reports `publish / Publish` again.
 A Portal release reports its one waiting job.
 For each such job name, say the sentence once.
 While that job's `status` stays `waiting`, do not say the sentence again.
@@ -116,14 +113,8 @@ If that jobs GET is not HTTP 200, report the run status, the conclusion, and the
 approval line.
 If that jobs GET is HTTP 200 and `conclusion` is `failure`, `cancelled`, `timed_out`, or `startup_failure`, report
 that conclusion, the name of each job whose `conclusion` is one of those four, and the run URL.
-If that jobs GET is HTTP 200 and `conclusion` is `success` or `skipped` and job `resolve` has `conclusion`
-`skipped`, nothing was uploaded: report the actor login from the Publish tag run whose `head_branch` is `vx.y.z`,
-and do not say the approval line.
-That login is on a GET of `/repos/{owner}/{repo}/actions/runs/{run_id}` for that Publish tag run id.
-If that jobs GET is HTTP 200 and `conclusion` is `success` and job `resolve` does not have `conclusion` `skipped`,
-report success and the run URL.
-If that jobs GET is HTTP 200 and `conclusion` is `skipped` and job `resolve` does not have `conclusion` `skipped`,
-report the run status and the conclusion.
+If that jobs GET is HTTP 200 and `conclusion` is `success`, report success and the run URL.
+If that jobs GET is HTTP 200 and `conclusion` is `skipped`, report the run status and the conclusion.
 If that jobs GET is HTTP 200 and `conclusion` is not `failure`, `cancelled`, `timed_out`, `startup_failure`,
 `success`, or `skipped`, report the run status and the conclusion.
 Do not start another agent turn after any of these messages.

@@ -321,13 +321,18 @@ If the SHA is not that tag's commit, Dependabot can move the line to the latest 
 not the latest release.
 GitHub documents that behavior for the GitHub Actions ecosystem.
 
-Look up the peeled commit of the release tag:
+Pushing a `v*` tag does not publish Maven Central or the Gradle Plugin Portal.
+A git-only `v*` tag can mark a workflow change, such as `.github/workflows/ci.yml`, without publishing those artifacts.
+Publication starts only when `publish.yaml` is dispatched on `master`.
+A Central publication is two dispatches: `upload`, then `publish` with the deployment id from the upload summary.
+
+Look up the peeled commit of the tag:
 
 ----
 git ls-remote --tags https://github.com/dubinsky/podval-gradle 'vX.Y.Z^{}'
 ----
 
-Replace `vX.Y.Z` with the release tag.
+Replace `vX.Y.Z` with the tag.
 The first field of the matching line is `<peeled>`.
 Do not invent a SHA.
 
@@ -405,7 +410,7 @@ This stanza does not update `generate/action.yml` or the `actions/checkout@v6` s
 The same file also opens pull requests when a version tag written in a workflow file, such as `actions/checkout@v6`,
 moves to a new major.
 Merging those is separate from merging a `podval-gradle` pin.
-A checkout major inside the pinned action is a `podval-gradle` edit, published by the next tag, not a Dependabot pull
+A checkout major inside the pinned action is a `podval-gradle` edit, recorded by the next tag, not a Dependabot pull
 request on the caller.
 
 `publish-library.yaml` receives only the secrets the caller lists.

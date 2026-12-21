@@ -193,20 +193,13 @@ It does not apply on the desktop.
 The desktop path is the previous section.
 
 Look in this checkout's `.github/workflows`.
-Publication starts when the annotated tag is pushed.
-`publish-tag.yaml` runs on that push.
+Publication starts when `publish.yaml` is dispatched on `master`.
 Read its `name`.
-That file checks nothing out and holds no secrets.
-`publish-from-tag.yaml` runs when that workflow completes.
-Read its `name`.
-GitHub loads `publish-from-tag.yaml` from the default branch.
-Before pushing the tag, `publish-tag.yaml` must be in the release commit and `publish-from-tag.yaml` must be on
-`origin/master`.
-If either file is missing, remote publication is not set up.
+Pushing the annotated tag does not publish.
+Before dispatching, `publish.yaml` must be on `origin/master`.
+If that file is missing, remote publication is not set up.
 Do not invent a workflow file, and do not run the desktop upload tasks.
-`publish.yaml` stays `workflow_dispatch` for a person to retry by hand.
-The agent does not call it.
-`publish-from-tag.yaml` checks out this repository only.
+The dispatched build checks out this repository only.
 It does not include sibling checkouts, so that build is already pins-only.
 Do not add `-P` flags.
 
@@ -259,25 +252,56 @@ git push origin vx.y.z
 git push origin :refs/heads/<name>
 ```
 
-Pushing the tag starts the workflow named in `publish-tag.yaml`.
-Do not dispatch a workflow.
-A 403 from `workflow_dispatch` is not the result of the release.
+Pushing the tag does not start publication.
+Dispatch `publish.yaml` on `master`.
+A Central caller takes `tag`, `action` `upload`, and an empty `deployment_id`.
+A Portal caller takes `tag`.
+A 403 from `workflow_dispatch` is a failed release.
 Do not hand the release back as commands for a person to run.
 
-The last message names the workflow in `publish-from-tag.yaml`, names the tag `vx.y.z`, and links to that workflow file.
+```
+gh workflow run publish.yaml --ref master -f tag=vx.y.z -f action=upload
+gh workflow run publish.yaml --ref master -f tag=vx.y.z
+```
+
+Use the first command when `publish.yaml` has an `action` input.
+Use the second command when it does not.
+
+A Portal dispatch is the whole publication.
+Skip the upload wait.
+
+A Central upload is not a release.
+Stay up for that upload run.
+The person still approves the `publish` environment.
+Do not approve.
+Find the upload run with a public GET of
+`/repos/{owner}/{repo}/actions/workflows/publish.yaml/runs`.
+The upload run is the earliest `workflow_dispatch` whose `head_branch` is `master` and whose display title is
+`Publish vx.y.z upload`.
+Poll `/repos/{owner}/{repo}/actions/runs/{run_id}` until `status` is `completed`.
+The gap is about one minute.
+Stop if `conclusion` is not `success`.
+GET `/repos/{owner}/{repo}/actions/runs/{run_id}/jobs`, then read that Publish job log.
+The deployment id is the UUID in `Nmcp: deployment bundle '<id>' uploaded.`
+Stop if that line is missing or not unique.
+Then dispatch `publish.yaml` on `master` with `tag`, `action` `publish`, and that `deployment_id`.
 
 ```
-https://github.com/<owner>/<repo>/actions/workflows/publish-from-tag.yaml
+gh workflow run publish.yaml --ref master -f tag=vx.y.z -f action=publish -f deployment_id=<id>
 ```
 
-Do not wait for a run id.
-Do not GET a run, a job, or pending deployments.
-Do not read `status` or `conclusion`.
+The last message names the workflow in `publish.yaml`, names the tag `vx.y.z`, and links to that workflow file.
+
+```
+https://github.com/<owner>/<repo>/actions/workflows/publish.yaml
+```
+
+After the last dispatch, do not wait for that run id.
 Do not say the approval sentence.
 The agent does not approve the `publish` environment.
 Do not resume.
 Do not start a second agent.
-Do not keep the cloud VM up.
+Do not keep the cloud VM up across the last `publish` approval.
 
 The release does not search `/agent/repos`, does not open a pin pull request, and does not dispatch the weekly job.
 The poll in the pinned workflow is the POM check.
@@ -287,5 +311,6 @@ This procedure does not run that poll.
 This section is the release path for Grok Web and for a Cloud Agent, including a start from the dashboard with no Bot.
 GitHub's email to the required reviewer, and the Actions page for that workflow, are the alerts for each `publish`
 approval.
-A cloud agent does not stay up across that approval.
+A cloud agent stays up for a Central upload approval so it can read the deployment id.
+It does not stay up across the later Central `publish` approval, or across a Portal approval.
 The procedure ends with the workflow link.
