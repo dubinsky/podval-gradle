@@ -66,7 +66,7 @@ concurrency:
 jobs:
   guard:
     name: Check tag
-    if: github.ref == 'refs/heads/master' && (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_run')
+    if: github.ref == 'refs/heads/master' && github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -77,7 +77,7 @@ jobs:
           DEPLOYMENT_ID: ${{ inputs.deployment_id }}
         run: |
           set -euo pipefail
-          test "$GITHUB_EVENT_NAME" = workflow_dispatch || test "$GITHUB_EVENT_NAME" = workflow_run
+          test "$GITHUB_EVENT_NAME" = workflow_dispatch
           test "$GITHUB_REF" = refs/heads/master
           case "$ACTION" in
             upload|publish|portal) ;;
@@ -150,7 +150,7 @@ jobs:
   publish:
     name: Publish
     needs: guard
-    if: github.ref == 'refs/heads/master' && (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_run')
+    if: github.ref == 'refs/heads/master' && github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: ${{ (inputs.action == 'publish' || inputs.action == 'portal') && 180 || 30 }}
     environment: publish
@@ -164,7 +164,7 @@ jobs:
           DEPLOYMENT_ID: ${{ inputs.deployment_id }}
         run: |
           set -euo pipefail
-          test "$GITHUB_EVENT_NAME" = workflow_dispatch || test "$GITHUB_EVENT_NAME" = workflow_run
+          test "$GITHUB_EVENT_NAME" = workflow_dispatch
           test "$GITHUB_REF" = refs/heads/master
           case "$ACTION" in
             upload|publish|portal) ;;
@@ -298,7 +298,7 @@ jobs:
           echo "deployment_id=${id}" >> "$GITHUB_OUTPUT"
           {
             echo
-            echo "This upload is not a release. A tag-push run's publish job reads this deployment id. A manual retry dispatches publish.yaml with action \`publish\` and this id. Reject that approval, or drop the deployment in the Central Portal UI, to leave it unreleased."
+            echo "This upload is not a release. A later dispatch of publish.yaml with action \`publish\` and this id releases it. Reject that approval, or drop the deployment in the Central Portal UI, to leave it unreleased."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publish Central deployment

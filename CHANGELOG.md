@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- Pushing a `v*` tag no longer starts Maven Central or the Gradle Plugin Portal.
+  `publish.yaml` (`workflow_dispatch` on `master`) is the publishing entry.
+  Central keeps separate `upload` and `publish` dispatches, each with the `publish` environment approval.
+  A git-only `v*` tag can mark a workflow change without publishing those artifacts.
 - Reusable workflow `.github/workflows/ci.yml` checks out the composite, sets up Temurin Java
   and Gradle, and runs `./gradlew`.
   Inputs are `java-version` (default `25`), `gradle-arguments` (default `build`),
@@ -12,7 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
   `KEY=VALUE` lines).
   This repository's `CI.yaml` runs the script tests in a `Scripts` job and calls that workflow
   from `build`.
-- Callers look up the peeled commit of a release tag.
+- Callers look up the peeled commit of a `v*` tag.
   A post-tag commit no longer records workflow pin SHAs in this file or in `README.adoc`.
 - `podvalPublish.name` defaults to `base.archivesName`.
   `base.archivesName` defaults to the project name.
