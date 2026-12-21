@@ -234,6 +234,43 @@ includes:
     property: xmlDir
 ----
 
+== Reusable CI workflow
+
+`.github/workflows/ci.yml` is the shared pull-request and push gate.
+It checks out the composite, sets up Temurin Java, sets up Gradle, and runs `./gradlew`.
+`runs-on` is `ubuntu-latest`.
+The workflow grants `contents: read`.
+`actions/setup-java` and `gradle/actions/setup-gradle` are pinned to commit SHAs and always run.
+The composite checkout inside that file is pinned to a commit SHA of this repository.
+
+GitHub runs a reusable workflow only when another workflow calls it.
+Each repository that wants this gate adds a caller.
+The caller keeps its own `on:` triggers.
+The called job name is qualified as `<caller-job> / <callee-job>`.
+
+The inputs are optional:
+
+`java-version`::
+Temurin version passed to `actions/setup-java`.
+Default `25`.
+`gradle-arguments`::
+Arguments passed to `./gradlew`.
+Default `build`.
+`additional-gradle-arguments`::
+Extra arguments appended after `gradle-arguments`.
+Default empty.
+`gradle-environment`::
+`KEY=VALUE` lines exported for the Gradle step.
+Default empty.
+
+Pin this workflow the way <<pinning-the-workflows>> describes.
+Do not pin `@master` or a tag.
+The caller skeleton is in that section.
+
+This repository calls that file from `.github/workflows/CI.yaml`.
+The relative `uses` path does not need a tag or a SHA.
+That caller also runs the script tests in a separate `Scripts` job.
+
 == Dependency update alerts
 
 `org.podval.conventions.settings` registers `dependencyUpdates`.
@@ -295,12 +332,36 @@ The first field of the matching line is `<peeled>`.
 Do not invent a SHA.
 
 ----
+uses: dubinsky/podval-gradle/.github/workflows/ci.yml@<peeled> # vX.Y.Z
 uses: dubinsky/podval-gradle/.github/workflows/publish-library.yaml@<peeled> # vX.Y.Z
 uses: dubinsky/podval-gradle/.github/workflows/dependency-updates.yml@<peeled> # vX.Y.Z
 uses: dubinsky/podval-gradle/.github/actions/composite-checkout@<peeled> # vX.Y.Z
 ----
 
-Order is publish, then dependency-updates, then composite-checkout.
+Order is CI, then publish, then dependency-updates, then composite-checkout.
+
+Caller skeleton for the CI job:
+
+----
+name: CI
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    permissions:
+      contents: read
+    uses: dubinsky/podval-gradle/.github/workflows/ci.yml@<peeled> # vX.Y.Z
+----
+
+Pass `with:` only when a default does not fit.
+`gradle-arguments: check` selects `./gradlew check`.
+`additional-gradle-arguments` holds flags such as `--no-daemon`.
+`gradle-environment` holds `KEY=VALUE` lines for the Gradle step.
 
 Caller skeleton for the weekly job:
 
