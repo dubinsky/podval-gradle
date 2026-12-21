@@ -6,8 +6,8 @@ on:
   pull_request:
 
 jobs:
-  build:
-    name: Build
+  scripts:
+    name: Scripts
     runs-on: ubuntu-latest
     steps:
       - name: Check out composite
@@ -30,15 +30,6 @@ jobs:
         working-directory: ${{ steps.composites.outputs.working-directory }}
         run: bin/layout-composites_test.sh
 
-      - name: Set up Java 25
-        uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: 25
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v6
-
-      - name: Build and test
-        working-directory: ${{ steps.composites.outputs.working-directory }}
-        run: ./gradlew build
+  build:
+    name: Build
+    uses: ./.github/workflows/ci.yml

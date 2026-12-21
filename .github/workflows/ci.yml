@@ -1,0 +1,82 @@
+# Reusable CI for a repository that uses composite-checkout.
+# Callers pin this file by commit SHA. They pass optional inputs for Java,
+# Gradle arguments, and KEY=VALUE environment lines.
+#
+#   jobs:
+#     build:
+#       permissions:
+#         contents: read
+#       uses: dubinsky/podval-gradle/.github/workflows/ci.yml@<peeled> # vX.Y.Z
+#       # <peeled> is the peeled commit of annotated tag vX.Y.Z.
+#       # Look it up with:
+#       #   git ls-remote --tags https://github.com/dubinsky/podval-gradle 'vX.Y.Z^{}'
+#       with:
+#         java-version: "25"
+#         gradle-arguments: build
+#
+# This repository's caller is CI.yaml, which uses the relative path.
+
+name: CI
+
+on:
+  workflow_call:
+    inputs:
+      java-version:
+        description: Java version passed to actions/setup-java
+        required: false
+        type: string
+        default: "25"
+      gradle-arguments:
+        description: Arguments passed to ./gradlew
+        required: false
+        type: string
+        default: build
+      additional-gradle-arguments:
+        description: Extra arguments appended after gradle-arguments
+        required: false
+        type: string
+        default: ""
+      gradle-environment:
+        description: KEY=VALUE lines exported for the Gradle step
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out composite
+        id: composites
+        uses: dubinsky/podval-gradle/.github/actions/composite-checkout@6046f14854ab04899fbe1d7a6218fe039aa782d7 # v0.8.0
+
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ inputs.java-version }}
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      - name: Apply Gradle environment
+        if: ${{ inputs.gradle-environment != '' }}
+        env:
+          GRADLE_ENVIRONMENT: ${{ inputs.gradle-environment }}
+        run: |
+          set -euo pipefail
+          printf '%s\n' "$GRADLE_ENVIRONMENT" >> "$GITHUB_ENV"
+
+      - name: Build and test
+        working-directory: ${{ steps.composites.outputs.working-directory }}
+        env:
+          GRADLE_ARGUMENTS: ${{ inputs.gradle-arguments }}
+          ADDITIONAL_GRADLE_ARGUMENTS: ${{ inputs.additional-gradle-arguments }}
+        run: |
+          set -euo pipefail
+          # Unquoted so each caller-supplied argument is a separate word.
+          ./gradlew ${GRADLE_ARGUMENTS} ${ADDITIONAL_GRADLE_ARGUMENTS}
