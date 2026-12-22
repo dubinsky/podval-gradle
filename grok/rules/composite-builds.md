@@ -80,6 +80,17 @@ A design, a plan, a compaction summary, or workspace memory does not replace tha
 Run the gate it names, and run the consumers it names.
 A push does not run that walk.
 
+### Semantic change of an existing API
+
+When a library change alters the runtime semantics or contract of an existing API without changing its signature, a
+green consumer `./gradlew check` is not enough.
+Search every checked-out consumer named by that library's `AGENTS.md` for callers of the changed API, including thin
+wrappers and forwarding overloads.
+List each caller found and whether it relied on the old behavior.
+Migrate callers that did.
+Verify that consumer tests assert the new behavior directly.
+A test that only asserts `!contains` of an old rendered value does not count.
+
 Do not detach a clone merely to recreate origin/master.
 In each other clone, and only when the shared name is not master, stop if git status --porcelain is non-empty.
 Report the path and the status.

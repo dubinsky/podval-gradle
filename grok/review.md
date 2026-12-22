@@ -24,6 +24,21 @@ A cloud session must not go look for the file.
 This is a Cloud Agent or Grok Web.
 Open a pull request.
 Do not push `master`.
+
+### Semantic library change
+
+Before `/review`, when the library change alters the runtime semantics or contract of an existing API without changing
+its signature, check that every consumer call site and wrapper was found, including thin wrappers and forwarding
+overloads.
+Check that callers that relied on the old behavior were migrated.
+Check that consumer tests assert the new behavior directly.
+A missing wrapper caller is a bug for `/review`.
+A consumer test that only asserts `!contains` of an old rendered value is a bug for `/review`.
+When the change adds a convenience helper or a replacement API, check sibling API symmetry and that consumers adopted
+the replacement API.
+A leftover noted as "still…" in a pull request is finished, or opened as an issue.
+It is not left only in the pull request body.
+
 Before opening the pull request, run `/review` so a separate review agent reads the diff.
 When `/review` reports bugs, fix those bugs and run `/review` again.
 Repeat until a `/review` reports no bugs or four `/review` runs are done.

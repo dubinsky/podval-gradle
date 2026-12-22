@@ -17,6 +17,13 @@ A start from a Build of `closure` is the dashboard path.
 It already has the checkouts selected for that environment and, once the paste is the paragraph, the account paste.
 Do not send a per-run brief on that path.
 
+When the Bot starts a codebase review, it uses the usual start path and sends no per-run brief.
+The always-on rule file `grok/rules/codebase-review.md` is the brief.
+When the Bot sees a leftover noted as "still…" in an implementation or follow-up pull request, it opens an issue in that
+repository.
+If an issue is the wrong place, it reports the leftover to the person.
+It does not leave the leftover only in chat.
+
 As of 7 December 2026 the mention is `@Build`, on Slack, Linear, and GitHub.
 Some Grok Build doc pages still show `@cursor` (My Machines, pools).
 This file says `@Build`.
