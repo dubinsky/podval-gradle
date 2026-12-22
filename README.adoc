@@ -181,6 +181,9 @@ Pin this action the way <<pinning-the-workflows>> describes.
 Do not pin `@master` or a tag.
 On `pull_request`, the primary checkout stays the head repository and the head SHA, including when that head is a fork.
 `repo:` may name `github.repository` instead of the fork, and may not name a different repository.
+The action checks out at most eight repositories, counting the primary.
+Seven dependency slots are unrolled because a composite `uses:` cannot loop.
+A ninth repository fails with `refusing a 9th repository checkout`.
 
 ----
 - name: Check out composite
@@ -220,6 +223,9 @@ The manifest `path` is the group layout.
 Joined onto the real directory, that relative path misses the clone, so the script writes an absolute `*Dir` property
 into `$HOME/.gradle/gradle.properties`.
 Gradle reads that file from any working directory.
+The write happens only in the cloud environment: when `PODVAL_CLOUD_ROOT` is set, or when `/agent` is a directory.
+A run elsewhere exits without creating or rewriting that file.
+`bin/cloud-install` is the cloud install entry and refuses to run unless `/agent` is a directory.
 
 The block below is an example.
 `Podval`, `OpenTorah`, and `CognoMath` are the groups on one machine.
@@ -490,7 +496,7 @@ Calling it again does not duplicate an argument that is already present.
 The plugin does not call it.
 
 When `scala` is applied, this plugin does not set `scala.zincVersion`.
-Gradle 9.9.3 conventions it to `1.12.0` (`ScalaBasePlugin.DEFAULT_ZINC_VERSION`).
+Gradle 9.9.4 conventions it to `1.12.0` (`ScalaBasePlugin.DEFAULT_ZINC_VERSION`).
 A build-script assignment still wins, whether it runs before or after this plugin.
 Do not add a per-repository `scala.zincVersion` pin or a per-repository Zinc `rejectVersionIf`.
 The settings plugin already keeps the selected `org.scala-sbt:zinc_*` version out of the outdated count.

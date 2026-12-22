@@ -148,7 +148,8 @@ def scriptTests = [
     command: ['bash', 'bin/layout-composites_test.sh'],
     inputs: [
       'bin/layout-composites',
-      'bin/layout-composites_test.sh'
+      'bin/layout-composites_test.sh',
+      'bin/cloud-install'
     ]
   ]
 ]

@@ -11,6 +11,8 @@ WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 export HOME="$WORK/home"
 mkdir -p "$HOME"
+export PODVAL_CLOUD_ROOT="$WORK/cloud-root"
+mkdir -p "$PODVAL_CLOUD_ROOT"
 
 RUN_STATUS=0
 RUN_STDOUT=""
@@ -35,11 +37,7 @@ run_layout() {
   local layout="$1"
   shift
   set +e
-  if [[ $# -gt 0 ]]; then
-    env "$@" "$SCRIPT" --layout "$layout" >"$WORK/stdout" 2>"$WORK/stderr"
-  else
-    "$SCRIPT" --layout "$layout" >"$WORK/stdout" 2>"$WORK/stderr"
-  fi
+  env "$@" "$SCRIPT" --layout "$layout" >"$WORK/stdout" 2>"$WORK/stderr"
   RUN_STATUS=$?
   set -e
   RUN_STDOUT=$(cat "$WORK/stdout")
@@ -453,6 +451,48 @@ example_group_writes_one_owned_property() {
   expect_props example_group_writes_one_owned_property "$(printf '# layout-composites libDir\nlibDir=%s\n' "$dep")"
 }
 
+desktop_run_does_not_write() {
+  local base consumer dep layout props before
+  base="$WORK/desktop-refuse"
+  consumer="$base/consumer"
+  dep="$base/lib"
+  mkdir -p "$consumer" "$dep"
+  write_manifest "$consumer" example/app OpenTorah/app \
+    example/lib Podval/lib libDir
+  layout="$base/layout"
+  printf '%s %s\n' example/app "$consumer" > "$layout"
+  printf '%s %s\n' example/lib "$dep" >> "$layout"
+  use_home "$base/home"
+  mkdir -p "$HOME/.gradle"
+  props="$(props_path)"
+  printf 'keep=yes\n' > "$props"
+  before=$(cat "$props")
+  run_layout "$layout" -u PODVAL_CLOUD_ROOT
+  if [[ -d /agent ]]; then
+    # /agent is the cloud signal, so the write still happens on this machine.
+    expect_status "cloud directory still writes" 0
+    expect_props "cloud directory still writes" "$(printf 'keep=yes\n# layout-composites libDir\nlibDir=%s\n' "$dep")"
+  else
+    expect_status desktop_run_does_not_write 1
+    [[ "$(cat "$props")" == "$before" ]] || fail "desktop_run_does_not_write changed the properties file"
+    [[ "$RUN_STDERR" == *"refusing to write"* ]] || fail "desktop refuse stderr: $RUN_STDERR"
+  fi
+}
+
+cloud_install_refuses_without_agent() {
+  local status stderr
+  if [[ -d /agent ]]; then
+    return 0
+  fi
+  set +e
+  stderr=$("$HERE/cloud-install" 2>&1 >/dev/null)
+  status=$?
+  set -e
+  [[ "$status" -ne 0 ]] || fail "cloud-install ran without /agent"
+  [[ "$stderr" == *"refusing to run outside the cloud environment"* ]] \
+    || fail "cloud-install stderr: $stderr"
+}
+
 same_root_relative
 cross_tree_relative
 renamed_infra_clones_use_the_layout_path
@@ -469,3 +509,5 @@ manifest_repo_mismatch
 parse_error_does_not_clobber
 no_manifest_is_skipped
 example_group_writes_one_owned_property
+desktop_run_does_not_write
+cloud_install_refuses_without_agent
