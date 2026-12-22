@@ -27,6 +27,7 @@ import org.gradle.api.logging.Logging;
  * {@link VersionFilters} (non-stable versions and padded components) and
  * {@code rejectNewerZinc} (newer {@code org.scala-sbt} modules named {@code zinc_*}).
  * {@code podvalSettings.acceptVersionIf} may keep a non-stable version.
+ * {@code podvalSettings.acceptBesomCoreVersions} keeps Besom {@code -core.} versions.
  * When {@code podvalCentral} is {@code true} (any case, after trim), applies
  * {@code com.gradleup.nmcp.settings} and the USER_MANAGED Central Portal block.
  */
