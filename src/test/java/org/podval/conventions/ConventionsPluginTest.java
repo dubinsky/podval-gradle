@@ -1647,6 +1647,63 @@ final class ConventionsPluginTest {
   }
 
   @Test
+  void pluginPublishBeforeScalaUsesScalaDoc() throws IOException {
+    writeSettings(
+      """
+      pluginManagement {
+        repositories {
+          gradlePluginPortal()
+          mavenCentral()
+        }
+      }
+      plugins {
+        id 'org.podval.conventions.settings'
+      }
+      rootProject.name = 'conventions-test'
+      """
+    );
+    writeBuild(
+      """
+      plugins {
+        id 'com.gradle.plugin-publish' version '2.2.1'
+        id 'org.podval.conventions.publish'
+        id 'scala'
+      }
+      scala.scalaVersion = '3.9.0'
+      podvalPublish {
+        gitHubRepository = 'dubinsky/scalajs-gradle'
+        orgName = 'Podval Group'
+        orgUrl = 'https://www.podval.org'
+        developerId = 'dub'
+        developerName = 'Leonid Dubinsky'
+        developerEmail = 'dub@podval.org'
+        developerUrl = 'https://dub.podval.org'
+        developerTimezone = '-5'
+      }
+      gradlePlugin {
+        plugins {
+          dummy {
+            id = 'conventions.test.dummy'
+            implementationClass = 'org.gradle.api.plugins.JavaLibraryPlugin'
+          }
+        }
+      }
+      tasks.register('assertJavadocJar') {
+        doLast {
+          def jar = tasks.named('javadocJar', Jar).get()
+          def dependencies = jar.taskDependencies.getDependencies(jar)*.name
+          assert jar.archiveClassifier.get() == 'javadoc'
+          assert dependencies.contains('scaladoc')
+          assert !dependencies.contains('javadoc')
+        }
+      }
+      """
+    );
+    BuildResult result = runner("assertJavadocJar").build();
+    assertEquals(TaskOutcome.SUCCESS, result.task(":assertJavadocJar").getOutcome());
+  }
+
+  @Test
   void configurationCacheReusesScalaDocJavadocJar() throws IOException {
     writeSettingsWithConventions();
     writeBuild(
@@ -2586,6 +2643,47 @@ final class ConventionsPluginTest {
     );
     String gitignore = Files.readString(projectDir.resolve(".gitignore"));
     assertEquals(1, gitignore.lines().filter(".scalafmt.conf"::equals).count(), gitignore);
+
+    BuildResult cached = GradleRunner.create()
+      .withProjectDir(projectDir.toFile())
+      .withPluginClasspath()
+      .withArguments("help", "--configuration-cache")
+      .forwardOutput()
+      .build();
+    assertTrue(cached.getOutput().contains("BUILD SUCCESSFUL"), cached.getOutput());
+    BuildResult reused = GradleRunner.create()
+      .withProjectDir(projectDir.toFile())
+      .withPluginClasspath()
+      .withArguments("help", "--configuration-cache")
+      .forwardOutput()
+      .build();
+    assertTrue(reused.getOutput().contains("Reusing configuration cache."), reused.getOutput());
+  }
+
+  @Test
+  void removedScalafmtConfUrlFails() throws IOException {
+    writeSettingsWithConventions();
+    writeBuild(
+      """
+      plugins {
+        id 'scala'
+        id 'org.podval.conventions'
+      }
+      podval {
+        formatScala = true
+      }
+      """
+    );
+    BuildResult failed = GradleRunner.create()
+      .withProjectDir(projectDir.toFile())
+      .withPluginClasspath()
+      .withArguments("help", "-PpodvalScalafmtConfUrl=https://example.invalid/.scalafmt.conf")
+      .forwardOutput()
+      .buildAndFail();
+    assertTrue(
+      failed.getOutput().contains("podvalScalafmtConfUrl is no longer supported"),
+      failed.getOutput()
+    );
   }
 
   @Test

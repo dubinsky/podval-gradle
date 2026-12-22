@@ -19,6 +19,7 @@ final class ScalafmtConf {
   static final String SPOTLESS_ID = "com.diffplug.spotless";
   static final String CONF_NAME = ".scalafmt.conf";
   static final String DIR_PROPERTY = "podvalGradleDir";
+  static final String URL_PROPERTY = "podvalScalafmtConfUrl";
 
   /**
    * Used when {@code podvalGradleDir} is unset and the settings-directory manifest is absent
@@ -35,6 +36,11 @@ final class ScalafmtConf {
 
   static void install(Project project) {
     Project root = project.getRootProject();
+    if (root.getProviders().gradleProperty(URL_PROPERTY).getOrNull() != null) {
+      throw new GradleException(
+        URL_PROPERTY + " is no longer supported; the plugin packages " + CONF_NAME
+      );
+    }
     File dest = new File(root.getRootDir(), CONF_NAME);
     File local = localConf(root);
     if (local == null || !sameFile(local, dest)) {

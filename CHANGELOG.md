@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
   in the plugin.
   A set `podvalGradleDir` that is not a checkout with that file fails and names the property and the resolved path.
   The plugin no longer downloads the conf from `master`.
+  `podvalScalafmtConfUrl` fails if it is set.
 - `org.podval.conventions.settings` logs a skipped library `includeBuild` with the property name and resolved path.
   A derived missing path logs at `info`.
   A set `*Dir` property whose path is missing logs at `warn`.
