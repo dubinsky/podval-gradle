@@ -12,6 +12,7 @@
 # A Gradle release candidate alone does not open the issue. The full report is still
 # in the issue body when the issue is open.
 # This workflow does not receive publish secrets.
+# java-version is optional and defaults to 25.
 #
 # Caller (another repository). Pin the peeled commit of annotated tag vX.Y.Z.
 # Put `# vX.Y.Z` on that line.
@@ -42,6 +43,12 @@ name: Dependency updates (reusable)
 
 on:
   workflow_call:
+    inputs:
+      java-version:
+        description: Java version passed to actions/setup-java
+        required: false
+        type: string
+        default: "25"
 
 permissions:
   contents: write
@@ -86,11 +93,11 @@ jobs:
             exit 1
           fi
 
-      - name: Set up Java (Temurin 25)
+      - name: Set up Java
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: "25"
+          java-version: ${{ inputs.java-version }}
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
