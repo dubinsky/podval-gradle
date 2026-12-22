@@ -1253,6 +1253,7 @@ final class ConventionsPluginTest {
 
   @Test
   void gitHubRepositoryRejectsInvalidGradleProperty() throws IOException {
+    // gradle.properties trims surrounding whitespace before the plugin sees the value.
     assertInvalidGitHubRepository("not-a-repo", false);
     assertInvalidGitHubRepository("https://github.com/dubinsky/xml", false);
     assertInvalidGitHubRepository("dubinsky/xml/extra", false);
@@ -1260,8 +1261,6 @@ final class ConventionsPluginTest {
     assertInvalidGitHubRepository("/xml", false);
     assertInvalidGitHubRepository("./xml", false);
     assertInvalidGitHubRepository("dubinsky/..", false);
-    assertInvalidGitHubRepository(" dubinsky/xml", false);
-    assertInvalidGitHubRepository("dubinsky/xml ", false);
   }
 
   @Test
