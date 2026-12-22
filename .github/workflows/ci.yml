@@ -1,6 +1,7 @@
 # Reusable CI for a repository that uses composite-checkout.
 # Callers pin this file by commit SHA. They pass optional inputs for Java,
 # Gradle arguments, and KEY=VALUE environment lines.
+# Each non-blank gradle-arguments line is one ./gradlew invocation.
 #
 #   jobs:
 #     build:
@@ -27,15 +28,10 @@ on:
         type: string
         default: "25"
       gradle-arguments:
-        description: Arguments passed to ./gradlew
+        description: One ./gradlew argument list per non-blank line
         required: false
         type: string
         default: build
-      additional-gradle-arguments:
-        description: Extra arguments appended after gradle-arguments
-        required: false
-        type: string
-        default: ""
       gradle-environment:
         description: KEY=VALUE lines exported for the Gradle step
         required: false
@@ -88,21 +84,15 @@ jobs:
         working-directory: ${{ steps.composites.outputs.working-directory }}
         env:
           GRADLE_ARGUMENTS: ${{ inputs.gradle-arguments }}
-          ADDITIONAL_GRADLE_ARGUMENTS: ${{ inputs.additional-gradle-arguments }}
         run: |
           set -euo pipefail
           set -f
-          args=()
-          append_args() {
-            local value=$1
-            local -a parts=()
-            if [[ $value =~ [^[:space:]] ]]; then
-              value=${value//$'\n'/ }
-              value=${value//$'\r'/ }
-              IFS=$' \t\n' read -r -a parts <<< "$value"
-              args+=("${parts[@]}")
+          while IFS= read -r line || [[ -n $line ]]; do
+            line=${line%$'\r'}
+            if [[ $line =~ ^[[:space:]]*$ ]]; then
+              continue
             fi
-          }
-          append_args "$GRADLE_ARGUMENTS"
-          append_args "$ADDITIONAL_GRADLE_ARGUMENTS"
-          ./gradlew "${args[@]}"
+            args=()
+            IFS=$' \t' read -r -a args <<< "$line"
+            ./gradlew "${args[@]}"
+          done <<< "$GRADLE_ARGUMENTS"

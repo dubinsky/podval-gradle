@@ -108,17 +108,51 @@ class CiGradleTest(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertEqual(github_env.read_text(encoding="utf-8"), "")
 
-    def write_gradlew(self, directory: Path) -> Path:
+    def write_gradlew(self, directory: Path, fail_on: str | None = None) -> Path:
         recorded = directory / "args.txt"
+        fail_clause = ""
+        if fail_on is not None:
+            fail_clause = (
+                "for arg in \"$@\"; do\n"
+                f"  if [[ $arg == '{fail_on}' ]]; then\n"
+                "    exit 1\n"
+                "  fi\n"
+                "done\n"
+            )
         script = directory / "gradlew"
         script.write_text(
             "#!/usr/bin/env bash\n"
             "set -euo pipefail\n"
-            f"printf '%s\\n' \"$@\" > '{recorded}'\n",
+            f"printf 'BEGIN\\n' >> '{recorded}'\n"
+            f"printf '%s\\n' \"$@\" >> '{recorded}'\n"
+            f"printf 'END\\n' >> '{recorded}'\n"
+            + fail_clause,
             encoding="utf-8",
         )
         script.chmod(script.stat().st_mode | stat.S_IEXEC)
         return recorded
+
+    def invocations(self, recorded: Path) -> list[list[str]]:
+        if not recorded.exists():
+            return []
+        found: list[list[str]] = []
+        current: list[str] | None = None
+        for line in recorded.read_text(encoding="utf-8").splitlines():
+            if line == "BEGIN":
+                current = []
+                continue
+            if line == "END":
+                if current is None:
+                    raise AssertionError("END without BEGIN")
+                found.append(current)
+                current = None
+                continue
+            if current is None:
+                raise AssertionError(f"argument outside invocation: {line}")
+            current.append(line)
+        if current is not None:
+            raise AssertionError("unterminated invocation")
+        return found
 
     def test_arguments_split_on_whitespace(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -126,47 +160,50 @@ class CiGradleTest(unittest.TestCase):
             recorded = self.write_gradlew(work)
             result = self.run_script(
                 self.build_script,
-                {
-                    "GRADLE_ARGUMENTS": "--no-daemon check",
-                    "ADDITIONAL_GRADLE_ARGUMENTS": "--stacktrace",
-                },
+                {"GRADLE_ARGUMENTS": "--no-daemon check"},
                 work,
             )
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(
-                recorded.read_text(encoding="utf-8").splitlines(),
-                ["--no-daemon", "check", "--stacktrace"],
-            )
+            self.assertEqual(self.invocations(recorded), [["--no-daemon", "check"]])
 
-    def test_empty_additional_arguments_add_no_empty_arg(self) -> None:
+    def test_each_non_blank_line_is_one_invocation(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
             recorded = self.write_gradlew(work)
             result = self.run_script(
                 self.build_script,
-                {"GRADLE_ARGUMENTS": "build", "ADDITIONAL_GRADLE_ARGUMENTS": ""},
+                {"GRADLE_ARGUMENTS": "check\n-p sample compileScala\n"},
                 work,
             )
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(recorded.read_text(encoding="utf-8").splitlines(), ["build"])
+            self.assertEqual(
+                self.invocations(recorded),
+                [["check"], ["-p", "sample", "compileScala"]],
+            )
 
-    def test_newlines_split_as_whitespace(self) -> None:
+    def test_blank_lines_are_skipped(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
             recorded = self.write_gradlew(work)
             result = self.run_script(
                 self.build_script,
-                {
-                    "GRADLE_ARGUMENTS": "--no-daemon\ncheck",
-                    "ADDITIONAL_GRADLE_ARGUMENTS": "",
-                },
+                {"GRADLE_ARGUMENTS": "\ncheck\n\n  \nbuild\n"},
                 work,
             )
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(
-                recorded.read_text(encoding="utf-8").splitlines(),
-                ["--no-daemon", "check"],
+            self.assertEqual(self.invocations(recorded), [["check"], ["build"]])
+
+    def test_stops_on_first_failure(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            recorded = self.write_gradlew(work, fail_on="fail")
+            result = self.run_script(
+                self.build_script,
+                {"GRADLE_ARGUMENTS": "fail\nshould-not-run\n"},
+                work,
             )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(self.invocations(recorded), [["fail"]])
 
     def test_glob_characters_are_not_expanded(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -175,11 +212,11 @@ class CiGradleTest(unittest.TestCase):
             recorded = self.write_gradlew(work)
             result = self.run_script(
                 self.build_script,
-                {"GRADLE_ARGUMENTS": "check *", "ADDITIONAL_GRADLE_ARGUMENTS": ""},
+                {"GRADLE_ARGUMENTS": "check *"},
                 work,
             )
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(recorded.read_text(encoding="utf-8").splitlines(), ["check", "*"])
+            self.assertEqual(self.invocations(recorded), [["check", "*"]])
 
 
 if __name__ == "__main__":
