@@ -19,9 +19,6 @@ final class ScalafmtConf {
   static final String SPOTLESS_ID = "com.diffplug.spotless";
   static final String CONF_NAME = ".scalafmt.conf";
   static final String DIR_PROPERTY = "podvalGradleDir";
-  static final String URL_PROPERTY = "podvalScalafmtConfUrl";
-  static final String CONF_URL =
-    "https://raw.githubusercontent.com/dubinsky/podval-gradle/master/.scalafmt.conf";
 
   /**
    * Used when {@code podvalGradleDir} is unset and the settings-directory manifest is absent
@@ -42,11 +39,9 @@ final class ScalafmtConf {
     File local = localConf(root);
     if (local == null || !sameFile(local, dest)) {
       String localPath = local == null ? "" : local.getAbsolutePath();
-      String url = root.getProviders().gradleProperty(URL_PROPERTY).getOrElse(CONF_URL);
-      String content = root.getProviders().of(ScalafmtConfSource.class, spec -> {
-        spec.getParameters().getLocalPath().set(localPath);
-        spec.getParameters().getUrl().set(url);
-      }).get();
+      String content = root.getProviders().of(ScalafmtConfSource.class, spec ->
+        spec.getParameters().getLocalPath().set(localPath)
+      ).get();
       writeIfChanged(dest, content);
       ensureGitignore(new File(root.getRootDir(), ".gitignore"));
     }
@@ -58,7 +53,15 @@ final class ScalafmtConf {
   private static File localConf(Project root) {
     String configured = root.getProviders().gradleProperty(DIR_PROPERTY).getOrNull();
     if (configured != null) {
-      return confIn(root.file(configured));
+      File checkout = root.file(configured);
+      File conf = confIn(checkout);
+      if (conf == null) {
+        throw new GradleException(
+          DIR_PROPERTY + " is set to " + checkout.getAbsolutePath()
+            + " but that path is not a checkout with " + CONF_NAME
+        );
+      }
+      return conf;
     }
     Directory settingsDirectory = root.getLayout().getSettingsDirectory();
     File settingsDir = settingsDirectory.getAsFile();

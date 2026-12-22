@@ -68,9 +68,18 @@ final class ConventionsSettingsIncludesTest {
     Path consumer = consumer("site");
     writeManifest(consumer, libraryManifest("xmlDir", "dubinsky/xml", "Podval/xml"));
     writeSettings(consumer, settings("", ""));
-    BuildResult result = run(consumer, "help");
+    BuildResult quiet = run(consumer, "help");
+    assertTrue(quiet.getOutput().contains("INCLUDED_COUNT 0"), quiet.getOutput());
+    assertTrue(quiet.getOutput().contains("BUILD SUCCESSFUL"), quiet.getOutput());
+    assertFalse(quiet.getOutput().contains("skip includeBuild of xmlDir"), quiet.getOutput());
+    BuildResult result = run(consumer, "help", "--info");
     assertTrue(result.getOutput().contains("INCLUDED_COUNT 0"), result.getOutput());
-    assertTrue(result.getOutput().contains("BUILD SUCCESSFUL"), result.getOutput());
+    assertTrue(
+      result.getOutput().contains(
+        "skip includeBuild of xmlDir at " + projectDir.resolve("xml").toAbsolutePath()
+      ),
+      result.getOutput()
+    );
   }
 
   @Test
@@ -79,8 +88,14 @@ final class ConventionsSettingsIncludesTest {
     Files.createDirectories(projectDir.resolve("xml"));
     writeManifest(consumer, libraryManifest("xmlDir", "dubinsky/xml", "Podval/xml"));
     writeSettings(consumer, settings("", ""));
-    BuildResult result = run(consumer, "help");
+    BuildResult result = run(consumer, "help", "--info");
     assertTrue(result.getOutput().contains("INCLUDED_COUNT 0"), result.getOutput());
+    assertTrue(
+      result.getOutput().contains(
+        "skip includeBuild of xmlDir at " + projectDir.resolve("xml").toAbsolutePath()
+      ),
+      result.getOutput()
+    );
   }
 
   @Test
@@ -99,9 +114,14 @@ final class ConventionsSettingsIncludesTest {
     checkout("xml");
     writeManifest(consumer, libraryManifest("xmlDir", "dubinsky/xml", "Podval/xml"));
     writeSettings(consumer, settings("", ""));
-    BuildResult result = run(consumer, "help", "-PxmlDir=" + projectDir.resolve("missing-override"));
+    Path missing = projectDir.resolve("missing-override");
+    BuildResult result = run(consumer, "help", "-PxmlDir=" + missing);
     assertTrue(result.getOutput().contains("INCLUDED_COUNT 0"), result.getOutput());
     assertTrue(result.getOutput().contains("BUILD SUCCESSFUL"), result.getOutput());
+    assertTrue(
+      result.getOutput().contains("skip includeBuild of xmlDir at " + missing.toAbsolutePath()),
+      result.getOutput()
+    );
   }
 
   @Test

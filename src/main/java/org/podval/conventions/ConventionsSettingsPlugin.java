@@ -20,6 +20,7 @@ import org.gradle.api.initialization.Settings;
  * empty at {@code settingsEvaluated}, and the versions settings plugin.
  * Reads {@code .podval/composites.yml} from the settings directory and
  * {@code includeBuild}s present library checkouts.
+ * A missing include directory is skipped and logged.
  * The root {@code dependencyUpdates} task has two {@code rejectVersionIf} rules:
  * {@link VersionFilters} (non-stable versions and padded components) and
  * {@code rejectNewerZinc} (newer {@code org.scala-sbt} modules named {@code zinc_*}).
@@ -120,6 +121,16 @@ public final class ConventionsSettingsPlugin implements Plugin<Settings> {
       }
       if (dir.isDirectory() && new File(dir, "settings.gradle").isFile()) {
         settings.includeBuild(dir);
+      } else {
+        boolean explicit = settings.getProviders().gradleProperty(include.property()).getOrNull() != null;
+        String message = "org.podval.conventions.settings: skip includeBuild of "
+          + include.property() + " at " + dir.getAbsolutePath()
+          + " because the directory is missing or has no settings.gradle";
+        if (explicit) {
+          settings.getLogger().warn(message);
+        } else {
+          settings.getLogger().info(message);
+        }
       }
     }
   }

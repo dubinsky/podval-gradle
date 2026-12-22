@@ -19,7 +19,7 @@ public abstract class ConventionsExtension {
   static final String NATIVE_ACCESS = "--enable-native-access=ALL-UNNAMED";
   static final String UNSAFE_ACCESS = "--sun-misc-unsafe-memory-access=allow";
 
-  private final List<String> scalaCompilerParameters = new ArrayList<>(List.of(
+  private final List<String> scalaCompilerParameters = new ScalaCompilerParameters(List.of(
     "-new-syntax",
     "-feature",
     "-language:strictEquality",
@@ -48,6 +48,73 @@ public abstract class ConventionsExtension {
     }
     scalaCompilerParameters.clear();
     scalaCompilerParameters.addAll(parameters);
+  }
+
+  static void rejectJavaOutputFlag(String flag) {
+    if (flag != null && (flag.startsWith("-release") || flag.startsWith("-java-output-version"))) {
+      throw new GradleException(
+        "podval.scalaCompilerParameters contains '" + flag + "'; set podval.javaOutputVersion instead"
+      );
+    }
+  }
+
+  /**
+   * Live list so build scripts can {@code add} and {@code remove}.
+   * A {@code -release} or {@code -java-output-version} entry fails on mutation.
+   */
+  static final class ScalaCompilerParameters extends ArrayList<String> {
+    ScalaCompilerParameters(List<String> initial) {
+      super();
+      for (String flag : initial) {
+        super.add(flag);
+      }
+    }
+
+    @Override
+    public boolean add(String flag) {
+      rejectJavaOutputFlag(flag);
+      return super.add(flag);
+    }
+
+    @Override
+    public void add(int index, String flag) {
+      rejectJavaOutputFlag(flag);
+      super.add(index, flag);
+    }
+
+    @Override
+    public boolean addAll(java.util.Collection<? extends String> flags) {
+      for (String flag : flags) {
+        rejectJavaOutputFlag(flag);
+      }
+      return super.addAll(flags);
+    }
+
+    @Override
+    public boolean addAll(int index, java.util.Collection<? extends String> flags) {
+      for (String flag : flags) {
+        rejectJavaOutputFlag(flag);
+      }
+      return super.addAll(index, flags);
+    }
+
+    @Override
+    public String set(int index, String flag) {
+      rejectJavaOutputFlag(flag);
+      return super.set(index, flag);
+    }
+
+    @Override
+    public void replaceAll(java.util.function.UnaryOperator<String> operator) {
+      List<String> next = new ArrayList<>(size());
+      for (String flag : this) {
+        String replaced = operator.apply(flag);
+        rejectJavaOutputFlag(replaced);
+        next.add(replaced);
+      }
+      super.clear();
+      super.addAll(next);
+    }
   }
 
   public void allowJdkRestrictedAccess() {

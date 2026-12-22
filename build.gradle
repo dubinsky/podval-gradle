@@ -47,6 +47,10 @@ gradlePlugin {
   }
 }
 
+tasks.named('processResources', ProcessResources) {
+  from(layout.projectDirectory.file('.scalafmt.conf'))
+}
+
 tasks.named('test', Test) {
   useJUnitPlatform()
 }

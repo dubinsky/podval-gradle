@@ -5,6 +5,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- When `podval.formatScala` is true, the shared `.scalafmt.conf` comes from a local checkout or from the file packaged
+  in the plugin.
+  A set `podvalGradleDir` that is not a checkout with that file fails and names the property and the resolved path.
+  The plugin no longer downloads the conf from `master`.
+- `org.podval.conventions.settings` logs a skipped library `includeBuild` with the property name and resolved path.
+  A derived missing path logs at `info`.
+  A set `*Dir` property whose path is missing logs at `warn`.
+- `podval.scalaCompilerParameters` rejects a `-release` or `-java-output-version` entry when the list is edited.
+  `add` and `remove` still work.
+- When `scala` is already applied, `org.podval.conventions.publish` registers the ScalaDoc `javadocJar` immediately.
+  A `javadocJar` that `com.gradle.plugin-publish` already created is still switched to ScalaDoc.
 - `podvalPublish` requires `orgName`, `orgUrl`, `developerId`, `developerName`, `developerEmail`, and `developerUrl`.
   `developerTimezone` is optional and is omitted from the POM when unset.
   The plugin no longer defaults organization or developer identity.

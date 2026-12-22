@@ -174,11 +174,7 @@ public final class ConventionsPlugin implements Plugin<Project> {
   private static void applyScalaFlags(ScalaCompile scalaCompile, ConventionsExtension podval) {
     List<String> extensionFlags = podval.getScalaCompilerParameters();
     for (String flag : extensionFlags) {
-      if (flag.startsWith("-release") || flag.startsWith("-java-output-version")) {
-        throw new GradleException(
-          "podval.scalaCompilerParameters contains '" + flag + "'; set podval.javaOutputVersion instead"
-        );
-      }
+      ConventionsExtension.rejectJavaOutputFlag(flag);
     }
 
     // Scala 2 rejects -new-syntax, -language:strictEquality, -source:future, and -java-output-version.

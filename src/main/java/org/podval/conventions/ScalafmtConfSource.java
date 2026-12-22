@@ -6,22 +6,18 @@ import org.gradle.api.provider.ValueSource;
 import org.gradle.api.provider.ValueSourceParameters;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.HttpURLConnection;
-import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Reads {@code .scalafmt.conf} from a local checkout, or downloads it.
+ * Reads {@code .scalafmt.conf} from a local checkout, or from the plugin classpath.
  * A {@link ValueSource} so the configuration cache stores the bytes.
  */
 public abstract class ScalafmtConfSource implements ValueSource<String, ScalafmtConfSource.Params> {
   public interface Params extends ValueSourceParameters {
-    /** Absolute path of the checkout file, or empty when the build should download. */
+    /** Absolute path of the checkout file, or empty when the build should use the plugin resource. */
     Property<String> getLocalPath();
-
-    Property<String> getUrl();
   }
 
   @Override
@@ -34,33 +30,17 @@ public abstract class ScalafmtConfSource implements ValueSource<String, Scalafmt
         throw new GradleException("Could not read " + local, e);
       }
     }
-    return download(getParameters().getUrl().get());
+    return packaged();
   }
 
-  private static String download(String url) {
-    HttpURLConnection connection = null;
-    try {
-      connection = (HttpURLConnection) URI.create(url).toURL().openConnection();
-      connection.setInstanceFollowRedirects(true);
-      connection.setConnectTimeout(30_000);
-      connection.setReadTimeout(30_000);
-      connection.setRequestProperty("Accept", "text/plain");
-      connection.setRequestProperty("User-Agent", "podval-gradle");
-      int status = connection.getResponseCode();
-      if (status != HttpURLConnection.HTTP_OK) {
-        throw new GradleException("Could not download " + url + ": HTTP " + status);
+  static String packaged() {
+    try (InputStream in = ScalafmtConfSource.class.getResourceAsStream("/" + ScalafmtConf.CONF_NAME)) {
+      if (in == null) {
+        throw new GradleException("Plugin is missing packaged " + ScalafmtConf.CONF_NAME);
       }
-      try (InputStream in = connection.getInputStream()) {
-        return new String(in.readAllBytes(), StandardCharsets.UTF_8);
-      }
-    } catch (GradleException e) {
-      throw e;
+      return new String(in.readAllBytes(), StandardCharsets.UTF_8);
     } catch (IOException e) {
-      throw new GradleException("Could not download " + url, e);
-    } finally {
-      if (connection != null) {
-        connection.disconnect();
-      }
+      throw new GradleException("Could not read packaged " + ScalafmtConf.CONF_NAME, e);
     }
   }
 }
