@@ -24,8 +24,8 @@ import org.gradle.api.initialization.Settings;
  * {@link VersionFilters} (non-stable versions and padded components) and
  * {@code rejectNewerZinc} (newer {@code org.scala-sbt} modules named {@code zinc_*}).
  * {@code podvalSettings.acceptVersionIf} may keep a non-stable version.
- * When {@code podvalCentral=true}, applies {@code com.gradleup.nmcp.settings} and
- * the USER_MANAGED Central Portal block.
+ * When {@code podvalCentral} is {@code true} (any case, after trim), applies
+ * {@code com.gradleup.nmcp.settings} and the USER_MANAGED Central Portal block.
  */
 public final class ConventionsSettingsPlugin implements Plugin<Settings> {
   public static final String PLUGIN_ID = "org.podval.conventions.settings";
@@ -149,9 +149,17 @@ public final class ConventionsSettingsPlugin implements Plugin<Settings> {
   }
 
   private static boolean publishesToCentral(Settings settings) {
-    return settings.getProviders()
-      .gradleProperty(CENTRAL_PROPERTY)
-      .map("true"::equals)
-      .getOrElse(false);
+    String raw = settings.getProviders().gradleProperty(CENTRAL_PROPERTY).getOrNull();
+    if (raw == null) {
+      return false;
+    }
+    String value = raw.trim();
+    if (value.isEmpty() || value.equalsIgnoreCase("false")) {
+      return false;
+    }
+    if (value.equalsIgnoreCase("true")) {
+      return true;
+    }
+    throw new GradleException(CENTRAL_PROPERTY + " must be true or false: " + raw);
   }
 }

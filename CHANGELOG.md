@@ -5,6 +5,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- `podvalPublish` requires `orgName`, `orgUrl`, `developerId`, `developerName`, `developerEmail`, and `developerUrl`.
+  `developerTimezone` is optional and is omitted from the POM when unset.
+  The plugin no longer defaults organization or developer identity.
+  The jar manifest still takes `Implementation-Vendor` from `orgName`.
+- `podvalPublish.gitHubRepository` must be exact `owner/name`.
+  Each segment matches `[A-Za-z0-9._-]+` and is not `.` or `..`.
+  URLs, extra slashes, empty segments, and surrounding whitespace fail.
+- `podvalCentral` is trimmed.
+  Unset, blank, and `false` (any case) leave Central publishing off.
+  `true` (any case) turns it on.
+  Any other non-empty value fails and names `podvalCentral` and the value.
 - Third-party `uses:` lines in this repository's workflows and in `composite-checkout` are pinned to commit SHAs.
   Dependabot updates those pins in workflows and in `.github/actions/*` together.
   The Scripts job fails when an external `uses:` is not a 40-character commit SHA.

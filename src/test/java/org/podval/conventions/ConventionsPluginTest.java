@@ -181,6 +181,13 @@ final class ConventionsPluginTest {
       }
       podvalPublish {
         gitHubRepository = 'dubinsky/xml'
+        orgName = 'Podval Group'
+        orgUrl = 'https://www.podval.org'
+        developerId = 'dub'
+        developerName = 'Leonid Dubinsky'
+        developerEmail = 'dub@podval.org'
+        developerUrl = 'https://dub.podval.org'
+        developerTimezone = '-5'
       }
       assert pluginManager.hasPlugin('com.gradleup.nmcp.aggregation')
       assert pluginManager.hasPlugin('com.gradleup.nmcp')
@@ -214,6 +221,97 @@ final class ConventionsPluginTest {
     writeBuild("plugins { id 'org.podval.conventions' }\n");
     BuildResult result = runner("help").build();
     assertTrue(result.getOutput().contains("BUILD SUCCESSFUL"), result.getOutput());
+  }
+
+  @Test
+  void centralPortalWhenPodvalCentralIsTrueIgnoringCase() throws IOException {
+    Files.writeString(
+      projectDir.resolve("gradle.properties"),
+      """
+      podvalCentral=TRUE
+      mavenCentralUsername=the-user
+      mavenCentralPassword=the-password
+      """,
+      StandardCharsets.UTF_8
+    );
+    writeSettings(
+      """
+      plugins {
+        id 'org.podval.conventions.settings'
+      }
+      assert pluginManager.hasPlugin('com.gradleup.nmcp.settings')
+      rootProject.name = 'central-true-case'
+      """
+    );
+    writeBuild("plugins { id 'org.podval.conventions' }\n");
+    runner("help", "--configuration-cache").build();
+    BuildResult second = runner("help", "--configuration-cache").build();
+    assertTrue(second.getOutput().contains("Reusing configuration cache."), second.getOutput());
+  }
+
+  @Test
+  void centralPortalStaysOffWhenPodvalCentralIsFalseIgnoringCase() throws IOException {
+    Files.writeString(
+      projectDir.resolve("gradle.properties"),
+      "podvalCentral=FALSE\n",
+      StandardCharsets.UTF_8
+    );
+    writeSettings(
+      """
+      plugins {
+        id 'org.podval.conventions.settings'
+      }
+      assert !pluginManager.hasPlugin('com.gradleup.nmcp.settings')
+      rootProject.name = 'central-false-case'
+      """
+    );
+    writeBuild("plugins { id 'org.podval.conventions' }\n");
+    runner("help", "--configuration-cache").build();
+    BuildResult second = runner("help", "--configuration-cache").build();
+    assertTrue(second.getOutput().contains("Reusing configuration cache."), second.getOutput());
+  }
+
+  @Test
+  void centralPortalStaysOffWhenPodvalCentralIsBlank() throws IOException {
+    Files.writeString(
+      projectDir.resolve("gradle.properties"),
+      "podvalCentral=   \n",
+      StandardCharsets.UTF_8
+    );
+    writeSettings(
+      """
+      plugins {
+        id 'org.podval.conventions.settings'
+      }
+      assert !pluginManager.hasPlugin('com.gradleup.nmcp.settings')
+      rootProject.name = 'central-blank'
+      """
+    );
+    writeBuild("plugins { id 'org.podval.conventions' }\n");
+    runner("help", "--configuration-cache").build();
+    BuildResult second = runner("help", "--configuration-cache").build();
+    assertTrue(second.getOutput().contains("Reusing configuration cache."), second.getOutput());
+  }
+
+  @Test
+  void centralPortalRejectsUnknownPodvalCentralValue() throws IOException {
+    Files.writeString(
+      projectDir.resolve("gradle.properties"),
+      "podvalCentral=yes\n",
+      StandardCharsets.UTF_8
+    );
+    writeSettings(
+      """
+      plugins {
+        id 'org.podval.conventions.settings'
+      }
+      rootProject.name = 'central-invalid'
+      """
+    );
+    writeBuild("plugins { id 'org.podval.conventions' }\n");
+    BuildResult result = runner("help", "--configuration-cache").buildAndFail();
+    assertTrue(result.getOutput().contains("podvalCentral"), result.getOutput());
+    assertTrue(result.getOutput().contains("yes"), result.getOutput());
   }
 
   @Test
@@ -794,6 +892,13 @@ final class ConventionsPluginTest {
         gitHubRepository = 'dubinsky/xml'
         name = 'Podval XML'
         inceptionYear = '2026'
+        orgName = 'Podval Group'
+        orgUrl = 'https://www.podval.org'
+        developerId = 'dub'
+        developerName = 'Leonid Dubinsky'
+        developerEmail = 'dub@podval.org'
+        developerUrl = 'https://dub.podval.org'
+        developerTimezone = '-5'
       }
       """
     );
@@ -803,7 +908,13 @@ final class ConventionsPluginTest {
     assertTrue(pom.contains("<name>Podval XML</name>"), pom);
     assertTrue(pom.contains("<url>https://github.com/dubinsky/xml</url>"), pom);
     assertTrue(pom.contains("<inceptionYear>2026</inceptionYear>"), pom);
+    assertTrue(pom.contains("<id>dub</id>"), pom);
+    assertTrue(pom.contains("<name>Leonid Dubinsky</name>"), pom);
     assertTrue(pom.contains("<email>dub@podval.org</email>"), pom);
+    assertTrue(pom.contains("<url>https://dub.podval.org</url>"), pom);
+    assertTrue(pom.contains("<organization>Podval Group</organization>"), pom);
+    assertTrue(pom.contains("<organizationUrl>https://www.podval.org</organizationUrl>"), pom);
+    assertTrue(pom.contains("<timezone>-5</timezone>"), pom);
     assertTrue(pom.contains("<name>Podval Group</name>"), pom);
     assertTrue(pom.contains("<url>https://www.podval.org</url>"), pom);
     assertTrue(pom.contains("Apache-2.0"), pom);
@@ -824,14 +935,24 @@ final class ConventionsPluginTest {
         gitHubRepository = 'opentorah/opentorah'
         orgName = 'Open Torah Project'
         orgUrl = 'https://www.opentorah.org'
+        developerId = 'dub'
+        developerName = 'Leonid Dubinsky'
         developerEmail = 'dub@opentorah.org'
+        developerUrl = 'https://dub.podval.org'
+        developerTimezone = '-5'
         inceptionYear = '2018'
       }
       """
     );
     runner("generatePomFileForLibraryPublication").build();
     String pom = Files.readString(projectDir.resolve("build/publications/library/pom-default.xml"));
+    assertTrue(pom.contains("<id>dub</id>"), pom);
+    assertTrue(pom.contains("<name>Leonid Dubinsky</name>"), pom);
     assertTrue(pom.contains("<email>dub@opentorah.org</email>"), pom);
+    assertTrue(pom.contains("<url>https://dub.podval.org</url>"), pom);
+    assertTrue(pom.contains("<organization>Open Torah Project</organization>"), pom);
+    assertTrue(pom.contains("<organizationUrl>https://www.opentorah.org</organizationUrl>"), pom);
+    assertTrue(pom.contains("<timezone>-5</timezone>"), pom);
     assertTrue(pom.contains("<name>Open Torah Project</name>"), pom);
     assertTrue(pom.contains("<url>https://www.opentorah.org</url>"), pom);
     assertFalse(pom.contains("dub@podval.org"), pom);
@@ -848,6 +969,13 @@ final class ConventionsPluginTest {
       }
       podvalPublish {
         gitHubRepository = 'dubinsky/xml'
+        orgName = 'Podval Group'
+        orgUrl = 'https://www.podval.org'
+        developerId = 'dub'
+        developerName = 'Leonid Dubinsky'
+        developerEmail = 'dub@podval.org'
+        developerUrl = 'https://dub.podval.org'
+        developerTimezone = '-5'
       }
       tasks.register('assertPublishPlugins') {
         doLast {
@@ -872,6 +1000,14 @@ final class ConventionsPluginTest {
         id 'maven-publish'
         id 'org.podval.conventions.publish'
       }
+      podvalPublish {
+        orgName = 'Podval Group'
+        orgUrl = 'https://www.podval.org'
+        developerId = 'dub'
+        developerName = 'Leonid Dubinsky'
+        developerEmail = 'dub@podval.org'
+        developerUrl = 'https://dub.podval.org'
+      }
       """
     );
     BuildResult result = runner("generatePomFileForLibraryPublication").buildAndFail();
@@ -895,6 +1031,15 @@ final class ConventionsPluginTest {
         id 'java-library'
         id 'maven-publish'
         id 'org.podval.conventions.publish'
+      }
+      podvalPublish {
+        orgName = 'Podval Group'
+        orgUrl = 'https://www.podval.org'
+        developerId = 'dub'
+        developerName = 'Leonid Dubinsky'
+        developerEmail = 'dub@podval.org'
+        developerUrl = 'https://dub.podval.org'
+        developerTimezone = '-5'
       }
       """
     );
@@ -921,6 +1066,13 @@ final class ConventionsPluginTest {
       }
       podvalPublish {
         gitHubRepository = 'dubinsky/xml'
+        orgName = 'Podval Group'
+        orgUrl = 'https://www.podval.org'
+        developerId = 'dub'
+        developerName = 'Leonid Dubinsky'
+        developerEmail = 'dub@podval.org'
+        developerUrl = 'https://dub.podval.org'
+        developerTimezone = '-5'
       }
       """
     );
@@ -956,6 +1108,15 @@ final class ConventionsPluginTest {
         id 'java-library'
         id 'org.podval.conventions.publish'
       }
+      podvalPublish {
+        orgName = 'Podval Group'
+        orgUrl = 'https://www.podval.org'
+        developerId = 'dub'
+        developerName = 'Leonid Dubinsky'
+        developerEmail = 'dub@podval.org'
+        developerUrl = 'https://dub.podval.org'
+        developerTimezone = '-5'
+      }
       """,
       StandardCharsets.UTF_8
     );
@@ -984,6 +1145,15 @@ final class ConventionsPluginTest {
         id 'java-library'
         id 'org.podval.conventions.publish'
       }
+      podvalPublish {
+        orgName = 'Podval Group'
+        orgUrl = 'https://www.podval.org'
+        developerId = 'dub'
+        developerName = 'Leonid Dubinsky'
+        developerEmail = 'dub@podval.org'
+        developerUrl = 'https://dub.podval.org'
+        developerTimezone = '-5'
+      }
       """
     );
     runner("generatePomFileForLibraryPublication", "--configuration-cache").build();
@@ -992,6 +1162,106 @@ final class ConventionsPluginTest {
       "--configuration-cache"
     ).build();
     assertTrue(second.getOutput().contains("Reusing configuration cache."), second.getOutput());
+  }
+
+  @Test
+  void publishOmitsTimezoneWhenUnset() throws IOException {
+    writeSettingsWithConventions();
+    writeBuild(
+      """
+      plugins {
+        id 'java-library'
+        id 'org.podval.conventions.publish'
+      }
+      podvalPublish {
+        gitHubRepository = 'dubinsky/xml'
+        orgName = 'Podval Group'
+        orgUrl = 'https://www.podval.org'
+        developerId = 'dub'
+        developerName = 'Leonid Dubinsky'
+        developerEmail = 'dub@podval.org'
+        developerUrl = 'https://dub.podval.org'
+      }
+      """
+    );
+    runner("generatePomFileForLibraryPublication").build();
+    String pom = Files.readString(projectDir.resolve("build/publications/library/pom-default.xml"));
+    assertTrue(pom.contains("<id>dub</id>"), pom);
+    assertFalse(pom.contains("<timezone>"), pom);
+  }
+
+  @Test
+  void jarRequiresOrgName() throws IOException {
+    writeSettingsWithConventions();
+    writeBuild(
+      """
+      plugins {
+        id 'java-library'
+        id 'org.podval.conventions.publish'
+      }
+      podvalPublish {
+        gitHubRepository = 'dubinsky/xml'
+      }
+      """
+    );
+    BuildResult result = runner("jar", "--configuration-cache").buildAndFail();
+    assertTrue(result.getOutput().contains("podvalPublish.orgName is required"), result.getOutput());
+  }
+
+  @Test
+  void pomRequiresOrgName() throws IOException {
+    assertPomRequires("orgName", identityWithout("orgName"));
+  }
+
+  @Test
+  void pomRequiresOrgUrl() throws IOException {
+    assertPomRequires("orgUrl", identityWithout("orgUrl"));
+  }
+
+  @Test
+  void pomRequiresDeveloperId() throws IOException {
+    assertPomRequires("developerId", identityWithout("developerId"));
+  }
+
+  @Test
+  void pomRequiresDeveloperName() throws IOException {
+    assertPomRequires("developerName", identityWithout("developerName"));
+  }
+
+  @Test
+  void pomRequiresDeveloperEmail() throws IOException {
+    assertPomRequires("developerEmail", identityWithout("developerEmail"));
+  }
+
+  @Test
+  void pomRequiresDeveloperUrl() throws IOException {
+    assertPomRequires("developerUrl", identityWithout("developerUrl"));
+  }
+
+  @Test
+  void gitHubRepositoryRejectsInvalidExtensionValue() throws IOException {
+    assertInvalidGitHubRepository("not-a-repo", true);
+    assertInvalidGitHubRepository("https://github.com/dubinsky/xml", true);
+    assertInvalidGitHubRepository("dubinsky/xml/extra", true);
+    assertInvalidGitHubRepository("dubinsky/", true);
+    assertInvalidGitHubRepository("/xml", true);
+    assertInvalidGitHubRepository("./xml", true);
+    assertInvalidGitHubRepository("dubinsky/..", true);
+    assertInvalidGitHubRepository(" dubinsky/xml", true);
+    assertInvalidGitHubRepository("dubinsky/xml ", true);
+  }
+
+  @Test
+  void gitHubRepositoryRejectsInvalidGradleProperty() throws IOException {
+    assertInvalidGitHubRepository("not-a-repo", false);
+    assertInvalidGitHubRepository("https://github.com/dubinsky/xml", false);
+    assertInvalidGitHubRepository("dubinsky/xml/extra", false);
+    assertInvalidGitHubRepository("dubinsky/", false);
+    assertInvalidGitHubRepository("/xml", false);
+    assertInvalidGitHubRepository("./xml", false);
+    assertInvalidGitHubRepository("dubinsky/..", false);
+    assertInvalidGitHubRepository(" dubinsky/xml", false);
+    assertInvalidGitHubRepository("dubinsky/xml ", false);
   }
 
   @Test
@@ -1009,6 +1279,13 @@ final class ConventionsPluginTest {
       scala.scalaVersion = '3.9.0'
       podvalPublish {
         gitHubRepository = 'dubinsky/xml'
+        orgName = 'Podval Group'
+        orgUrl = 'https://www.podval.org'
+        developerId = 'dub'
+        developerName = 'Leonid Dubinsky'
+        developerEmail = 'dub@podval.org'
+        developerUrl = 'https://dub.podval.org'
+        developerTimezone = '-5'
       }
       tasks.register('assertJavadocJar') {
         doLast {
@@ -1041,6 +1318,13 @@ final class ConventionsPluginTest {
       scala.scalaVersion = '3.9.0'
       podvalPublish {
         gitHubRepository = 'dubinsky/xml'
+        orgName = 'Podval Group'
+        orgUrl = 'https://www.podval.org'
+        developerId = 'dub'
+        developerName = 'Leonid Dubinsky'
+        developerEmail = 'dub@podval.org'
+        developerUrl = 'https://dub.podval.org'
+        developerTimezone = '-5'
       }
       tasks.register('assertJavadocJar') {
         doLast {
@@ -1103,6 +1387,13 @@ final class ConventionsPluginTest {
       }
       podvalPublish {
         gitHubRepository = 'dubinsky/scalajs-gradle'
+        orgName = 'Podval Group'
+        orgUrl = 'https://www.podval.org'
+        developerId = 'dub'
+        developerName = 'Leonid Dubinsky'
+        developerEmail = 'dub@podval.org'
+        developerUrl = 'https://dub.podval.org'
+        developerTimezone = '-5'
       }
       gradlePlugin {
         plugins {
@@ -1135,6 +1426,13 @@ final class ConventionsPluginTest {
       }
       podvalPublish {
         gitHubRepository = 'dubinsky/scalajs-gradle'
+        orgName = 'Podval Group'
+        orgUrl = 'https://www.podval.org'
+        developerId = 'dub'
+        developerName = 'Leonid Dubinsky'
+        developerEmail = 'dub@podval.org'
+        developerUrl = 'https://dub.podval.org'
+        developerTimezone = '-5'
       }
       gradlePlugin {
         plugins {
@@ -1176,6 +1474,13 @@ final class ConventionsPluginTest {
       podvalPublish {
         gitHubRepository = 'dubinsky/xml'
         name = 'Test Plugin'
+        orgName = 'Podval Group'
+        orgUrl = 'https://www.podval.org'
+        developerId = 'dub'
+        developerName = 'Leonid Dubinsky'
+        developerEmail = 'dub@podval.org'
+        developerUrl = 'https://dub.podval.org'
+        developerTimezone = '-5'
       }
       gradlePlugin {
         plugins {
@@ -1206,7 +1511,16 @@ final class ConventionsPluginTest {
         id 'java-library'
         id 'org.podval.conventions.publish'
       }
-      podvalPublish { gitHubRepository = 'dubinsky/xml' }
+      podvalPublish {
+        gitHubRepository = 'dubinsky/xml'
+        orgName = 'Podval Group'
+        orgUrl = 'https://www.podval.org'
+        developerId = 'dub'
+        developerName = 'Leonid Dubinsky'
+        developerEmail = 'dub@podval.org'
+        developerUrl = 'https://dub.podval.org'
+        developerTimezone = '-5'
+      }
       afterEvaluate {
         apply plugin: 'java-gradle-plugin'
       }
@@ -1255,6 +1569,13 @@ final class ConventionsPluginTest {
       scala.scalaVersion = '3.9.0'
       podvalPublish {
         gitHubRepository = 'dubinsky/scalajs-gradle'
+        orgName = 'Podval Group'
+        orgUrl = 'https://www.podval.org'
+        developerId = 'dub'
+        developerName = 'Leonid Dubinsky'
+        developerEmail = 'dub@podval.org'
+        developerUrl = 'https://dub.podval.org'
+        developerTimezone = '-5'
       }
       tasks.register('assertJavadocJar') {
         doLast {
@@ -1284,6 +1605,13 @@ final class ConventionsPluginTest {
       scala.scalaVersion = '3.9.0'
       podvalPublish {
         gitHubRepository = 'dubinsky/xml'
+        orgName = 'Podval Group'
+        orgUrl = 'https://www.podval.org'
+        developerId = 'dub'
+        developerName = 'Leonid Dubinsky'
+        developerEmail = 'dub@podval.org'
+        developerUrl = 'https://dub.podval.org'
+        developerTimezone = '-5'
       }
       tasks.register('assertJavadocJar') {
         def jar = tasks.named('javadocJar', Jar).get()
@@ -1323,6 +1651,13 @@ final class ConventionsPluginTest {
         gitHubRepository = 'dubinsky/xml'
         name = 'Test Plugin'
         inceptionYear = '2026'
+        orgName = 'Podval Group'
+        orgUrl = 'https://www.podval.org'
+        developerId = 'dub'
+        developerName = 'Leonid Dubinsky'
+        developerEmail = 'dub@podval.org'
+        developerUrl = 'https://dub.podval.org'
+        developerTimezone = '-5'
       }
       gradlePlugin {
         plugins {
@@ -1360,6 +1695,13 @@ final class ConventionsPluginTest {
       }
       podvalPublish {
         gitHubRepository = 'dubinsky/xml'
+        orgName = 'Podval Group'
+        orgUrl = 'https://www.podval.org'
+        developerId = 'dub'
+        developerName = 'Leonid Dubinsky'
+        developerEmail = 'dub@podval.org'
+        developerUrl = 'https://dub.podval.org'
+        developerTimezone = '-5'
       }
       """
     );
@@ -1723,6 +2065,13 @@ final class ConventionsPluginTest {
       podvalPublish {
         gitHubRepository = 'dubinsky/xml'
         name = 'Podval XML'
+        orgName = 'Podval Group'
+        orgUrl = 'https://www.podval.org'
+        developerId = 'dub'
+        developerName = 'Leonid Dubinsky'
+        developerEmail = 'dub@podval.org'
+        developerUrl = 'https://dub.podval.org'
+        developerTimezone = '-5'
       }
       """
     );
@@ -1751,6 +2100,13 @@ final class ConventionsPluginTest {
       base.archivesName = 'mylib'
       podvalPublish {
         gitHubRepository = 'dubinsky/xml'
+        orgName = 'Podval Group'
+        orgUrl = 'https://www.podval.org'
+        developerId = 'dub'
+        developerName = 'Leonid Dubinsky'
+        developerEmail = 'dub@podval.org'
+        developerUrl = 'https://dub.podval.org'
+        developerTimezone = '-5'
       }
       """
     );
@@ -1782,6 +2138,13 @@ final class ConventionsPluginTest {
       podvalPublish {
         gitHubRepository = 'dubinsky/xml'
         name = 'Podval XML'
+        orgName = 'Podval Group'
+        orgUrl = 'https://www.podval.org'
+        developerId = 'dub'
+        developerName = 'Leonid Dubinsky'
+        developerEmail = 'dub@podval.org'
+        developerUrl = 'https://dub.podval.org'
+        developerTimezone = '-5'
       }
       """
     );
@@ -2721,6 +3084,94 @@ final class ConventionsPluginTest {
     return null;
   }
 
+  private void assertPomRequires(String field, String identity) throws IOException {
+    writeSettingsWithConventions();
+    writeBuild(
+      """
+      plugins {
+        id 'java-library'
+        id 'org.podval.conventions.publish'
+      }
+      podvalPublish {
+        gitHubRepository = 'dubinsky/xml'
+      """
+        + identity
+        + """
+      }
+      """
+    );
+    BuildResult result = runner(
+      "generatePomFileForLibraryPublication",
+      "--configuration-cache"
+    ).buildAndFail();
+    assertTrue(
+      result.getOutput().contains("podvalPublish." + field + " is required"),
+      result.getOutput()
+    );
+  }
+
+  private void assertInvalidGitHubRepository(String value, boolean extension) throws IOException {
+    writeSettingsWithConventions();
+    if (!extension) {
+      Files.writeString(
+        projectDir.resolve("gradle.properties"),
+        "gitHubRepository=" + value + "\n",
+        StandardCharsets.UTF_8
+      );
+    }
+    String assignment = extension ? "gitHubRepository = '" + value + "'\n        " : "";
+    writeBuild(
+      """
+      plugins {
+        id 'java-library'
+        id 'org.podval.conventions.publish'
+      }
+      podvalPublish {
+        """
+        + assignment
+        + """
+        orgName = 'Podval Group'
+        orgUrl = 'https://www.podval.org'
+        developerId = 'dub'
+        developerName = 'Leonid Dubinsky'
+        developerEmail = 'dub@podval.org'
+        developerUrl = 'https://dub.podval.org'
+      }
+      """
+    );
+    BuildResult result = runner(
+      "generatePomFileForLibraryPublication",
+      "--configuration-cache"
+    ).buildAndFail();
+    assertTrue(
+      result.getOutput().contains("podvalPublish.gitHubRepository must be owner/name"),
+      result.getOutput()
+    );
+    assertTrue(result.getOutput().contains(value.trim().isEmpty() ? value : value.trim()), result.getOutput());
+  }
+
+  private static String identityWithout(String omitted) {
+    StringBuilder identity = new StringBuilder();
+    appendIdentity(identity, omitted, "orgName", "Podval Group");
+    appendIdentity(identity, omitted, "orgUrl", "https://www.podval.org");
+    appendIdentity(identity, omitted, "developerId", "dub");
+    appendIdentity(identity, omitted, "developerName", "Leonid Dubinsky");
+    appendIdentity(identity, omitted, "developerEmail", "dub@podval.org");
+    appendIdentity(identity, omitted, "developerUrl", "https://dub.podval.org");
+    return identity.toString();
+  }
+
+  private static void appendIdentity(
+    StringBuilder identity,
+    String omitted,
+    String field,
+    String value
+  ) {
+    if (!field.equals(omitted)) {
+      identity.append("        ").append(field).append(" = '").append(value).append("'\n");
+    }
+  }
+
   private void writeJarAndPomBuild() throws IOException {
     writeSettingsWithConventions();
     writeBuild(
@@ -2732,6 +3183,13 @@ final class ConventionsPluginTest {
       version = '1.2.3'
       podvalPublish {
         gitHubRepository = 'dubinsky/xml'
+        orgName = 'Podval Group'
+        orgUrl = 'https://www.podval.org'
+        developerId = 'dub'
+        developerName = 'Leonid Dubinsky'
+        developerEmail = 'dub@podval.org'
+        developerUrl = 'https://dub.podval.org'
+        developerTimezone = '-5'
       }
       """
     );

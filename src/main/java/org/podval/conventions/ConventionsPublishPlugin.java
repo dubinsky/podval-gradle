@@ -36,18 +36,12 @@ public final class ConventionsPublishPlugin implements Plugin<Project> {
   public static final String EXTENSION_NAME = "podvalPublish";
   public static final String LIBRARY_PUBLICATION = "library";
   public static final String JAVA_GRADLE_PLUGIN_ID = "java-gradle-plugin";
-  public static final String DEFAULT_ORG_NAME = "Podval Group";
-  public static final String DEFAULT_ORG_URL = "https://www.podval.org";
-  public static final String DEFAULT_DEVELOPER_EMAIL = "dub@podval.org";
 
   private boolean createdLibrary;
 
   @Override
   public void apply(Project project) {
     PublishExtension extension = project.getExtensions().create(EXTENSION_NAME, PublishExtension.class);
-    extension.getOrgName().convention(DEFAULT_ORG_NAME);
-    extension.getOrgUrl().convention(DEFAULT_ORG_URL);
-    extension.getDeveloperEmail().convention(DEFAULT_DEVELOPER_EMAIL);
     // Realized when the POM or the jar manifest is written, after base.archivesName is set.
     // The default archivesName is the project name.
     extension.getName().convention(project.provider(() -> {
@@ -59,11 +53,11 @@ public final class ConventionsPublishPlugin implements Plugin<Project> {
     }));
     // gradleProperty stays changing, so configuration cache probes the orElse fallback
     // even when the property is present. Return it again instead of throwing.
-    Provider<String> gitHubRepository = project.getProviders().gradleProperty("gitHubRepository");
+    Provider<String> gitHubRepositoryProperty = project.getProviders().gradleProperty("gitHubRepository");
     extension.getGitHubRepository().convention(
-      gitHubRepository.orElse(
+      gitHubRepositoryProperty.orElse(
         project.getProviders().provider(() -> {
-          String value = gitHubRepository.getOrNull();
+          String value = gitHubRepositoryProperty.getOrNull();
           if (value != null) {
             return value;
           }
@@ -73,16 +67,17 @@ public final class ConventionsPublishPlugin implements Plugin<Project> {
         })
       )
     );
+    Provider<GitHubRepository> gitHubRepository = extension.getGitHubRepository().map(GitHubRepository::parse);
 
     project.getPluginManager().withPlugin("java", unused -> configureJava(project, extension));
-    project.getPluginManager().withPlugin("maven-publish", unused -> configurePublishing(project, extension));
+    project.getPluginManager().withPlugin("maven-publish", unused -> configurePublishing(project, extension, gitHubRepository));
     project.getPluginManager().withPlugin("signing", unused -> configureSigning(project));
 
     project.getPluginManager().apply("maven-publish");
     project.getPluginManager().apply("signing");
 
     project.getPluginManager().withPlugin(JAVA_GRADLE_PLUGIN_ID, unused -> {
-      configureGradlePluginMetadata(project, extension);
+      configureGradlePluginMetadata(project, gitHubRepository);
       rejectLateGradlePlugin(project);
     });
 
@@ -190,19 +185,27 @@ public final class ConventionsPublishPlugin implements Plugin<Project> {
       Provider<String> implVersion = jar.getArchiveVersion();
       Provider<String> title = extension.getName();
       jar.doFirst(task -> {
+        String orgName = vendor.getOrNull();
+        if (orgName == null) {
+          throw new GradleException("podvalPublish.orgName is required");
+        }
         Map<String, Object> attributes = new LinkedHashMap<>();
         attributes.put("Implementation-Title", title.get());
         attributes.put("Implementation-Version", implVersion.get());
-        attributes.put("Implementation-Vendor", vendor.get());
+        attributes.put("Implementation-Vendor", orgName);
         ((Jar) task).getManifest().attributes(attributes);
       });
     });
   }
 
-  private static void configurePublishing(Project project, PublishExtension extension) {
+  private static void configurePublishing(
+    Project project,
+    PublishExtension extension,
+    Provider<GitHubRepository> gitHubRepository
+  ) {
     PublishingExtension publishing = project.getExtensions().getByType(PublishingExtension.class);
     publishing.getPublications().withType(MavenPublication.class).configureEach(publication ->
-      configurePom(publication, extension, project)
+      configurePom(publication, extension, project, gitHubRepository)
     );
   }
 
@@ -235,10 +238,12 @@ public final class ConventionsPublishPlugin implements Plugin<Project> {
   private static void configurePom(
     MavenPublication publication,
     PublishExtension extension,
-    Project project
+    Project project,
+    Provider<GitHubRepository> gitHubRepository
   ) {
-    Provider<String> gitHubRepository = extension.getGitHubRepository();
-    Provider<String> gitHubRepositoryUrl = gitHubRepository.map(repo -> "https://github.com/" + repo);
+    Provider<String> gitHubRepositoryUrl = gitHubRepository.map(GitHubRepository::httpsUrl);
+    Provider<String> orgName = required(project, extension.getOrgName(), "orgName");
+    Provider<String> orgUrl = required(project, extension.getOrgUrl(), "orgUrl");
     publication.getPom().getName().set(extension.getName());
     publication.getPom().getDescription().set(project.provider(project::getDescription));
     publication.getPom().getUrl().set(gitHubRepositoryUrl);
@@ -246,10 +251,10 @@ public final class ConventionsPublishPlugin implements Plugin<Project> {
     publication.getPom().scm(scm -> {
       scm.getUrl().set(gitHubRepositoryUrl);
       scm.getConnection().set(gitHubRepository.map(repo ->
-        "scm:git:https://github.com/" + repo + ".git"
+        "scm:git:" + repo.httpsUrl() + ".git"
       ));
       scm.getDeveloperConnection().set(gitHubRepository.map(repo ->
-        "scm:git:ssh://git@github.com/" + repo + ".git"
+        "scm:git:ssh://git@github.com/" + repo.owner() + "/" + repo.name() + ".git"
       ));
     });
     publication.getPom().issueManagement(issues -> {
@@ -265,25 +270,33 @@ public final class ConventionsPublishPlugin implements Plugin<Project> {
       license.getUrl().set("https://www.apache.org/licenses/LICENSE-2.0.txt");
     }));
     publication.getPom().organization(organization -> {
-      organization.getName().set(extension.getOrgName());
-      organization.getUrl().set(extension.getOrgUrl());
+      organization.getName().set(orgName);
+      organization.getUrl().set(orgUrl);
     });
     publication.getPom().developers(developers -> developers.developer(developer -> {
-      developer.getId().set("dub");
-      developer.getName().set("Leonid Dubinsky");
-      developer.getEmail().set(extension.getDeveloperEmail());
-      developer.getUrl().set("https://dub.podval.org");
-      developer.getOrganization().set(extension.getOrgName());
-      developer.getOrganizationUrl().set(extension.getOrgUrl());
-      developer.getTimezone().set("-5");
+      developer.getId().set(required(project, extension.getDeveloperId(), "developerId"));
+      developer.getName().set(required(project, extension.getDeveloperName(), "developerName"));
+      developer.getEmail().set(required(project, extension.getDeveloperEmail(), "developerEmail"));
+      developer.getUrl().set(required(project, extension.getDeveloperUrl(), "developerUrl"));
+      developer.getOrganization().set(orgName);
+      developer.getOrganizationUrl().set(orgUrl);
+      developer.getTimezone().set(extension.getDeveloperTimezone());
     }));
   }
 
-  private static void configureGradlePluginMetadata(Project project, PublishExtension extension) {
+  private static Provider<String> required(Project project, Provider<String> value, String field) {
+    return value.orElse(project.getProviders().provider(() -> {
+      throw new GradleException("podvalPublish." + field + " is required");
+    }));
+  }
+
+  private static void configureGradlePluginMetadata(
+    Project project,
+    Provider<GitHubRepository> gitHubRepository
+  ) {
     GradlePluginDevelopmentExtension gradlePlugin =
       project.getExtensions().getByType(GradlePluginDevelopmentExtension.class);
-    Provider<String> gitHubRepositoryUrl = extension.getGitHubRepository()
-      .map(repo -> "https://github.com/" + repo);
+    Provider<String> gitHubRepositoryUrl = gitHubRepository.map(GitHubRepository::httpsUrl);
     gradlePlugin.getWebsite().set(gitHubRepositoryUrl);
     gradlePlugin.getVcsUrl().set(gitHubRepositoryUrl.map(url -> url + ".git"));
   }
