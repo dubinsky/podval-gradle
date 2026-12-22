@@ -150,7 +150,7 @@ public final class ConventionsPublishPlugin implements Plugin<Project> {
 
     private static GradleException internalShapeChanged(RuntimeException failure) {
       return new GradleException(
-        "Apply scala before org.podval.conventions.publish so javadocJar is built from ScalaDoc",
+        "Could not switch javadocJar from javadoc to scaladoc",
         failure
       );
     }

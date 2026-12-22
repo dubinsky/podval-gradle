@@ -122,6 +122,17 @@ final class ConventionsSettingsIncludesTest {
       result.getOutput().contains("skip includeBuild of xmlDir at " + missing.toAbsolutePath()),
       result.getOutput()
     );
+
+    Path notCheckout = projectDir.resolve("not-a-checkout");
+    Files.createDirectories(notCheckout);
+    BuildResult withoutSettings = run(consumer, "help", "-PxmlDir=" + notCheckout);
+    assertTrue(withoutSettings.getOutput().contains("INCLUDED_COUNT 0"), withoutSettings.getOutput());
+    assertTrue(
+      withoutSettings.getOutput().contains(
+        "skip includeBuild of xmlDir at " + notCheckout.toAbsolutePath()
+      ),
+      withoutSettings.getOutput()
+    );
   }
 
   @Test
