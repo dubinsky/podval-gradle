@@ -25,9 +25,8 @@ import java.util.Set;
 
 /**
  * Publishing: sources jar, jar duplicates/manifest, Maven publication POM, in-memory signing.
- * When {@code scala} is already applied, registers the ScalaDoc {@code javadocJar} immediately so a
- * later {@code withJavadocJar()} keeps that task. In {@code afterEvaluate}: ScalaDoc
- * {@code javadocJar} before {@code withJavadocJar()}, then a {@code library} publication when
+ * In {@code afterEvaluate}: ScalaDoc {@code javadocJar} before {@code withJavadocJar()}, then a
+ * {@code library} publication when
  * {@code java} is present and {@code java-gradle-plugin} is not.
  * Applying {@code java-gradle-plugin} from a later {@code afterEvaluate} after that publication
  * was created fails.
@@ -83,9 +82,6 @@ public final class ConventionsPublishPlugin implements Plugin<Project> {
       rejectLateGradlePlugin(project);
     });
 
-    // Register before com.gradle.plugin-publish can call withJavadocJar() during its apply.
-    project.getPluginManager().withPlugin("scala", unused -> registerJavadocJarIfAbsent(project));
-
     project.afterEvaluate(ignored -> {
       if (project.getPluginManager().hasPlugin("scala")) {
         registerJavadocJarFromScalaDoc(project);
@@ -97,12 +93,6 @@ public final class ConventionsPublishPlugin implements Plugin<Project> {
         maybeCreateLibraryPublication(project);
       }
     });
-  }
-
-  private static void registerJavadocJarIfAbsent(Project project) {
-    if (!project.getTasks().getNames().contains("javadocJar")) {
-      project.getTasks().register("javadocJar", Jar.class, jar -> configureScalaDocJar(project, jar));
-    }
   }
 
   private static void registerJavadocJarFromScalaDoc(Project project) {
