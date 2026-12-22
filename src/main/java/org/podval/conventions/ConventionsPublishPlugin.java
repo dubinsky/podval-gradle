@@ -26,8 +26,7 @@ import java.util.Set;
 /**
  * Publishing: sources jar, jar duplicates/manifest, Maven publication POM, in-memory signing.
  * In {@code afterEvaluate}: ScalaDoc {@code javadocJar} before {@code withJavadocJar()}, then a
- * {@code library} publication when
- * {@code java} is present and {@code java-gradle-plugin} is not.
+ * {@code library} publication when {@code java} is present and {@code java-gradle-plugin} is not.
  * Applying {@code java-gradle-plugin} from a later {@code afterEvaluate} after that publication
  * was created fails.
  * Applies {@code maven-publish} and {@code signing}. Does not apply {@code java} or {@code scala}.
