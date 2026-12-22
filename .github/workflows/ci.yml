@@ -69,7 +69,20 @@ jobs:
           GRADLE_ENVIRONMENT: ${{ inputs.gradle-environment }}
         run: |
           set -euo pipefail
-          printf '%s\n' "$GRADLE_ENVIRONMENT" >> "$GITHUB_ENV"
+          lines=()
+          while IFS= read -r line || [[ -n $line ]]; do
+            if [[ $line =~ ^[[:space:]]*$ ]]; then
+              continue
+            fi
+            if [[ ! $line =~ ^[A-Za-z_][A-Za-z0-9_]*= ]]; then
+              echo "::error::gradle-environment line is not KEY=VALUE: ${line}"
+              exit 1
+            fi
+            lines+=("$line")
+          done <<< "$GRADLE_ENVIRONMENT"
+          if [[ ${#lines[@]} -gt 0 ]]; then
+            printf '%s\n' "${lines[@]}" >> "$GITHUB_ENV"
+          fi
 
       - name: Build and test
         working-directory: ${{ steps.composites.outputs.working-directory }}
@@ -78,5 +91,18 @@ jobs:
           ADDITIONAL_GRADLE_ARGUMENTS: ${{ inputs.additional-gradle-arguments }}
         run: |
           set -euo pipefail
-          # Unquoted so each caller-supplied argument is a separate word.
-          ./gradlew ${GRADLE_ARGUMENTS} ${ADDITIONAL_GRADLE_ARGUMENTS}
+          set -f
+          args=()
+          append_args() {
+            local value=$1
+            local -a parts=()
+            if [[ $value =~ [^[:space:]] ]]; then
+              value=${value//$'\n'/ }
+              value=${value//$'\r'/ }
+              IFS=$' \t\n' read -r -a parts <<< "$value"
+              args+=("${parts[@]}")
+            fi
+          }
+          append_args "$GRADLE_ARGUMENTS"
+          append_args "$ADDITIONAL_GRADLE_ARGUMENTS"
+          ./gradlew "${args[@]}"

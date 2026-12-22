@@ -134,14 +134,14 @@ jobs:
 
       - name: Set up Java 25
         if: ${{ success() }}
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 25
 
       - name: Set up Gradle
         if: ${{ success() }}
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       - name: Check
         if: ${{ success() && (matrix.kind == 'build' || matrix.kind == 'pulumi') }}
@@ -155,7 +155,7 @@ jobs:
 
       - name: Cache Playwright browsers
         if: ${{ success() && matrix.playwright }}
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.gradle/ms-playwright
           key: playwright-${{ runner.os }}-ms-playwright
@@ -191,7 +191,7 @@ jobs:
 
       - name: Upload checkout record
         if: ${{ always() && !cancelled() }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: composite-record-${{ matrix.id }}
           path: composite-record/checked-out.txt
@@ -205,7 +205,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Download composite records
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: composite-record-*
           path: composite-records
