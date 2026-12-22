@@ -14,6 +14,8 @@ import org.gradle.api.Plugin;
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier;
 import org.gradle.api.file.RegularFile;
 import org.gradle.api.initialization.Settings;
+import org.gradle.api.logging.Logger;
+import org.gradle.api.logging.Logging;
 
 /**
  * Foojay toolchain resolver, Maven Central when the repository handler is still
@@ -37,6 +39,7 @@ public final class ConventionsSettingsPlugin implements Plugin<Settings> {
   public static final String NMCP_SETTINGS_PLUGIN_ID = "com.gradleup.nmcp.settings";
   public static final String CENTRAL_PROPERTY = "podvalCentral";
   static final String USER_MANAGED = "USER_MANAGED";
+  private static final Logger LOGGER = Logging.getLogger(ConventionsSettingsPlugin.class);
 
   @Override
   public void apply(Settings settings) {
@@ -127,9 +130,9 @@ public final class ConventionsSettingsPlugin implements Plugin<Settings> {
           + include.property() + " at " + dir.getAbsolutePath()
           + " because the directory is missing or has no settings.gradle";
         if (explicit) {
-          settings.getLogger().warn(message);
+          LOGGER.warn(message);
         } else {
-          settings.getLogger().info(message);
+          LOGGER.info(message);
         }
       }
     }
