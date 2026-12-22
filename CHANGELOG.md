@@ -5,6 +5,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- `bin/layout-composites` writes `$HOME/.gradle/gradle.properties` only when `PODVAL_CLOUD_ROOT` is set
+  or `/agent` is a directory.
+  `bin/cloud-install` refuses to run unless `/agent` is a directory.
+- The README zinc sentence names Gradle 9.9.4, matching the wrapper.
+- The README composite-checkout section documents the eight-repository checkout limit.
 - `./gradlew check` runs the Python and shell script tests.
   `CI.yaml` no longer has a `Scripts` job.
 - `ci.yml` checks out the composite with `$/.github/actions/composite-checkout`.

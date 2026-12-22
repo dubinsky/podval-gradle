@@ -5,6 +5,11 @@
 set -euo pipefail
 unset CDPATH
 
+if [[ ! -d /agent ]]; then
+  echo "cloud-install: refusing to run outside the cloud environment" >&2
+  exit 1
+fi
+
 here=$(cd -- "$(dirname -- "$0")" && pwd)
 java_home=/usr/lib/jvm/temurin-25-jdk-amd64
 java_bin=$java_home/bin/java

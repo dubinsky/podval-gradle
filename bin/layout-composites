@@ -6,6 +6,13 @@
 set -euo pipefail
 unset CDPATH
 
+# The write of $HOME/.gradle/gradle.properties is cloud-only.
+# PODVAL_CLOUD_ROOT or a /agent directory is the cloud signal.
+if [[ -z "${PODVAL_CLOUD_ROOT:-}" && ! -d /agent ]]; then
+  echo "layout-composites: refusing to write \$HOME/.gradle/gradle.properties outside the cloud environment" >&2
+  exit 1
+fi
+
 layout_arg=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
