@@ -57,7 +57,7 @@ runs:
       run: python3 "${{ github.action_path }}/composites.py" preflight
 
     - name: Check out primary scratch
-      uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         repository: ${{ steps.preflight.outputs.primary-repository }}
         ref: ${{ steps.preflight.outputs.primary-sha }}
@@ -81,7 +81,7 @@ runs:
       run: rm -rf -- "$GITHUB_WORKSPACE/.podval-scratch"
 
     - name: Check out primary
-      uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         repository: ${{ steps.preflight.outputs.primary-repository }}
         ref: ${{ steps.preflight.outputs.primary-sha }}
@@ -101,7 +101,7 @@ runs:
 
     - name: Check out dependency 1
       if: success() && steps.next1.outputs.continue == 'true'
-      uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         repository: ${{ steps.next1.outputs.repository }}
         ref: ${{ steps.next1.outputs.sha }}
@@ -120,7 +120,7 @@ runs:
 
     - name: Check out dependency 2
       if: success() && steps.next2.outputs.continue == 'true'
-      uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         repository: ${{ steps.next2.outputs.repository }}
         ref: ${{ steps.next2.outputs.sha }}
@@ -139,7 +139,7 @@ runs:
 
     - name: Check out dependency 3
       if: success() && steps.next3.outputs.continue == 'true'
-      uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         repository: ${{ steps.next3.outputs.repository }}
         ref: ${{ steps.next3.outputs.sha }}
@@ -158,7 +158,7 @@ runs:
 
     - name: Check out dependency 4
       if: success() && steps.next4.outputs.continue == 'true'
-      uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         repository: ${{ steps.next4.outputs.repository }}
         ref: ${{ steps.next4.outputs.sha }}
@@ -177,7 +177,7 @@ runs:
 
     - name: Check out dependency 5
       if: success() && steps.next5.outputs.continue == 'true'
-      uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         repository: ${{ steps.next5.outputs.repository }}
         ref: ${{ steps.next5.outputs.sha }}
@@ -196,7 +196,7 @@ runs:
 
     - name: Check out dependency 6
       if: success() && steps.next6.outputs.continue == 'true'
-      uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         repository: ${{ steps.next6.outputs.repository }}
         ref: ${{ steps.next6.outputs.sha }}
@@ -215,7 +215,7 @@ runs:
 
     - name: Check out dependency 7
       if: success() && steps.next7.outputs.continue == 'true'
-      uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         repository: ${{ steps.next7.outputs.repository }}
         ref: ${{ steps.next7.outputs.sha }}
