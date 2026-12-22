@@ -2687,6 +2687,31 @@ final class ConventionsPluginTest {
   }
 
   @Test
+  void unusedScalafmtPropertiesAreIgnoredWhenFormatScalaIsOff() throws IOException {
+    writeSettingsWithConventions();
+    writeBuild(
+      """
+      plugins {
+        id 'scala'
+        id 'org.podval.conventions'
+      }
+      """
+    );
+    BuildResult result = GradleRunner.create()
+      .withProjectDir(projectDir.toFile())
+      .withPluginClasspath()
+      .withArguments(
+        "help",
+        "-PpodvalGradleDir=" + projectDir.resolve("missing-checkout"),
+        "-PpodvalScalafmtConfUrl=https://example.invalid/.scalafmt.conf"
+      )
+      .forwardOutput()
+      .build();
+    assertTrue(result.getOutput().contains("BUILD SUCCESSFUL"), result.getOutput());
+    assertFalse(Files.exists(projectDir.resolve(".scalafmt.conf")));
+  }
+
+  @Test
   void missingConfiguredCheckoutFails() throws IOException {
     writeSettingsWithConventions();
     writeBuild(
