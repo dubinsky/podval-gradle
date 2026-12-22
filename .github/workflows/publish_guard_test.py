@@ -160,10 +160,14 @@ class WorkflowTest(unittest.TestCase):
         self.assertIn("- upload", text)
         self.assertIn("- publish", text)
 
-    def test_ci_runs_the_guard_test(self) -> None:
-        text = CI.read_text(encoding="utf-8")
-        self.assertIn("python3 .github/workflows/publish_guard_test.py", text)
-        self.assertLess(text.index("publish_poll_test.py"), text.index("publish_guard_test.py"))
+    def test_check_runs_the_guard_test(self) -> None:
+        ci = CI.read_text(encoding="utf-8")
+        self.assertNotIn("name: Scripts", ci)
+        self.assertIn("uses: ./.github/workflows/ci.yml", ci)
+        gradle = Path(__file__).resolve().parents[2].joinpath("build.gradle").read_text(encoding="utf-8")
+        self.assertIn("python3', '.github/workflows/publish_poll_test.py'", gradle)
+        self.assertIn("python3', '.github/workflows/publish_guard_test.py'", gradle)
+        self.assertLess(gradle.index("publish_poll_test.py"), gradle.index("publish_guard_test.py"))
 
     def test_script_is_executable_or_invoked_with_bash(self) -> None:
         mode = SCRIPT.stat().st_mode

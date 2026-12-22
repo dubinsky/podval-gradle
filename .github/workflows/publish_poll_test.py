@@ -334,25 +334,17 @@ class WorkflowTest(unittest.TestCase):
             self.assertIn(line, poll_step)
         self.assertNotIn("python3 .github/workflows/publish_poll.py", text)
 
-    def test_ci_runs_the_unit_test_next_to_dependency_updates(self):
-        text = CI.read_text(encoding="utf-8")
-        dependency = _step(text, "Test dependency updates")
-        published = _step(text, "Test publish poll")
-        directory = "working-directory: ${{ steps.composites.outputs.working-directory }}"
-        self.assertIn(directory, dependency)
-        self.assertIn(directory, published)
-        self.assertIn("python3 .github/workflows/publish_poll_test.py", published)
-        self.assertLess(text.index("dependency_updates_test.py"), text.index("publish_poll_test.py"))
-
-
-def _step(text: str, name: str) -> str:
-    marker = f"- name: {name}\n"
-    start = text.index(marker)
-    rest = text[start + len(marker) :]
-    next_step = rest.find("\n      - name:")
-    if next_step == -1:
-        return rest
-    return rest[:next_step]
+    def test_check_runs_the_unit_test_next_to_dependency_updates(self):
+        ci = CI.read_text(encoding="utf-8")
+        self.assertNotIn("name: Scripts", ci)
+        self.assertIn("uses: ./.github/workflows/ci.yml", ci)
+        gradle = Path(__file__).resolve().parents[2].joinpath("build.gradle").read_text(encoding="utf-8")
+        self.assertIn("python3', '.github/workflows/dependency_updates_test.py'", gradle)
+        self.assertIn("python3', '.github/workflows/publish_poll_test.py'", gradle)
+        self.assertLess(
+            gradle.index("dependency_updates_test.py"),
+            gradle.index("publish_poll_test.py"),
+        )
 
 
 if __name__ == "__main__":

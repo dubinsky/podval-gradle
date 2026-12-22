@@ -246,7 +246,7 @@ It checks out the composite, sets up Temurin Java, sets up Gradle, and runs `./g
 `runs-on` is `ubuntu-latest`.
 The workflow grants `contents: read`.
 Third-party actions in this repository's workflows and in `composite-checkout` are pinned to commit SHAs.
-The composite checkout inside that file is pinned to a commit SHA of this repository.
+The composite checkout inside that file is `uses: $/.github/actions/composite-checkout`, so it runs the action from the same commit as the workflow.
 `gradle-arguments` and `additional-gradle-arguments` are split on whitespace into a bash array and passed as quoted arguments.
 Each non-blank `gradle-environment` line must match `KEY=VALUE`.
 
@@ -276,8 +276,8 @@ The caller skeleton is in that section.
 
 This repository calls that file from `.github/workflows/CI.yaml`.
 The relative `uses` path does not need a tag or a SHA.
-That caller grants `contents: read` on the workflow and on both jobs.
-The `Scripts` job runs the script tests, including the check that every external `uses:` under `.github/` is a 40-character commit SHA.
+That caller grants `contents: read` on the workflow and on the Build job.
+`./gradlew check` runs the script tests, including the check that every `uses:` under `.github/` is a local path, a `$/` self-repository reference, or a 40-character commit SHA.
 
 == Dependency update alerts
 
@@ -639,7 +639,7 @@ build.
 It is not a second Gradle root, and it is not a place to re-invoke the checkout gate.
 Skip a directory that is not checked out.
 In this repo run `./gradlew check`.
-That `check` runs the tests and `checkReadmeVersion`.
+That `check` runs the tests, the script tests, and `checkReadmeVersion`.
 One normal run in each checkout.
 Do not follow it with `--offline`, `--rerun-tasks`, or a second run with the cache off.
 A configuration failure is a failure.

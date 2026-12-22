@@ -28,6 +28,7 @@ class UsesPinsTest(unittest.TestCase):
                     "    steps:\n"
                     "      - uses: ./local-action\n"
                     "      - uses: ./.github/workflows/ci.yml\n"
+                    "      - uses: $/.github/actions/composite-checkout\n"
                 )
             }
         )
