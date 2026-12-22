@@ -107,7 +107,8 @@ def scriptTests = [
       '.github/workflows/publish_poll.py',
       '.github/workflows/publish_poll_test.py',
       '.github/workflows/publish-library.yaml',
-      '.github/workflows/CI.yaml'
+      '.github/workflows/CI.yaml',
+      'build.gradle'
     ]
   ],
   [
