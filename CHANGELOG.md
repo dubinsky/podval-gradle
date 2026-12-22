@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- `ci.yml` drops the unused `additional-gradle-arguments` input.
+  Each non-blank `gradle-arguments` line is one `./gradlew` invocation, run sequentially in the same job.
+  The job stops on the first failure, skips blank lines, keeps globbing off, and passes the input through `env`.
 - `bin/layout-composites` writes `$HOME/.gradle/gradle.properties` only when `PODVAL_CLOUD_ROOT` is set
   or `/agent` is a directory.
   `bin/cloud-install` refuses to run unless `/agent` is a directory.

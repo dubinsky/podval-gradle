@@ -253,7 +253,11 @@ It checks out the composite, sets up Temurin Java, sets up Gradle, and runs `./g
 The workflow grants `contents: read`.
 Third-party actions in this repository's workflows and in `composite-checkout` are pinned to commit SHAs.
 The composite checkout inside that file is `uses: $/.github/actions/composite-checkout`, so it runs the action from the same commit as the workflow.
-`gradle-arguments` and `additional-gradle-arguments` are split on whitespace into a bash array and passed as quoted arguments.
+Each non-blank `gradle-arguments` line is split on whitespace into a bash array and passed as quoted arguments to one `./gradlew` invocation.
+Those invocations run sequentially in the same job and stop on the first failure.
+Blank lines are skipped.
+Globbing stays off.
+The `gradle-arguments` value is passed through `env`.
 Each non-blank `gradle-environment` line must match `KEY=VALUE`.
 
 GitHub runs a reusable workflow only when another workflow calls it.
@@ -267,11 +271,8 @@ The inputs are optional:
 Temurin version passed to `actions/setup-java`.
 Default `25`.
 `gradle-arguments`::
-Arguments passed to `./gradlew`.
+One `./gradlew` argument list per non-blank line.
 Default `build`.
-`additional-gradle-arguments`::
-Extra arguments appended after `gradle-arguments`.
-Default empty.
 `gradle-environment`::
 `KEY=VALUE` lines exported for the Gradle step.
 Default empty.
@@ -396,7 +397,8 @@ jobs:
 
 Pass `with:` only when a default does not fit.
 `gradle-arguments: check` selects `./gradlew check`.
-`additional-gradle-arguments` holds flags such as `--no-daemon`.
+A second command is another non-blank `gradle-arguments` line, for example `-p sample compileScala` after `check`.
+Flags such as `--no-daemon` belong on the same line as the task they apply to.
 `gradle-environment` holds `KEY=VALUE` lines for the Gradle step.
 
 Caller skeleton for the weekly job:
