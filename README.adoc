@@ -24,6 +24,8 @@ rejected.
 Subprojects contribute partial results and do not get their own `dependencyUpdates` task.
 In the settings body after `plugins`, not inside `pluginManagement`, `podvalSettings { acceptVersionIf { ... } }` keeps
 a non-stable version when any hook accepts it.
+`podvalSettings { acceptBesomCoreVersions() }` registers the Besom `-core.` predicate
+(`[0-9]+(\\.[0-9]+)*-core\\.[0-9]+(\\.[0-9]+)*`) on that hook.
 The hook does not override a padded component such as `0.017`, and it does not change the versions plugin's built-in
 pre-release step (`available.preRelease`).
 When `gradle.properties` contains `podvalCentral=true` (any case, after trim), applies `com.gradleup.nmcp.settings` 1.6.2

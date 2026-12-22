@@ -2466,6 +2466,59 @@ final class ConventionsPluginTest {
   }
 
   @Test
+  void acceptBesomCoreVersionsOnSubprojectReport() throws IOException {
+    writeFakeWidgetRepo();
+    Files.createDirectories(projectDir.resolve("lib"));
+    writeBuild("");
+    Files.writeString(
+      projectDir.resolve("lib/build.gradle"),
+      """
+      plugins {
+        id 'java-library'
+      }
+      dependencies {
+        implementation 'com.example.fake:widget:9.0.0-core.0.4'
+      }
+      """,
+      StandardCharsets.UTF_8
+    );
+    writeSettings(
+      """
+      plugins {
+        id 'org.podval.conventions.settings'
+      }
+      podvalSettings {
+        acceptBesomCoreVersions()
+      }
+      def widgetRepo = uri('repo')
+      dependencyResolutionManagement {
+        repositories {
+          exclusiveContent {
+            forRepository {
+              maven { url = widgetRepo }
+            }
+            filter {
+              includeModule('com.example.fake', 'widget')
+            }
+          }
+        }
+      }
+      include 'lib'
+      rootProject.name = 'besom-core-hook'
+      """
+    );
+    BuildResult withHook = dependencyUpdates();
+    assertTrue(withHook.getOutput().contains("BUILD SUCCESSFUL"), withHook.getOutput());
+    Path report = projectDir.resolve("build/dependencyUpdates/report.json");
+    assertTrue(Files.isRegularFile(report), withHook.getOutput());
+    assertEquals(
+      "9.0.0-core.0.5",
+      availableRelease(report, "com.example.fake", "widget"),
+      Files.readString(report)
+    );
+  }
+
+  @Test
   void newerZincStaysCurrentOnDependencyUpdates() throws IOException {
     writeScalaSbtRepo();
     Files.createDirectories(projectDir.resolve("lib"));
@@ -2979,6 +3032,20 @@ final class ConventionsPluginTest {
     assertTrue(extension.accepted("9.0.0-core.0.5"));
     assertTrue(extension.accepted("1.0.0-RC1"));
     assertFalse(extension.accepted("1.0.0-legacy"));
+  }
+
+  @Test
+  void acceptBesomCoreVersionsKeepsTheBesomLineOnly() {
+    ConventionsSettingsExtension extension = new ConventionsSettingsExtension();
+    extension.acceptBesomCoreVersions();
+    assertTrue(extension.accepted("9.0.0-core.0.5"));
+    assertTrue(extension.accepted("6.20.0-core.0.5"));
+    assertTrue(extension.accepted("4.18.2-core.0.5"));
+    assertFalse(extension.accepted("1.0.0-legacy"));
+    assertFalse(extension.accepted("0.017"));
+    assertFalse(extension.accepted("widget-core.1"));
+    assertFalse(extension.accepted("9.0.0-core."));
+    assertFalse(extension.accepted("9.0.0-core.0.5-SNAPSHOT"));
   }
 
   @Test

@@ -55,4 +55,31 @@ final class VersionFiltersTest {
     assertTrue(VersionFilters.reject("0.017", version -> true));
     assertFalse(VersionFilters.reject("1.0.0-RC1", version -> true));
   }
+
+  @Test
+  void besomCorePatternKeepsTheStableLineOnly() {
+    assertTrue(ConventionsSettingsExtension.BESOM_CORE_VERSION.matcher("9.0.0-core.0.5").matches());
+    assertTrue(ConventionsSettingsExtension.BESOM_CORE_VERSION.matcher("6.20.0-core.0.5").matches());
+    assertFalse(ConventionsSettingsExtension.BESOM_CORE_VERSION.matcher("1.0.0-legacy").matches());
+    assertFalse(ConventionsSettingsExtension.BESOM_CORE_VERSION.matcher("0.017").matches());
+    assertFalse(ConventionsSettingsExtension.BESOM_CORE_VERSION.matcher("widget-core.1").matches());
+    assertFalse(
+      VersionFilters.reject(
+        "9.0.0-core.0.5",
+        version -> ConventionsSettingsExtension.BESOM_CORE_VERSION.matcher(version).matches()
+      )
+    );
+    assertTrue(
+      VersionFilters.reject(
+        "1.0.0-legacy",
+        version -> ConventionsSettingsExtension.BESOM_CORE_VERSION.matcher(version).matches()
+      )
+    );
+    assertTrue(
+      VersionFilters.reject(
+        "0.017",
+        version -> ConventionsSettingsExtension.BESOM_CORE_VERSION.matcher(version).matches()
+      )
+    );
+  }
 }
