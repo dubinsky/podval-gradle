@@ -14,8 +14,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
   A set `*Dir` property whose path is missing logs at `warn`.
 - `podval.scalaCompilerParameters` rejects a `-release` or `-java-output-version` entry when the list is edited.
   `add` and `remove` still work.
-- When `scala` is already applied, `org.podval.conventions.publish` registers the ScalaDoc `javadocJar` immediately.
-  A `javadocJar` that `com.gradle.plugin-publish` already created is still switched to ScalaDoc.
+- A `javadocJar` that `com.gradle.plugin-publish` already created is still switched to ScalaDoc.
+  The internal CopySpec retarget stays the fallback when that task already exists.
 - `podvalPublish` requires `orgName`, `orgUrl`, `developerId`, `developerName`, `developerEmail`, and `developerUrl`.
   `developerTimezone` is optional and is omitted from the POM when unset.
   The plugin no longer defaults organization or developer identity.

@@ -579,9 +579,8 @@ Any other non-empty value fails and names `podvalCentral` and the value.
 
 `scala` and `org.podval.conventions.publish` work in either order in the same build script.
 `java-gradle-plugin` or `com.gradle.plugin-publish` and this plugin do too.
-When `scala` is already applied, the ScalaDoc `javadocJar` is registered as soon as this plugin is applied, so a later
-`withJavadocJar()` keeps that task.
-`withJavadocJar()` and the `library` publication run in `afterEvaluate`, after the plugins in that script are applied.
+The ScalaDoc `javadocJar`, `withJavadocJar()`, and the `library` publication run in `afterEvaluate`, after the plugins
+in that script are applied.
 A `javadocJar` that `withJavadocJar()` already created is switched from the `javadoc` task to `scaladoc`.
 A `javadocJar` created some other way still fails with
 `Apply scala before org.podval.conventions.publish so javadocJar is built from ScalaDoc`.

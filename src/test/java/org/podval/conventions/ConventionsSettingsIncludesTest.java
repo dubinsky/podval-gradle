@@ -76,7 +76,7 @@ final class ConventionsSettingsIncludesTest {
     assertTrue(result.getOutput().contains("INCLUDED_COUNT 0"), result.getOutput());
     assertTrue(
       result.getOutput().contains(
-        "skip includeBuild of xmlDir at " + projectDir.resolve("xml").toAbsolutePath()
+        "skip includeBuild of xmlDir at " + consumer.resolve("../xml").toAbsolutePath()
       ),
       result.getOutput()
     );
@@ -92,7 +92,7 @@ final class ConventionsSettingsIncludesTest {
     assertTrue(result.getOutput().contains("INCLUDED_COUNT 0"), result.getOutput());
     assertTrue(
       result.getOutput().contains(
-        "skip includeBuild of xmlDir at " + projectDir.resolve("xml").toAbsolutePath()
+        "skip includeBuild of xmlDir at " + consumer.resolve("../xml").toAbsolutePath()
       ),
       result.getOutput()
     );
