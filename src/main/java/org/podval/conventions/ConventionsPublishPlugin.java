@@ -25,8 +25,10 @@ import java.util.Set;
 
 /**
  * Publishing: sources jar, jar duplicates/manifest, Maven publication POM, in-memory signing.
- * In {@code afterEvaluate}: ScalaDoc {@code javadocJar} before {@code withJavadocJar()}, then a
- * {@code library} publication when {@code java} is present and {@code java-gradle-plugin} is not.
+ * When {@code scala} is already applied, registers the ScalaDoc {@code javadocJar} immediately so a
+ * later {@code withJavadocJar()} keeps that task. In {@code afterEvaluate}: ScalaDoc
+ * {@code javadocJar} before {@code withJavadocJar()}, then a {@code library} publication when
+ * {@code java} is present and {@code java-gradle-plugin} is not.
  * Applying {@code java-gradle-plugin} from a later {@code afterEvaluate} after that publication
  * was created fails.
  * Applies {@code maven-publish} and {@code signing}. Does not apply {@code java} or {@code scala}.
@@ -81,6 +83,9 @@ public final class ConventionsPublishPlugin implements Plugin<Project> {
       rejectLateGradlePlugin(project);
     });
 
+    // Register before com.gradle.plugin-publish can call withJavadocJar() during its apply.
+    project.getPluginManager().withPlugin("scala", unused -> registerJavadocJarIfAbsent(project));
+
     project.afterEvaluate(ignored -> {
       if (project.getPluginManager().hasPlugin("scala")) {
         registerJavadocJarFromScalaDoc(project);
@@ -94,6 +99,12 @@ public final class ConventionsPublishPlugin implements Plugin<Project> {
     });
   }
 
+  private static void registerJavadocJarIfAbsent(Project project) {
+    if (!project.getTasks().getNames().contains("javadocJar")) {
+      project.getTasks().register("javadocJar", Jar.class, jar -> configureScalaDocJar(project, jar));
+    }
+  }
+
   private static void registerJavadocJarFromScalaDoc(Project project) {
     if (!project.getTasks().getNames().contains("javadocJar")) {
       project.getTasks().register("javadocJar", Jar.class, jar -> configureScalaDocJar(project, jar));
@@ -102,11 +113,10 @@ public final class ConventionsPublishPlugin implements Plugin<Project> {
     // com.gradle.plugin-publish calls withJavadocJar() during its apply, so this task
     // already packages the javadoc task. CopySpec has no public setter for that source.
     Jar jar = project.getTasks().named("javadocJar", Jar.class).get();
-    CopySpecInternal root = jar.getRootSpec();
-    if (sourcesInclude(root, "scaladoc")) {
+    if (JavadocJarCopySpec.sourcesInclude(jar, "scaladoc")) {
       return;
     }
-    if (!retargetJavadoc(root, project.getTasks().named("scaladoc"))) {
+    if (!JavadocJarCopySpec.retargetJavadoc(jar, project.getTasks().named("scaladoc"))) {
       throw new GradleException(
         "Apply scala before org.podval.conventions.publish so javadocJar is built from ScalaDoc"
       );
@@ -125,55 +135,87 @@ public final class ConventionsPublishPlugin implements Plugin<Project> {
     jar.getArchiveClassifier().set("javadoc");
   }
 
-  private static ConfigurableFileCollection sourcePaths(DefaultCopySpec spec) {
-    return (ConfigurableFileCollection) spec.getSourceRootsForThisSpec();
-  }
-
-  private static boolean sourcesInclude(CopySpecInternal spec, String taskName) {
-    if (spec instanceof DefaultCopySpec copy && namesTask(sourcePaths(copy).getFrom(), taskName)) {
-      return true;
+  /**
+   * Isolated fallback for a {@code javadocJar} that {@code withJavadocJar()} already created.
+   * Gradle has no public setter for that CopySpec source.
+   */
+  private static final class JavadocJarCopySpec {
+    private JavadocJarCopySpec() {
     }
-    for (CopySpecInternal child : spec.getChildren()) {
-      if (sourcesInclude(child, taskName)) {
-        return true;
+
+    static boolean sourcesInclude(Jar jar, String taskName) {
+      try {
+        return sourcesInclude(jar.getRootSpec(), taskName);
+      } catch (RuntimeException failure) {
+        throw internalShapeChanged(failure);
       }
     }
-    return false;
-  }
 
-  private static boolean retargetJavadoc(CopySpecInternal spec, Object scaladoc) {
-    if (spec instanceof DefaultCopySpec copy) {
-      ConfigurableFileCollection sources = sourcePaths(copy);
-      if (namesTask(sources.getFrom(), "javadoc")) {
-        sources.setFrom(scaladoc);
-        return true;
+    static boolean retargetJavadoc(Jar jar, Object scaladoc) {
+      try {
+        return retargetJavadoc(jar.getRootSpec(), scaladoc);
+      } catch (RuntimeException failure) {
+        throw internalShapeChanged(failure);
       }
     }
-    for (CopySpecInternal child : spec.getChildren()) {
-      if (retargetJavadoc(child, scaladoc)) {
+
+    private static GradleException internalShapeChanged(RuntimeException failure) {
+      return new GradleException(
+        "Apply scala before org.podval.conventions.publish so javadocJar is built from ScalaDoc",
+        failure
+      );
+    }
+
+    private static ConfigurableFileCollection sourcePaths(DefaultCopySpec spec) {
+      return (ConfigurableFileCollection) spec.getSourceRootsForThisSpec();
+    }
+
+    private static boolean sourcesInclude(CopySpecInternal spec, String taskName) {
+      if (spec instanceof DefaultCopySpec copy && namesTask(sourcePaths(copy).getFrom(), taskName)) {
         return true;
       }
-    }
-    return false;
-  }
-
-  private static boolean namesTask(Set<Object> paths, String taskName) {
-    for (Object path : paths) {
-      if (taskName.equals(taskNameOf(path))) {
-        return true;
+      for (CopySpecInternal child : spec.getChildren()) {
+        if (sourcesInclude(child, taskName)) {
+          return true;
+        }
       }
+      return false;
     }
-    return false;
-  }
 
-  private static String taskNameOf(Object path) {
-    if (path instanceof Task task) {
-      return task.getName();
+    private static boolean retargetJavadoc(CopySpecInternal spec, Object scaladoc) {
+      if (spec instanceof DefaultCopySpec copy) {
+        ConfigurableFileCollection sources = sourcePaths(copy);
+        if (namesTask(sources.getFrom(), "javadoc")) {
+          sources.setFrom(scaladoc);
+          return true;
+        }
+      }
+      for (CopySpecInternal child : spec.getChildren()) {
+        if (retargetJavadoc(child, scaladoc)) {
+          return true;
+        }
+      }
+      return false;
     }
-    if (path instanceof TaskProvider<?> provider) {
-      return provider.getName();
+
+    private static boolean namesTask(Set<Object> paths, String taskName) {
+      for (Object path : paths) {
+        if (taskName.equals(taskNameOf(path))) {
+          return true;
+        }
+      }
+      return false;
     }
-    return null;
+
+    private static String taskNameOf(Object path) {
+      if (path instanceof Task task) {
+        return task.getName();
+      }
+      if (path instanceof TaskProvider<?> provider) {
+        return provider.getName();
+      }
+      return null;
+    }
   }
 
   private static void configureJava(Project project, PublishExtension extension) {

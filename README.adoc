@@ -43,7 +43,7 @@ It does not get `-new-syntax`, `-language:strictEquality`, `-source:future`, or 
 When `scala` is applied and `podval.formatScala` is true, applies Spotless 8.12.0 and scalafmt.
 The shared `.scalafmt.conf` is written to the repository root and gitignored when a project opts in.
 A local checkout of this repository supplies it.
-Otherwise it is downloaded from `master` of `dubinsky/podval-gradle`.
+Otherwise the plugin uses the `.scalafmt.conf` packaged in that plugin version.
 `compileJava` is enabled when `sourceSets.main.java` is not empty, read when `compileJava` is configured.
 When `java-gradle-plugin` is applied and `podval.compileJavaEnabled` is not set, `compileJava` stays enabled even if
 that source set is empty: `scalajs-gradle` schedules an empty `compileJava`, and `site-publisher/plugin` is covered.
@@ -131,6 +131,8 @@ Those are `podvalGradleDir`, `sitePublisherDir`, and `scalajsGradleDir`.
 `org.podval.conventions.settings` `includeBuild`s the library checkouts: `sitePublisherDir` for the library child,
 `xmlDir`, and `pulumiDir`.
 It skips `podvalGradleDir` and `scalajsGradleDir`.
+A missing library directory is skipped.
+The skip is logged at `info` when the path is the derived default, and at `warn` when the matching `*Dir` property is set.
 A site keeps the `pluginManagement` include of `site-publisher` and does not `includeBuild` that directory again in the
 settings body.
 
@@ -202,6 +204,7 @@ Each include item has `repo`, `path`, and `property`.
 `settings.gradle` reads `podvalGradleDir`, `sitePublisherDir`, and `scalajsGradleDir` in `pluginManagement`.
 `org.podval.conventions.settings` reads `sitePublisherDir`, `xmlDir`, and `pulumiDir` for the library `includeBuild`,
 and skips `podvalGradleDir`.
+A missing library directory is skipped and logged.
 The install script derives the `getOrElse` relative path from `self` and the include `path`.
 The manifest does not store that relative path.
 
@@ -461,7 +464,7 @@ Scala 2 does not get `-source:future` and does not get `-Xsource:3`, so it rejec
 Spell the imports: `import pkg.Name` or `import pkg.{A, B}`.
 `scalaCompilerParameters.remove('-source:future')` makes `import pkg._` legal on Scala 3 again.
 It does not make `import pkg.*` legal on Scala 2.
-A `-release` or `-java-output-version` entry in the list fails.
+A `-release` or `-java-output-version` entry in the list fails when the list is edited.
 Edit the list in the build script.
 `allowJdkRestrictedAccess()` adds `--enable-native-access=ALL-UNNAMED` and `--sun-misc-unsafe-memory-access=allow` to
 this project's `JavaExec` tasks (except `run`) and `Test` tasks, and merges them into `applicationDefaultJvmArgs` so
@@ -514,16 +517,15 @@ A file that git already tracks stays tracked until `git rm --cached .scalafmt.co
 
 A local checkout of this repository supplies the bytes.
 The Gradle property `podvalGradleDir` is that directory, the same property `settings.gradle` passes to `includeBuild`.
+When that property is set and the path is not a checkout with `.scalafmt.conf`, configuration fails and names the
+property and the resolved path.
 When the property is unset, the plugin reads `.podval/composites.yml` from the settings directory.
 The checkout is the relative path of the include whose property is `podvalGradleDir`.
 When that file is absent, or it has no such include, the plugin tries `../podval-gradle` and then
 `../../../podval-gradle`, both relative to the settings directory, and uses the first directory that contains
 `settings.gradle` and `.scalafmt.conf`.
-When no checkout is present, the build downloads
-`https://raw.githubusercontent.com/dubinsky/podval-gradle/master/.scalafmt.conf`.
-`podvalScalafmtConfUrl` replaces that URL.
+When no checkout is present, the plugin writes the `.scalafmt.conf` packaged in that plugin version.
 This repository's `.scalafmt.conf` is that file.
-Push it to `master` before a consumer without the checkout can download it.
 
 A project that does not apply `scala` does not apply Spotless and does not write the conf.
 
@@ -577,8 +579,9 @@ Any other non-empty value fails and names `podvalCentral` and the value.
 
 `scala` and `org.podval.conventions.publish` work in either order in the same build script.
 `java-gradle-plugin` or `com.gradle.plugin-publish` and this plugin do too.
-The ScalaDoc `javadocJar`, `withJavadocJar()`, and the `library` publication run in `afterEvaluate`, after the plugins
-in that script are applied.
+When `scala` is already applied, the ScalaDoc `javadocJar` is registered as soon as this plugin is applied, so a later
+`withJavadocJar()` keeps that task.
+`withJavadocJar()` and the `library` publication run in `afterEvaluate`, after the plugins in that script are applied.
 A `javadocJar` that `withJavadocJar()` already created is switched from the `javadoc` task to `scaladoc`.
 A `javadocJar` created some other way still fails with
 `Apply scala before org.podval.conventions.publish so javadocJar is built from ScalaDoc`.

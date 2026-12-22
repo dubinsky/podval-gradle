@@ -1,6 +1,5 @@
 package org.podval.conventions;
 
-import com.sun.net.httpserver.HttpServer;
 import groovy.json.JsonSlurper;
 import org.gradle.testkit.runner.BuildResult;
 import org.gradle.testkit.runner.GradleRunner;
@@ -10,7 +9,6 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -1592,6 +1590,63 @@ final class ConventionsPluginTest {
   }
 
   @Test
+  void pluginPublishBeforePublishUsesScalaDoc() throws IOException {
+    writeSettings(
+      """
+      pluginManagement {
+        repositories {
+          gradlePluginPortal()
+          mavenCentral()
+        }
+      }
+      plugins {
+        id 'org.podval.conventions.settings'
+      }
+      rootProject.name = 'conventions-test'
+      """
+    );
+    writeBuild(
+      """
+      plugins {
+        id 'scala'
+        id 'com.gradle.plugin-publish' version '2.2.1'
+        id 'org.podval.conventions.publish'
+      }
+      scala.scalaVersion = '3.9.0'
+      podvalPublish {
+        gitHubRepository = 'dubinsky/scalajs-gradle'
+        orgName = 'Podval Group'
+        orgUrl = 'https://www.podval.org'
+        developerId = 'dub'
+        developerName = 'Leonid Dubinsky'
+        developerEmail = 'dub@podval.org'
+        developerUrl = 'https://dub.podval.org'
+        developerTimezone = '-5'
+      }
+      gradlePlugin {
+        plugins {
+          dummy {
+            id = 'conventions.test.dummy'
+            implementationClass = 'org.gradle.api.plugins.JavaLibraryPlugin'
+          }
+        }
+      }
+      tasks.register('assertJavadocJar') {
+        doLast {
+          def jar = tasks.named('javadocJar', Jar).get()
+          def dependencies = jar.taskDependencies.getDependencies(jar)*.name
+          assert jar.archiveClassifier.get() == 'javadoc'
+          assert dependencies.contains('scaladoc')
+          assert !dependencies.contains('javadoc')
+        }
+      }
+      """
+    );
+    BuildResult result = runner("assertJavadocJar").build();
+    assertEquals(TaskOutcome.SUCCESS, result.task(":assertJavadocJar").getOutcome());
+  }
+
+  @Test
   void configurationCacheReusesScalaDocJavadocJar() throws IOException {
     writeSettingsWithConventions();
     writeBuild(
@@ -1926,7 +1981,6 @@ final class ConventionsPluginTest {
       }
       scala.scalaVersion = '3.9.0'
       podval.scalaCompilerParameters.add('-release:17')
-      tasks.named('compileScala').get()
       """
     );
     BuildResult release = runner("help").buildAndFail();
@@ -1945,7 +1999,6 @@ final class ConventionsPluginTest {
       }
       scala.scalaVersion = '3.9.0'
       podval.scalaCompilerParameters.add('-java-output-version:17')
-      tasks.named('compileScala').get()
       """
     );
     BuildResult outputVersion = runner("help").buildAndFail();
@@ -1954,6 +2007,24 @@ final class ConventionsPluginTest {
         "podval.scalaCompilerParameters contains '-java-output-version:17'; set podval.javaOutputVersion instead"
       ),
       outputVersion.getOutput()
+    );
+
+    writeBuild(
+      """
+      plugins {
+        id 'scala'
+        id 'org.podval.conventions'
+      }
+      scala.scalaVersion = '3.9.0'
+      podval.scalaCompilerParameters = ['-new-syntax', '-release:17']
+      """
+    );
+    BuildResult assigned = runner("help").buildAndFail();
+    assertTrue(
+      assigned.getOutput().contains(
+        "podval.scalaCompilerParameters contains '-release:17'; set podval.javaOutputVersion instead"
+      ),
+      assigned.getOutput()
     );
   }
 
@@ -2482,59 +2553,64 @@ final class ConventionsPluginTest {
   }
 
   @Test
-  void downloadsScalafmtConfWhenCheckoutIsAbsent() throws IOException {
-    String body = "version = 3.11.5\nrunner.dialect = scala3\nmaxColumn = 80\n";
-    HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-    server.createContext("/.scalafmt.conf", exchange -> {
-      byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
-      exchange.sendResponseHeaders(200, bytes.length);
-      try (OutputStream out = exchange.getResponseBody()) {
-        out.write(bytes);
+  void packagedScalafmtConfWhenCheckoutIsAbsent() throws IOException {
+    writeSettingsWithConventions();
+    Files.writeString(projectDir.resolve(".gitignore"), "build/\n", StandardCharsets.UTF_8);
+    Files.writeString(projectDir.resolve(".scalafmt.conf"), "version = 0\n", StandardCharsets.UTF_8);
+    writeBuild(
+      """
+      plugins {
+        id 'scala'
+        id 'org.podval.conventions'
       }
-    });
-    server.start();
-    try {
-      writeSettingsWithConventions();
-      Files.writeString(projectDir.resolve(".gitignore"), "build/\n", StandardCharsets.UTF_8);
-      Files.writeString(projectDir.resolve(".scalafmt.conf"), "version = 0\n", StandardCharsets.UTF_8);
-      writeBuild(
-        """
-        plugins {
-          id 'scala'
-          id 'org.podval.conventions'
-        }
-        podval {
-          formatScala = true
-        }
-        """
-      );
-      int port = server.getAddress().getPort();
-      GradleRunner.create()
-        .withProjectDir(projectDir.toFile())
-        .withPluginClasspath()
-        .withArguments(
-          "help",
-          "-PpodvalGradleDir=" + projectDir.resolve("missing-checkout"),
-          "-PpodvalScalafmtConfUrl=http://127.0.0.1:" + port + "/.scalafmt.conf"
-        )
-        .forwardOutput()
-        .build();
-      GradleRunner.create()
-        .withProjectDir(projectDir.toFile())
-        .withPluginClasspath()
-        .withArguments(
-          "help",
-          "-PpodvalGradleDir=" + projectDir.resolve("missing-checkout"),
-          "-PpodvalScalafmtConfUrl=http://127.0.0.1:" + port + "/.scalafmt.conf"
-        )
-        .forwardOutput()
-        .build();
-      assertEquals(body, Files.readString(projectDir.resolve(".scalafmt.conf")));
-      String gitignore = Files.readString(projectDir.resolve(".gitignore"));
-      assertEquals(1, gitignore.lines().filter(".scalafmt.conf"::equals).count(), gitignore);
-    } finally {
-      server.stop(0);
-    }
+      podval {
+        formatScala = true
+      }
+      """
+    );
+    GradleRunner.create()
+      .withProjectDir(projectDir.toFile())
+      .withPluginClasspath()
+      .withArguments("help")
+      .forwardOutput()
+      .build();
+    GradleRunner.create()
+      .withProjectDir(projectDir.toFile())
+      .withPluginClasspath()
+      .withArguments("help")
+      .forwardOutput()
+      .build();
+    assertEquals(
+      Files.readString(repoRoot().resolve(".scalafmt.conf")),
+      Files.readString(projectDir.resolve(".scalafmt.conf"))
+    );
+    String gitignore = Files.readString(projectDir.resolve(".gitignore"));
+    assertEquals(1, gitignore.lines().filter(".scalafmt.conf"::equals).count(), gitignore);
+  }
+
+  @Test
+  void missingConfiguredCheckoutFails() throws IOException {
+    writeSettingsWithConventions();
+    writeBuild(
+      """
+      plugins {
+        id 'scala'
+        id 'org.podval.conventions'
+      }
+      podval {
+        formatScala = true
+      }
+      """
+    );
+    Path missing = projectDir.resolve("missing-checkout");
+    BuildResult failed = GradleRunner.create()
+      .withProjectDir(projectDir.toFile())
+      .withPluginClasspath()
+      .withArguments("help", "-PpodvalGradleDir=" + missing)
+      .forwardOutput()
+      .buildAndFail();
+    assertTrue(failed.getOutput().contains("podvalGradleDir is set to " + missing.toAbsolutePath()), failed.getOutput());
+    assertTrue(failed.getOutput().contains(".scalafmt.conf"), failed.getOutput());
   }
 
   @Test
@@ -2580,20 +2656,13 @@ final class ConventionsPluginTest {
 
   @Test
   void emptyIncludesUsesSiblingFallback() throws IOException {
-    String body = confText("maxColumn = 44\n");
-    HttpServer server = confServer(body);
-    try {
-      Path root = projectDir.resolve("a/b/c/site");
-      Files.createDirectories(root);
-      writeManifest(root, "example/site", "Example/site", "");
-      confCheckout(projectDir.resolve("a/b/c/podval-gradle"), "maxColumn = 33\n");
-      writeScalaFormatBuild(root);
-      int port = server.getAddress().getPort();
-      bareRunner(root, "help", "-PpodvalScalafmtConfUrl=http://127.0.0.1:" + port + "/.scalafmt.conf").build();
-      assertEquals(confText("maxColumn = 33\n"), Files.readString(root.resolve(".scalafmt.conf")));
-    } finally {
-      server.stop(0);
-    }
+    Path root = projectDir.resolve("a/b/c/site");
+    Files.createDirectories(root);
+    writeManifest(root, "example/site", "Example/site", "");
+    confCheckout(projectDir.resolve("a/b/c/podval-gradle"), "maxColumn = 33\n");
+    writeScalaFormatBuild(root);
+    bareRunner(root, "help").build();
+    assertEquals(confText("maxColumn = 33\n"), Files.readString(root.resolve(".scalafmt.conf")));
   }
 
   @Test
@@ -2608,24 +2677,19 @@ final class ConventionsPluginTest {
 
   @Test
   void manifestMissDoesNotUseFallback() throws IOException {
-    String body = confText("maxColumn = 11\n");
-    HttpServer server = confServer(body);
-    try {
-      Path root = projectDir.resolve("a/b/site");
-      Files.createDirectories(root);
-      writeManifest(root, "example/site", "Example/site", """
-          - repo: example/missing
-            path: Example/missing
-            property: podvalGradleDir
-        """);
-      confCheckout(projectDir.resolve("a/b/podval-gradle"), "maxColumn = 99\n");
-      writeScalaFormatBuild(root);
-      int port = server.getAddress().getPort();
-      bareRunner(root, "help", "-PpodvalScalafmtConfUrl=http://127.0.0.1:" + port + "/.scalafmt.conf").build();
-      assertEquals(body, Files.readString(root.resolve(".scalafmt.conf")));
-    } finally {
-      server.stop(0);
-    }
+    Path root = projectDir.resolve("a/b/site");
+    Files.createDirectories(root);
+    writeManifest(root, "example/site", "Example/site", """
+        - repo: example/missing
+          path: Example/missing
+          property: podvalGradleDir
+      """);
+    confCheckout(projectDir.resolve("a/b/podval-gradle"), "maxColumn = 99\n");
+    writeScalaFormatBuild(root);
+    bareRunner(root, "help").build();
+    String written = Files.readString(root.resolve(".scalafmt.conf"));
+    assertEquals(Files.readString(repoRoot().resolve(".scalafmt.conf")), written);
+    assertFalse(written.contains("maxColumn = 99"), written);
   }
 
   @Test
@@ -2645,31 +2709,18 @@ final class ConventionsPluginTest {
   }
 
   @Test
-  void malformedManifestFailsBeforeDownload() throws IOException {
-    String body = confText("maxColumn = 10\n");
-    HttpServer server = confServer(body);
-    try {
-      Path root = projectDir.resolve("OpenTorah/app");
-      Files.createDirectories(root);
-      Path manifest = root.resolve(".podval/composites.yml");
-      Files.createDirectories(manifest.getParent());
-      Files.writeString(manifest, "repo:\texample/site\nself: Example/site\nincludes: []\n", StandardCharsets.UTF_8);
-      writeScalaFormatBuild(root);
-      int port = server.getAddress().getPort();
-      BuildResult failed = bareRunner(
-        root,
-        "help",
-        "-PpodvalScalafmtConfUrl=http://127.0.0.1:" + port + "/.scalafmt.conf"
-      ).buildAndFail();
-      String output = failed.getOutput();
-      assertTrue(output.contains(manifest.toAbsolutePath().toString()), output);
-      assertTrue(output.contains("tabs are not allowed"), output);
-      if (Files.exists(root.resolve(".scalafmt.conf"))) {
-        assertFalse(Files.readString(root.resolve(".scalafmt.conf")).contains("maxColumn = 10"), output);
-      }
-    } finally {
-      server.stop(0);
-    }
+  void malformedManifestFailsBeforeWritingConf() throws IOException {
+    Path root = projectDir.resolve("OpenTorah/app");
+    Files.createDirectories(root);
+    Path manifest = root.resolve(".podval/composites.yml");
+    Files.createDirectories(manifest.getParent());
+    Files.writeString(manifest, "repo:\texample/site\nself: Example/site\nincludes: []\n", StandardCharsets.UTF_8);
+    writeScalaFormatBuild(root);
+    BuildResult failed = bareRunner(root, "help").buildAndFail();
+    String output = failed.getOutput();
+    assertTrue(output.contains(manifest.toAbsolutePath().toString()), output);
+    assertTrue(output.contains("tabs are not allowed"), output);
+    assertFalse(Files.exists(root.resolve(".scalafmt.conf")), output);
   }
 
   @Test
@@ -3246,19 +3297,6 @@ final class ConventionsPluginTest {
 
   private static String confText(String maxColumnLine) {
     return "version = 3.11.5\nrunner.dialect = scala3\n" + maxColumnLine;
-  }
-
-  private static HttpServer confServer(String body) throws IOException {
-    HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-    server.createContext("/.scalafmt.conf", exchange -> {
-      byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
-      exchange.sendResponseHeaders(200, bytes.length);
-      try (OutputStream out = exchange.getResponseBody()) {
-        out.write(bytes);
-      }
-    });
-    server.start();
-    return server;
   }
 
   private static void writeManifest(Path root, String repo, String self, String includes) throws IOException {
