@@ -6,6 +6,10 @@
 # Upload writes that id to the deployment_id output and to the job summary.
 # Portal caller: action portal.
 #
+# action is type string. workflow_call inputs cannot use type: choice;
+# choice is workflow_dispatch-only. The shared guard rejects any other value.
+# java-version is optional and defaults to 25.
+#
 #   jobs:
 #     publish:
 #       permissions:
@@ -38,6 +42,11 @@ on:
         required: false
         type: string
         default: ""
+      java-version:
+        description: Java version passed to actions/setup-java
+        required: false
+        type: string
+        default: "25"
     outputs:
       deployment_id:
         description: Central deployment id from action upload. Empty for publish and portal.
@@ -70,6 +79,30 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      # The caller checkout is the tag being published. It does not contain this script.
+      # job.workflow_sha is the reusable workflow. github.workflow_sha is the caller.
+      - name: Check out the called workflow
+        env:
+          SHA: ${{ job.workflow_sha }}
+        run: |
+          set -euo pipefail
+          tool="$RUNNER_TEMP/podval-gradle-workflow"
+          rm -rf "$tool"
+          git init "$tool"
+          git -C "$tool" remote add origin https://github.com/dubinsky/podval-gradle.git
+          if ! git -C "$tool" fetch --depth 1 origin "$SHA"; then
+            echo "::error::tool checkout fetch failed"
+            exit 1
+          fi
+          if ! git -C "$tool" checkout --detach FETCH_HEAD; then
+            echo "::error::tool checkout failed"
+            exit 1
+          fi
+          if [[ "$(git -C "$tool" rev-parse HEAD)" != "$SHA" ]]; then
+            echo "::error::tool checkout is not job.workflow_sha"
+            exit 1
+          fi
+
       - name: Check dispatch inputs
         env:
           TAG: ${{ inputs.tag }}
@@ -77,22 +110,7 @@ jobs:
           DEPLOYMENT_ID: ${{ inputs.deployment_id }}
         run: |
           set -euo pipefail
-          test "$GITHUB_EVENT_NAME" = workflow_dispatch
-          test "$GITHUB_REF" = refs/heads/master
-          case "$ACTION" in
-            upload|publish|portal) ;;
-            *) echo "::error::action must be upload, publish, or portal"; exit 1 ;;
-          esac
-          if [[ ! "$TAG" =~ ^v[0-9]+(\.[0-9]+)+$ ]]; then
-            echo "::error::tag must be v and dotted numeric components"
-            exit 1
-          fi
-          if [[ "$ACTION" == publish ]]; then
-            if [[ ! "$DEPLOYMENT_ID" =~ ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ ]]; then
-              echo "::error::publish requires a Central deployment id"
-              exit 1
-            fi
-          fi
+          bash "$RUNNER_TEMP/podval-gradle-workflow/.github/workflows/publish_guard.sh" inputs
 
       - name: Check out the tag
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -108,44 +126,7 @@ jobs:
           ACTION: ${{ inputs.action }}
         run: |
           set -euo pipefail
-          test "$(git cat-file -t "refs/tags/${TAG}")" = tag
-          peeled="$(git rev-parse "refs/tags/${TAG}^{}")"
-          test "$(git rev-parse HEAD)" = "$peeled"
-          git rev-parse --verify refs/remotes/origin/master >/dev/null
-          git merge-base --is-ancestor "$peeled" refs/remotes/origin/master
-          if [[ "$ACTION" == portal ]]; then
-            key=version_plugin
-          else
-            key=version
-          fi
-          expected="${TAG#v}"
-          set +e
-          value="$(git show "HEAD:gradle.properties" | gawk -F= -v key="$key" '
-            /^[[:space:]]*#/ { next }
-            {
-              k = $1
-              gsub(/\r/, "", k)
-              gsub(/^[[:space:]]+|[[:space:]]+$/, "", k)
-              if (k == key) {
-                v = substr($0, index($0, "=") + 1)
-                gsub(/\r/, "", v)
-                gsub(/^[[:space:]]+|[[:space:]]+$/, "", v)
-                print v
-                n++
-              }
-            }
-            END { if (n != 1) exit 1 }
-          ')"
-          property_status=$?
-          set -e
-          if [[ "$property_status" -ne 0 ]]; then
-            echo "::error::${key} must appear once in gradle.properties on this commit"
-            exit 1
-          fi
-          if [[ "$value" != "$expected" ]]; then
-            echo "::error::${key} is '${value}', tag requires '${expected}'"
-            exit 1
-          fi
+          bash "$RUNNER_TEMP/podval-gradle-workflow/.github/workflows/publish_guard.sh" tag
 
   publish:
     name: Publish
@@ -157,6 +138,31 @@ jobs:
     outputs:
       deployment_id: ${{ steps.upload.outputs.deployment_id }}
     steps:
+      # Environment approval can sit between guard and publish. Re-run the same checks.
+      # The caller checkout is the tag being published. It does not contain this script.
+      # job.workflow_sha is the reusable workflow. github.workflow_sha is the caller.
+      - name: Check out the called workflow
+        env:
+          SHA: ${{ job.workflow_sha }}
+        run: |
+          set -euo pipefail
+          tool="$RUNNER_TEMP/podval-gradle-workflow"
+          rm -rf "$tool"
+          git init "$tool"
+          git -C "$tool" remote add origin https://github.com/dubinsky/podval-gradle.git
+          if ! git -C "$tool" fetch --depth 1 origin "$SHA"; then
+            echo "::error::tool checkout fetch failed"
+            exit 1
+          fi
+          if ! git -C "$tool" checkout --detach FETCH_HEAD; then
+            echo "::error::tool checkout failed"
+            exit 1
+          fi
+          if [[ "$(git -C "$tool" rev-parse HEAD)" != "$SHA" ]]; then
+            echo "::error::tool checkout is not job.workflow_sha"
+            exit 1
+          fi
+
       - name: Check dispatch inputs
         env:
           TAG: ${{ inputs.tag }}
@@ -164,22 +170,7 @@ jobs:
           DEPLOYMENT_ID: ${{ inputs.deployment_id }}
         run: |
           set -euo pipefail
-          test "$GITHUB_EVENT_NAME" = workflow_dispatch
-          test "$GITHUB_REF" = refs/heads/master
-          case "$ACTION" in
-            upload|publish|portal) ;;
-            *) echo "::error::action must be upload, publish, or portal"; exit 1 ;;
-          esac
-          if [[ ! "$TAG" =~ ^v[0-9]+(\.[0-9]+)+$ ]]; then
-            echo "::error::tag must be v and dotted numeric components"
-            exit 1
-          fi
-          if [[ "$ACTION" == publish ]]; then
-            if [[ ! "$DEPLOYMENT_ID" =~ ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ ]]; then
-              echo "::error::publish requires a Central deployment id"
-              exit 1
-            fi
-          fi
+          bash "$RUNNER_TEMP/podval-gradle-workflow/.github/workflows/publish_guard.sh" inputs
 
       - name: Check out the tag
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -195,50 +186,13 @@ jobs:
           ACTION: ${{ inputs.action }}
         run: |
           set -euo pipefail
-          test "$(git cat-file -t "refs/tags/${TAG}")" = tag
-          peeled="$(git rev-parse "refs/tags/${TAG}^{}")"
-          test "$(git rev-parse HEAD)" = "$peeled"
-          git rev-parse --verify refs/remotes/origin/master >/dev/null
-          git merge-base --is-ancestor "$peeled" refs/remotes/origin/master
-          if [[ "$ACTION" == portal ]]; then
-            key=version_plugin
-          else
-            key=version
-          fi
-          expected="${TAG#v}"
-          set +e
-          value="$(git show "HEAD:gradle.properties" | gawk -F= -v key="$key" '
-            /^[[:space:]]*#/ { next }
-            {
-              k = $1
-              gsub(/\r/, "", k)
-              gsub(/^[[:space:]]+|[[:space:]]+$/, "", k)
-              if (k == key) {
-                v = substr($0, index($0, "=") + 1)
-                gsub(/\r/, "", v)
-                gsub(/^[[:space:]]+|[[:space:]]+$/, "", v)
-                print v
-                n++
-              }
-            }
-            END { if (n != 1) exit 1 }
-          ')"
-          property_status=$?
-          set -e
-          if [[ "$property_status" -ne 0 ]]; then
-            echo "::error::${key} must appear once in gradle.properties on this commit"
-            exit 1
-          fi
-          if [[ "$value" != "$expected" ]]; then
-            echo "::error::${key} is '${value}', tag requires '${expected}'"
-            exit 1
-          fi
+          bash "$RUNNER_TEMP/podval-gradle-workflow/.github/workflows/publish_guard.sh" tag
 
-      - name: Set up Java 25
+      - name: Set up Java
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: "25"
+          java-version: ${{ inputs.java-version }}
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
@@ -321,7 +275,24 @@ jobs:
             echo "::error::publish requires a Central deployment id"
             exit 1
           fi
-          ./gradlew --no-configuration-cache --console=plain nmcpPublishDeployment "-PnmcpDeploymentId=${NMCP_DEPLOYMENT_ID}"
+          log="${RUNNER_TEMP}/nmcp-publish.log"
+          set +e
+          set +o pipefail
+          ./gradlew --no-configuration-cache --console=plain nmcpPublishDeployment "-PnmcpDeploymentId=${NMCP_DEPLOYMENT_ID}" 2>&1 | tee "$log"
+          status=${PIPESTATUS[0]}
+          set -e
+          set -o pipefail
+          if [[ "$status" -ne 0 ]]; then
+            {
+              echo "Central deployment id: \`${NMCP_DEPLOYMENT_ID}\`"
+              echo
+              echo "Inspect the deployment at https://central.sonatype.com/publishing/deployments"
+              echo
+              echo "The tag remains on master. Re-dispatch publish.yaml with action \`publish\` and this deployment id."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::nmcpPublishDeployment failed for Central deployment id ${NMCP_DEPLOYMENT_ID}"
+            exit 1
+          fi
           echo "Published Central deployment id: \`${NMCP_DEPLOYMENT_ID}\`" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publish to the Plugin Portal

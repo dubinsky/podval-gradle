@@ -305,6 +305,10 @@ The caller must grant `contents: write`, `pull-requests: write`, and `issues: wr
 job.
 The caller skeleton and the pin are in <<pinning-the-workflows>>.
 `dependency-updates.yml` does not receive publish secrets.
+Optional input `java-version` is the Temurin version passed to `actions/setup-java`.
+Default `25`.
+`.github/workflows/composite-integration.yml` is this repository's weekly job, not a reusable workflow.
+That job stays on Java 25.
 
 This repository calls that file from `.github/workflows/dependency-updates-check.yml` on the same schedule.
 The relative `uses` path does not need a tag or a SHA.
@@ -333,6 +337,19 @@ Pushing a `v*` tag does not publish Maven Central or the Gradle Plugin Portal.
 A git-only `v*` tag can mark a workflow change, such as `.github/workflows/ci.yml`, without publishing those artifacts.
 Publication starts only when `publish.yaml` is dispatched on `master`.
 A Central publication is two dispatches: `upload`, then `publish` with the deployment id from the upload summary.
+If `nmcpPublishDeployment` fails, the publish job summary names that deployment id, points at
+https://central.sonatype.com/publishing/deployments, and says to re-dispatch `publish.yaml` with action `publish`
+and the same id.
+The tag remains on `master`.
+
+`publish-library.yaml` takes required `tag` and `action`, optional `deployment_id`, and optional `java-version`
+(default `25`).
+`action` is `type: string`.
+GitHub `workflow_call` inputs cannot use `type: choice`; `choice` is `workflow_dispatch`-only.
+The caller `publish.yaml` can still declare `action` as `type: choice`.
+The reusable workflow rejects any value other than `upload`, `publish`, or `portal`.
+Both the guard job and the publish job run the same checks from `job.workflow_sha`, because environment approval can
+sit between those jobs.
 
 Look up the peeled commit of the tag:
 

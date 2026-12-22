@@ -5,6 +5,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- `publish-library.yaml` writes the Central deployment id, the Portal deployments URL, and the
+  `publish.yaml` re-dispatch sentence to the step summary when `nmcpPublishDeployment` fails.
+- `publish-library.yaml` runs one shared guard script from `job.workflow_sha` in both the guard job
+  and the publish job.
+- `publish-library.yaml` keeps `action` as `type: string`.
+  `workflow_call` inputs cannot use `type: choice`; `choice` is `workflow_dispatch`-only.
+  The shared guard still rejects any other value.
+- `publish-library.yaml` and `dependency-updates.yml` take optional `java-version` (default `25`).
+  `composite-integration.yml` stays Java 25.
 - When `podval.formatScala` is true, the shared `.scalafmt.conf` comes from a local checkout or from the file packaged
   in the plugin.
   A set `podvalGradleDir` that is not a checkout with that file fails and names the property and the resolved path.

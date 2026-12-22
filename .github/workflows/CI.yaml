@@ -31,6 +31,10 @@ jobs:
         working-directory: ${{ steps.composites.outputs.working-directory }}
         run: python3 .github/workflows/publish_poll_test.py
 
+      - name: Test publish guard
+        working-directory: ${{ steps.composites.outputs.working-directory }}
+        run: python3 .github/workflows/publish_guard_test.py
+
       - name: Test uses pins
         working-directory: ${{ steps.composites.outputs.working-directory }}
         run: python3 .github/workflows/uses_pins_test.py
