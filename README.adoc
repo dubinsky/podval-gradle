@@ -240,8 +240,10 @@ includes:
 It checks out the composite, sets up Temurin Java, sets up Gradle, and runs `./gradlew`.
 `runs-on` is `ubuntu-latest`.
 The workflow grants `contents: read`.
-`actions/setup-java` and `gradle/actions/setup-gradle` are pinned to commit SHAs and always run.
+Third-party actions in this repository's workflows and in `composite-checkout` are pinned to commit SHAs.
 The composite checkout inside that file is pinned to a commit SHA of this repository.
+`gradle-arguments` and `additional-gradle-arguments` are split on whitespace into a bash array and passed as quoted arguments.
+Each non-blank `gradle-environment` line must match `KEY=VALUE`.
 
 GitHub runs a reusable workflow only when another workflow calls it.
 Each repository that wants this gate adds a caller.
@@ -269,7 +271,8 @@ The caller skeleton is in that section.
 
 This repository calls that file from `.github/workflows/CI.yaml`.
 The relative `uses` path does not need a tag or a SHA.
-That caller also runs the script tests in a separate `Scripts` job.
+That caller grants `contents: read` on the workflow and on both jobs.
+The `Scripts` job runs the script tests, including the check that every external `uses:` under `.github/` is a 40-character commit SHA.
 
 == Dependency update alerts
 
@@ -397,21 +400,25 @@ Adding it while a line is still a tag makes the next proposal a tag bump, not a 
 version: 2
 updates:
   - package-ecosystem: github-actions
-    directory: /
+    directories:
+      - "/"
+      - "/.github/actions/*"
     schedule:
       interval: weekly
       day: monday
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+        group-by: dependency-name
 ----
 
-`directory: /` searches `.github/workflows` and a root `action.yml` or `action.yaml`.
-It does not search `.github/actions/**/action.yml`.
-This stanza does not update `generate/action.yml` or the `actions/checkout@v6` steps inside
-`composite-checkout/action.yml`.
-The same file also opens pull requests when a version tag written in a workflow file, such as `actions/checkout@v6`,
-moves to a new major.
+`directories` with `/` searches `.github/workflows` and a root `action.yml` or `action.yaml`.
+`/.github/actions/*` searches composite actions such as `composite-checkout/action.yml`.
+`group-by: dependency-name` keeps a matching update in workflows and composite actions in one pull request.
+The same file also opens pull requests when a SHA-pinned `uses:` line, with its `# vX.Y.Z` comment, has a newer release.
 Merging those is separate from merging a `podval-gradle` pin.
-A checkout major inside the pinned action is a `podval-gradle` edit, recorded by the next tag, not a Dependabot pull
-request on the caller.
+A caller that pins this repository's workflows still updates those pins through its own Dependabot file.
 
 `publish-library.yaml` receives only the secrets the caller lists.
 `composite-checkout`'s `token` input defaults to `github.token` and is not a publish credential.

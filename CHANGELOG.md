@@ -5,6 +5,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- Third-party `uses:` lines in this repository's workflows and in `composite-checkout` are pinned to commit SHAs.
+  Dependabot updates those pins in workflows and in `.github/actions/*` together.
+  The Scripts job fails when an external `uses:` is not a 40-character commit SHA.
+- `CI.yaml` grants `contents: read` on the workflow and on the Scripts and Build jobs.
+- `composite-checkout` sets `persist-credentials: false` on every checkout, including the scratch tree.
+- `ci.yml` splits `gradle-arguments` and `additional-gradle-arguments` on whitespace into a bash array.
+  Each non-blank `gradle-environment` line must match `KEY=VALUE`.
 - Pushing a `v*` tag no longer starts Maven Central or the Gradle Plugin Portal.
   `publish.yaml` (`workflow_dispatch` on `master`) is the publishing entry.
   Central keeps separate `upload` and `publish` dispatches, each with the `publish` environment approval.
