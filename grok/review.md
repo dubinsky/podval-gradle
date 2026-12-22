@@ -34,9 +34,15 @@ Check that callers that relied on the old behavior were migrated.
 Check that consumer tests assert the new behavior directly.
 A missing wrapper caller is a bug for `/review`.
 A consumer test that only asserts `!contains` of an old rendered value is a bug for `/review`.
-When the change adds a convenience helper or a replacement API, check sibling API symmetry and that consumers adopted
-the replacement API.
-A leftover noted as "still…" in a pull request is finished, or opened as an issue.
+
+### Convenience helper or replacement API
+
+Before `/review`, when the change adds a convenience helper or a replacement API, check sibling API symmetry and that
+consumers adopted the replacement API.
+
+### Leftover noted as "still…"
+
+Before `/review`, a leftover noted as "still…" in a pull request is finished, or opened as an issue.
 It is not left only in the pull request body.
 
 Before opening the pull request, run `/review` so a separate review agent reads the diff.
