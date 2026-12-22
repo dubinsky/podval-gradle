@@ -525,7 +525,7 @@ When that file is absent, or it has no such include, the plugin tries `../podval
 `../../../podval-gradle`, both relative to the settings directory, and uses the first directory that contains
 `settings.gradle` and `.scalafmt.conf`.
 When no checkout is present, the plugin writes the `.scalafmt.conf` packaged in that plugin version.
-`podvalScalafmtConfUrl` is no longer supported and fails if it is set.
+When `formatScala` is true, a set `podvalScalafmtConfUrl` fails.
 This repository's `.scalafmt.conf` is that file.
 
 A project that does not apply `scala` does not apply Spotless and does not write the conf.
