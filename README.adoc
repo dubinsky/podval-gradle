@@ -26,8 +26,10 @@ In the settings body after `plugins`, not inside `pluginManagement`, `podvalSett
 a non-stable version when any hook accepts it.
 The hook does not override a padded component such as `0.017`, and it does not change the versions plugin's built-in
 pre-release step (`available.preRelease`).
-When `gradle.properties` contains `podvalCentral=true`, applies `com.gradleup.nmcp.settings` 1.6.2 and configures
-Central Portal `USER_MANAGED` from `mavenCentralUsername` and `mavenCentralPassword`.
+When `gradle.properties` contains `podvalCentral=true` (any case, after trim), applies `com.gradleup.nmcp.settings` 1.6.2
+and configures Central Portal `USER_MANAGED` from `mavenCentralUsername` and `mavenCentralPassword`.
+Unset, blank, and `false` (any case) leave that plugin off.
+Any other non-empty value fails and names `podvalCentral` and the value.
 `org.podval.conventions` (`build.gradle`)::
 Creates the `podval` extension.
 If `java` is present (covers `java-library` / `scala`): the Java toolchain `languageVersion` is conventioned to
@@ -540,24 +542,38 @@ podvalPublish {
   gitHubRepository = 'dubinsky/xml'   // assignment wins over the Gradle property
   name = 'Podval XML'                 // POM <name>; default base.archivesName
   inceptionYear = '2026'
-  orgName = 'Podval Group'            // default
-  orgUrl = 'https://www.podval.org'   // default
-  developerEmail = 'dub@podval.org'   // default
+  orgName = 'Podval Group'
+  orgUrl = 'https://www.podval.org'
+  developerId = 'dub'
+  developerName = 'Leonid Dubinsky'
+  developerEmail = 'dub@podval.org'
+  developerUrl = 'https://dub.podval.org'
+  developerTimezone = '-5'            // optional; omitted from the POM when unset
 }
 ----
 
 `gitHubRepository` may be the Gradle property of the same name.
 The extension assignment wins.
 When both are absent, configuration throws `podvalPublish.gitHubRepository is required (e.g. 'dubinsky/xml')`.
+The value must be exact `owner/name`.
+Each segment matches `[A-Za-z0-9._-]+` and is not `.` or `..`.
+URLs, extra slashes, empty segments, and surrounding whitespace fail.
+
+`orgName`, `orgUrl`, `developerId`, `developerName`, `developerEmail`, and `developerUrl` are required.
+The jar `doFirst` throws `podvalPublish.orgName is required` when `orgName` is unset.
+POM generation throws `podvalPublish.<field> is required` for each unset required developer or organization field.
+Developer `organization` and `organizationUrl` are copied from `orgName` and `orgUrl`.
 
 OpenTorah uses this publish plugin with `orgName = 'Open Torah Project'` / `developerEmail = 'dub@opentorah.org'`.
 Do not special-case OpenTorah in the plugin code.
 A Gradle-plugin project (`java-gradle-plugin`) still owns `gradlePlugin { plugins { } }` (id, implementation class,
 tags).
 
-Central publishing is `podvalCentral=true` in `gradle.properties`.
+Central publishing is `podvalCentral=true` in `gradle.properties` (any case, after trim).
 The settings plugin then applies nmcp 1.6.2 with `publishingType = USER_MANAGED`.
 Sites leave the property unset.
+`false` (any case) also leaves it unset.
+Any other non-empty value fails and names `podvalCentral` and the value.
 
 `scala` and `org.podval.conventions.publish` work in either order in the same build script.
 `java-gradle-plugin` or `com.gradle.plugin-publish` and this plugin do too.

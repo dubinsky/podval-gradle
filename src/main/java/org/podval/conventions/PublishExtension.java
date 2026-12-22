@@ -13,12 +13,24 @@ public abstract class PublishExtension {
   /** POM {@code <inceptionYear>}. Optional. */
   public abstract Property<String> getInceptionYear();
 
-  /** POM organization name. Default: {@code Podval Group}. */
+  /** POM organization name. Required. */
   public abstract Property<String> getOrgName();
 
-  /** POM organization URL. Default: {@code https://www.podval.org}. */
+  /** POM organization URL. Required. */
   public abstract Property<String> getOrgUrl();
 
-  /** POM developer email. Default: {@code dub@podval.org}. */
+  /** POM developer id. Required. */
+  public abstract Property<String> getDeveloperId();
+
+  /** POM developer name. Required. */
+  public abstract Property<String> getDeveloperName();
+
+  /** POM developer email. Required. */
   public abstract Property<String> getDeveloperEmail();
+
+  /** POM developer URL. Required. */
+  public abstract Property<String> getDeveloperUrl();
+
+  /** POM developer timezone. Optional; omitted from the POM when unset. */
+  public abstract Property<String> getDeveloperTimezone();
 }
