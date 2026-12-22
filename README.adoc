@@ -517,8 +517,8 @@ A file that git already tracks stays tracked until `git rm --cached .scalafmt.co
 
 A local checkout of this repository supplies the bytes.
 The Gradle property `podvalGradleDir` is that directory, the same property `settings.gradle` passes to `includeBuild`.
-When that property is set and the path is not a checkout with `.scalafmt.conf`, configuration fails and names the
-property and the resolved path.
+When `formatScala` is true and that property is set to a path that is not a checkout with `.scalafmt.conf`,
+configuration fails and names the property and the resolved path.
 When the property is unset, the plugin reads `.podval/composites.yml` from the settings directory.
 The checkout is the relative path of the include whose property is `podvalGradleDir`.
 When that file is absent, or it has no such include, the plugin tries `../podval-gradle` and then
