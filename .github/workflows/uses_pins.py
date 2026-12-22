@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail when a uses: line under .github/ is not a local path or a 40-character commit SHA."""
+"""Fail when a uses: line under .github/ is not a local path, a $/ reference, or a 40-character commit SHA."""
 
 from __future__ import annotations
 
@@ -46,7 +46,7 @@ def unpinned(github: Path) -> list[str]:
             if match is None:
                 continue
             value = strip_comment(match.group(1))
-            if value.startswith("./"):
+            if value.startswith("./") or value.startswith("$/"):
                 continue
             if SHA.match(value) is None:
                 problems.append(f"{relative}:{number}: {value}")
@@ -58,7 +58,7 @@ def main(argv: list[str] | None = None) -> int:
     github = Path(args[0]).resolve() if args else github_root()
     problems = unpinned(github)
     if problems:
-        sys.stderr.write("uses: is not pinned to a 40-character commit SHA:\n")
+        sys.stderr.write("uses: is not a local path, a $/ self-repository reference, or a 40-character commit SHA:\n")
         for problem in problems:
             sys.stderr.write(f"  {problem}\n")
         return 1

@@ -1816,12 +1816,9 @@ final class ConventionsPluginTest {
       }
       """
     );
-    BuildResult result = runner("help", "--configuration-cache").build();
-    assertTrue(
-      result.getOutput().contains("Configuration cache")
-        || result.getOutput().contains("Reusing configuration cache"),
-      result.getOutput()
-    );
+    runner("help", "--configuration-cache").build();
+    BuildResult second = runner("help", "--configuration-cache").build();
+    assertTrue(second.getOutput().contains("Reusing configuration cache."), second.getOutput());
   }
 
   @Test

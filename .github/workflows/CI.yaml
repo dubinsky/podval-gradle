@@ -9,44 +9,6 @@ permissions:
   contents: read
 
 jobs:
-  scripts:
-    name: Scripts
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - name: Check out composite
-        id: composites
-        uses: dubinsky/podval-gradle/.github/actions/composite-checkout@0fc3eeb397f3a1e9b14e6e9d910cd5a9609b4140 # v0.7.0
-
-      - name: Test composite checkout
-        working-directory: ${{ steps.composites.outputs.working-directory }}
-        run: python3 .github/actions/composite-checkout/composites_test.py
-
-      - name: Test dependency updates
-        working-directory: ${{ steps.composites.outputs.working-directory }}
-        run: python3 .github/workflows/dependency_updates_test.py
-
-      - name: Test publish poll
-        working-directory: ${{ steps.composites.outputs.working-directory }}
-        run: python3 .github/workflows/publish_poll_test.py
-
-      - name: Test publish guard
-        working-directory: ${{ steps.composites.outputs.working-directory }}
-        run: python3 .github/workflows/publish_guard_test.py
-
-      - name: Test uses pins
-        working-directory: ${{ steps.composites.outputs.working-directory }}
-        run: python3 .github/workflows/uses_pins_test.py
-
-      - name: Test CI Gradle inputs
-        working-directory: ${{ steps.composites.outputs.working-directory }}
-        run: python3 .github/workflows/ci_gradle_test.py
-
-      - name: Test layout-composites
-        working-directory: ${{ steps.composites.outputs.working-directory }}
-        run: bin/layout-composites_test.sh
-
   build:
     name: Build
     permissions:

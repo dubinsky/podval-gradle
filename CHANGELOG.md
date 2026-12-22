@@ -5,6 +5,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- `./gradlew check` runs the Python and shell script tests.
+  `CI.yaml` no longer has a `Scripts` job.
+- `ci.yml` checks out the composite with `$/.github/actions/composite-checkout`.
+  `uses_pins.py` allows that self-repository reference.
+- `configurationCacheOnHelp` runs `help --configuration-cache` twice and requires the second
+  invocation to reuse the stored configuration cache.
 - `publish-library.yaml` writes the Central deployment id, the Portal deployments URL, and the
   `publish.yaml` re-dispatch sentence to the step summary when `nmcpPublishDeployment` fails.
 - `publish-library.yaml` runs one shared guard script from `job.workflow_sha` in both the guard job

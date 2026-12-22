@@ -78,4 +78,90 @@ def checkReadmeVersion = tasks.register('checkReadmeVersion') {
     }
   }
 }
-tasks.named('check') { dependsOn(checkReadmeVersion) }
+def scriptTests = [
+  [
+    name: 'testCompositeCheckout',
+    description: 'Runs composites_test.py.',
+    command: ['python3', '.github/actions/composite-checkout/composites_test.py'],
+    inputs: [
+      '.github/actions/composite-checkout/composites.py',
+      '.github/actions/composite-checkout/composites_test.py'
+    ]
+  ],
+  [
+    name: 'testDependencyUpdates',
+    description: 'Runs dependency_updates_test.py.',
+    command: ['python3', '.github/workflows/dependency_updates_test.py'],
+    inputs: [
+      '.github/workflows/dependency_updates.py',
+      '.github/workflows/dependency_updates_test.py',
+      '.github/workflows/dependency-updates.yml',
+      '.github/workflows/dependency-updates-check.yml'
+    ]
+  ],
+  [
+    name: 'testPublishPoll',
+    description: 'Runs publish_poll_test.py.',
+    command: ['python3', '.github/workflows/publish_poll_test.py'],
+    inputs: [
+      '.github/workflows/publish_poll.py',
+      '.github/workflows/publish_poll_test.py',
+      '.github/workflows/publish-library.yaml',
+      '.github/workflows/CI.yaml'
+    ]
+  ],
+  [
+    name: 'testPublishGuard',
+    description: 'Runs publish_guard_test.py.',
+    command: ['python3', '.github/workflows/publish_guard_test.py'],
+    inputs: [
+      '.github/workflows/publish_guard.sh',
+      '.github/workflows/publish_guard_test.py',
+      '.github/workflows/publish-library.yaml',
+      '.github/workflows/publish.yaml',
+      '.github/workflows/CI.yaml',
+      'build.gradle'
+    ]
+  ],
+  [
+    name: 'testUsesPins',
+    description: 'Runs uses_pins_test.py.',
+    command: ['python3', '.github/workflows/uses_pins_test.py'],
+    inputs: [
+      '.github/workflows/uses_pins.py',
+      '.github/workflows/uses_pins_test.py'
+    ]
+  ],
+  [
+    name: 'testCiGradle',
+    description: 'Runs ci_gradle_test.py.',
+    command: ['python3', '.github/workflows/ci_gradle_test.py'],
+    inputs: [
+      '.github/workflows/ci.yml',
+      '.github/workflows/ci_gradle_test.py'
+    ]
+  ],
+  [
+    name: 'testLayoutComposites',
+    description: 'Runs layout-composites_test.sh.',
+    command: ['bash', 'bin/layout-composites_test.sh'],
+    inputs: [
+      'bin/layout-composites',
+      'bin/layout-composites_test.sh'
+    ]
+  ]
+]
+def scriptTestTasks = scriptTests.collect { spec ->
+  tasks.register(spec.name, Exec) {
+    group = 'verification'
+    description = spec.description
+    workingDir = layout.projectDirectory.asFile
+    commandLine spec.command
+    spec.inputs.each { inputs.file(layout.projectDirectory.file(it)) }
+    inputs.dir(layout.projectDirectory.dir('.github'))
+  }
+}
+tasks.named('check') {
+  dependsOn(checkReadmeVersion)
+  dependsOn(scriptTestTasks)
+}
