@@ -1,0 +1,102 @@
+# Reusable marker comment for a weekly infra composite-integration job.
+# The caller keeps checkout, Java, and Gradle. This workflow posts one marker
+# on the Composite build drift issue in dubinsky/podval-gradle.
+# Callers pin this file by commit SHA. They pass the issues token; the caller
+# GITHUB_TOKEN cannot write issues on another repository.
+#
+#   jobs:
+#     report:
+#       needs: build
+#       if: ${{ always() && !cancelled() }}
+#       permissions:
+#         contents: read
+#         actions: read
+#       uses: dubinsky/podval-gradle/.github/workflows/composite-integration-report.yml@<peeled> # vX.Y.Z
+#       # <peeled> is the peeled commit of annotated tag vX.Y.Z.
+#       # Look it up with:
+#       #   git ls-remote --tags https://github.com/dubinsky/podval-gradle 'vX.Y.Z^{}'
+#       with:
+#         marker: podval-infra
+#         build-result: ${{ needs.build.result }}
+#         checked-out: ${{ needs.build.outputs.checked-out }}
+#         job-name: build
+#       secrets:
+#         issues-token: ${{ secrets.PODVAL_GRADLE_ISSUES_TOKEN }}
+
+name: Composite integration report
+
+on:
+  workflow_call:
+    inputs:
+      marker:
+        description: Infra marker name posted on the drift issue
+        required: true
+        type: string
+      build-result:
+        description: Result of the caller build job
+        required: true
+        type: string
+      checked-out:
+        description: composite-checkout checked-out text from the build job
+        required: false
+        type: string
+        default: ""
+      job-name:
+        description: Job name written in the marker comment
+        required: false
+        type: string
+        default: build
+    secrets:
+      issues-token:
+        description: Token with Issues read and write on dubinsky/podval-gradle
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  report:
+    name: Report
+    runs-on: ubuntu-latest
+    steps:
+      # The caller checkout is the infra repository. It does not contain this script.
+      # job.workflow_sha is the reusable workflow.
+      - name: Check out the called workflow
+        env:
+          SHA: ${{ job.workflow_sha }}
+        run: |
+          set -euo pipefail
+          tool="$RUNNER_TEMP/podval-gradle-workflow"
+          rm -rf "$tool"
+          git init "$tool"
+          git -C "$tool" remote add origin https://github.com/dubinsky/podval-gradle.git
+          if ! git -C "$tool" fetch --depth 1 origin "$SHA"; then
+            echo "::error::tool checkout fetch failed"
+            exit 1
+          fi
+          if ! git -C "$tool" checkout --detach FETCH_HEAD; then
+            echo "::error::tool checkout failed"
+            exit 1
+          fi
+          if [[ "$(git -C "$tool" rev-parse HEAD)" != "$SHA" ]]; then
+            echo "::error::tool checkout is not job.workflow_sha"
+            exit 1
+          fi
+
+      - name: Report composite drift
+        env:
+          GH_TOKEN: ${{ secrets.issues-token }}
+          GITHUB_TOKEN: ${{ github.token }}
+          MARKER: ${{ inputs.marker }}
+          BUILD_RESULT: ${{ inputs.build-result }}
+          CHECKED_OUT: ${{ inputs.checked-out }}
+          JOB_NAME: ${{ inputs.job-name }}
+        run: |
+          set -euo pipefail
+          tool="$RUNNER_TEMP/podval-gradle-workflow"
+          python3 "$tool/.github/workflows/composite_drift.py" infra \
+            --marker "$MARKER" \
+            --build-result "$BUILD_RESULT" \
+            --checked-out "$CHECKED_OUT" \
+            --job-name "$JOB_NAME"

@@ -153,6 +153,17 @@ def scriptTests = [
     ]
   ],
   [
+    name: 'testCompositeDrift',
+    description: 'Runs composite_drift_test.py.',
+    command: ['python3', '.github/workflows/composite_drift_test.py'],
+    inputs: [
+      '.github/workflows/composite_drift.py',
+      '.github/workflows/composite_drift_test.py',
+      '.github/workflows/composite-integration.yml',
+      '.github/workflows/composite-integration-report.yml'
+    ]
+  ],
+  [
     name: 'testLayoutComposites',
     description: 'Runs layout-composites_test.sh.',
     command: ['bash', 'bin/layout-composites_test.sh'],

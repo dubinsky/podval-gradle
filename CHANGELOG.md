@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- Offer reusable workflow `composite-integration-report.yml` for the weekly infra drift markers.
+  The public weekly report job and that workflow share `composite_drift.py`.
+  Callers pin the reusable workflow by peeled tag SHA after the next tag.
 - README plugin coordinates name the last Maven Central release.
   `checkReadmeVersion` compares those coordinates and the consumer-pin sentence to the
   `settings.gradle` pin.
