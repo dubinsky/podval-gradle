@@ -17,6 +17,9 @@ A start from a Build of `closure` is the dashboard path.
 It already has the checkouts selected for that environment and, once the paste is the paragraph, the account paste.
 Do not send a per-run brief on that path.
 
+When the Bot reuses a planning cloud agent for implementation, it renames that agent from "Plan ..." to "Implement ...".
+The title then reflects the current phase.
+
 When the Bot starts a codebase review, it uses the usual start path and sends no per-run brief.
 The always-on rule file `grok/rules/codebase-review.md` is the brief.
 When a pull request is provisional, or it defers cleanup, until a verification check or a live experiment, the Bot
@@ -30,6 +33,9 @@ When the Bot sees any other leftover noted as "still…" in an implementation or
 issue in that repository.
 If an issue is the wrong place, it reports the leftover to the person.
 It does not leave the leftover only in chat.
+
+Before the Bot assumes a pull request is still open, it re-checks the live status of that pull request.
+It uses that live status before offering to push to the pull request, and before acting on its state.
 
 As of 7 December 2026 the mention is `@Build`, on Slack, Linear, and GitHub.
 Some Grok Build doc pages still show `@cursor` (My Machines, pools).
