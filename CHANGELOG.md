@@ -5,6 +5,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- `dependency-updates.yml` checks out the caller composite in `weekly` mode.
+  `settings.gradle` can `includeBuild` `podval-gradle` `master` during the weekly job.
+  The pull request still edits published coordinates in the caller.
+  When `includeBuild` leaves the settings plugin marker out of the versions report, the job restores that pin from
+  `settings.gradle` and Maven Central.
 - `ci.yml` drops the unused `additional-gradle-arguments` input.
   Each non-blank `gradle-arguments` line is one `./gradlew` invocation, run sequentially in the same job.
   The job stops on the first failure, skips blank lines, keeps globbing off, and passes the input through `env`.

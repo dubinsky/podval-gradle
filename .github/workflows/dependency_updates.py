@@ -12,6 +12,9 @@ import shlex
 import subprocess
 import sys
 import tempfile
+import urllib.error
+import urllib.request
+import xml.etree.ElementTree as ET
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
@@ -51,6 +54,16 @@ WANTED_PIN = {
     ("org.podval.conventions", "org.podval.conventions"),
 }
 SETTINGS_PIN = ("org.podval.conventions.settings", "org.podval.conventions.settings.gradle.plugin")
+SETTINGS_PLUGIN_ID = "org.podval.conventions.settings"
+SETTINGS_METADATA_URL = (
+    "https://repo1.maven.org/maven2/org/podval/conventions/settings/"
+    "org.podval.conventions.settings.gradle.plugin/maven-metadata.xml"
+)
+SETTINGS_VERSION_RE = re.compile(
+    r"id\s*\(?\s*(['\"])"
+    + re.escape(SETTINGS_PLUGIN_ID)
+    + r"\1\s*\)?\s+version\s+(['\"])([^'\"]+)\2"
+)
 XML_README_VARS = {
     "zioBlocksVersion": (
         "dev.zio:zio-blocks-schema-xml_3:",
@@ -204,6 +217,84 @@ def chosen(row: dict) -> str | None:
     if isinstance(milestone, str) and milestone:
         return milestone
     return None
+
+
+def dotted_version(version: str) -> tuple[int, ...] | None:
+    if PIN_VERSION_RE.fullmatch(version) is None:
+        return None
+    return tuple(int(part) for part in version.split("."))
+
+
+def declared_settings_version(root: Path) -> str | None:
+    path = root / "settings.gradle"
+    if not path.is_file():
+        return None
+    match = SETTINGS_VERSION_RE.search(mask_comments(path.read_text(encoding="utf-8")))
+    if match is None:
+        return None
+    return match.group(3)
+
+
+def report_has_settings_pin(report: dict) -> bool:
+    for section in ("current", "outdated", "exceeded", "unresolved"):
+        for row in (report.get(section) or {}).get("dependencies") or []:
+            if (row.get("group"), row.get("name")) == SETTINGS_PIN:
+                return True
+    return False
+
+
+def maven_settings_release(url: str = SETTINGS_METADATA_URL) -> str:
+    try:
+        with urllib.request.urlopen(url, timeout=30) as response:
+            payload = response.read()
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise RuntimeError(f"settings plugin metadata rejected: {exc}") from exc
+    try:
+        root = ET.fromstring(payload)
+    except ET.ParseError as exc:
+        raise RuntimeError("settings plugin metadata is not XML") from exc
+    for tag in ("release", "latest"):
+        node = root.find(f"./versioning/{tag}")
+        text = (node.text or "").strip() if node is not None else ""
+        if text:
+            return text
+    raise RuntimeError("settings plugin metadata has no release")
+
+
+def restore_settings_plugin(report: dict, root: Path, latest: str | None = None) -> str | None:
+    """Put the settings plugin marker back when includeBuild left it out of the report."""
+    if report_has_settings_pin(report):
+        return None
+    current = declared_settings_version(root)
+    if not current:
+        return None
+    if latest is None:
+        latest = maven_settings_release()
+    row = {
+        "group": SETTINGS_PIN[0],
+        "name": SETTINGS_PIN[1],
+        "version": current,
+    }
+    current_key = dotted_version(current)
+    latest_key = dotted_version(latest)
+    if current_key is not None and latest_key is not None and latest_key > current_key:
+        row["available"] = {"release": latest, "milestone": latest}
+        outdated = report.setdefault("outdated", {})
+        dependencies = list(outdated.get("dependencies") or [])
+        dependencies.append(row)
+        outdated["dependencies"] = dependencies
+        outdated["count"] = len(dependencies)
+        report["count"] = int(report.get("count") or 0) + 1
+        return (
+            " - "
+            f"{SETTINGS_PIN[0]}:{SETTINGS_PIN[1]} [{current} -> {latest}]\n"
+        )
+    current_section = report.setdefault("current", {})
+    dependencies = list(current_section.get("dependencies") or [])
+    dependencies.append(row)
+    current_section["dependencies"] = dependencies
+    report["count"] = int(report.get("count") or 0) + 1
+    return f" - {SETTINGS_PIN[0]}:{SETTINGS_PIN[1]}:{current}\n"
 
 
 def workflow_pin_version(report: dict) -> str | None:
@@ -1349,6 +1440,22 @@ def cmd_edit(args: argparse.Namespace) -> int:
         print(f"::error::Missing {report_path}")
         return 1
     report = json.loads(report_path.read_text(encoding="utf-8"))
+    try:
+        restored = restore_settings_plugin(report, Path(args.root))
+    except RuntimeError as exc:
+        print(f"::error::{exc}")
+        return 1
+    if restored is not None:
+        report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        report_txt = report_path.with_suffix(".txt")
+        if report_txt.is_file():
+            text = report_txt.read_text(encoding="utf-8")
+            if not text.endswith("\n"):
+                text += "\n"
+            report_txt.write_text(
+                text + "\nRestored settings plugin marker:\n" + restored,
+                encoding="utf-8",
+            )
     result = apply_edits(Path(args.root), report, args.repository)
     Path(args.result).write_text(json.dumps(result.as_json(), indent=2) + "\n", encoding="utf-8")
     return 0

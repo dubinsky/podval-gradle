@@ -1,3 +1,6 @@
+import base64
+import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -8,6 +11,40 @@ import dependency_updates as du
 WORKFLOW = Path(__file__).resolve().parent / "dependency-updates.yml"
 CHECK = Path(__file__).resolve().parent / "dependency-updates-check.yml"
 SHA = "abcdef1234567890abcdef1234567890abcdef12"
+
+
+def extract_run(workflow: str, step_name: str) -> str:
+    lines = workflow.splitlines()
+    marker = f"- name: {step_name}"
+    start = None
+    for index, line in enumerate(lines):
+        if line.strip() == marker:
+            start = index
+            break
+    if start is None:
+        raise AssertionError(f"missing step {step_name}")
+    run_index = None
+    run_indent = 0
+    for index in range(start + 1, len(lines)):
+        stripped = lines[index].lstrip()
+        if stripped.startswith("- name:"):
+            break
+        if stripped == "run: |":
+            run_index = index
+            run_indent = len(lines[index]) - len(stripped)
+            break
+    if run_index is None:
+        raise AssertionError(f"missing run block for {step_name}")
+    body: list[str] = []
+    for line in lines[run_index + 1 :]:
+        if line.strip() == "":
+            body.append("")
+            continue
+        indent = len(line) - len(line.lstrip(" "))
+        if indent <= run_indent:
+            break
+        body.append(line[run_indent + 2 :])
+    return "\n".join(body) + "\n"
 
 
 def report_row(group, name, version, release=None, milestone=None, **extra):
@@ -253,6 +290,64 @@ class NotAppliedTest(unittest.TestCase):
             )
             self.assertEqual(result.not_applied[0]["reason"], "ambiguous Version literal")
             self.assertEqual((root / "src/main/scala/Sample.scala").read_text(encoding="utf-8"), original)
+
+    def test_restore_settings_plugin_when_include_build_omits_the_marker(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write(
+                root / "settings.gradle",
+                "plugins {\n  id 'org.podval.conventions.settings' version '0.6.0'\n}\n",
+            )
+            report = {
+                "count": 1,
+                "current": {"dependencies": []},
+                "outdated": {"count": 0, "dependencies": []},
+            }
+            line = du.restore_settings_plugin(report, root, latest="0.7.0")
+            self.assertEqual(
+                line,
+                " - org.podval.conventions.settings:org.podval.conventions.settings.gradle.plugin [0.6.0 -> 0.7.0]\n",
+            )
+            self.assertEqual(report["outdated"]["count"], 1)
+            self.assertEqual(report["outdated"]["dependencies"][0]["available"]["release"], "0.7.0")
+            result = du.apply_edits(root, report, "example/example")
+            text = (root / "settings.gradle").read_text(encoding="utf-8")
+            self.assertIn("version '0.7.0'", text)
+            self.assertEqual(result.applied[0]["chosen"], "0.7.0")
+
+    def test_restore_settings_plugin_keeps_a_current_pin(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write(
+                root / "settings.gradle",
+                'plugins {\n  id "org.podval.conventions.settings" version "0.6.0"\n}\n',
+            )
+            report = {"count": 0, "current": {"dependencies": []}, "outdated": {"count": 0, "dependencies": []}}
+            line = du.restore_settings_plugin(report, root, latest="0.6.0")
+            self.assertEqual(
+                line,
+                " - org.podval.conventions.settings:org.podval.conventions.settings.gradle.plugin:0.6.0\n",
+            )
+            self.assertEqual(report["outdated"]["count"], 0)
+            self.assertEqual(report["current"]["dependencies"][0]["version"], "0.6.0")
+
+    def test_restore_settings_plugin_leaves_an_existing_marker(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write(
+                root / "settings.gradle",
+                "plugins {\n  id 'org.podval.conventions.settings' version '0.6.0'\n}\n",
+            )
+            report = dependency_report(
+                report_row(
+                    "org.podval.conventions.settings",
+                    "org.podval.conventions.settings.gradle.plugin",
+                    "0.6.0",
+                    release="0.7.0",
+                )
+            )
+            self.assertIsNone(du.restore_settings_plugin(report, root, latest="0.8.0"))
+            self.assertEqual(len(report["outdated"]["dependencies"]), 1)
 
     def test_plugin_id_line(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -651,17 +746,29 @@ class WorkflowFileTest(unittest.TestCase):
         ):
             self.assertIn(line, text)
         self.assertIn("timeout-minutes: 45", text)
-        self.assertIn("ref: master", text)
+        self.assertIn("uses: $/.github/actions/composite-checkout", text)
+        self.assertIn("mode: weekly", text)
+        self.assertIn("id: composites", text)
+        self.assertEqual(
+            text.count("working-directory: ${{ steps.composites.outputs.working-directory }}"),
+            3,
+        )
+        self.assertNotIn("ref: master", text)
+        self.assertNotIn("persist-credentials: true", text)
+        self.assertIn("git switch -C master", text)
+        self.assertIn("http.https://github.com/.extraheader", text)
+        self.assertIn('--root "$PWD"', text)
+        self.assertNotIn('--root "$GITHUB_WORKSPACE"', text)
         self.assertIn("java-version:", text)
         self.assertIn('default: "25"', text)
         self.assertIn("java-version: ${{ inputs.java-version }}", text)
-        self.assertNotIn("composite-checkout", text)
         self.assertNotIn("--revision", text)
         self.assertNotIn("gh pr merge", text)
         self.assertNotIn("--delete-branch", text)
         self.assertNotIn("not running it", text)
         self.assertIn('fail "writeVersions task is absent"', text)
-        self.assertEqual(text.count("python3 -c"), 1)
+        self.assertEqual(text.count("python3 -c"), 2)
+        self.assertIn("x-access-token:", text)
         self.assertIn("fail() {", text)
         self.assertIn('snapshot \\', text)
         for key in ("contents: write", "pull-requests: write", "issues: write"):
@@ -670,6 +777,71 @@ class WorkflowFileTest(unittest.TestCase):
         self.assertNotIn("contents: read", check)
         for key in ("contents: write", "pull-requests: write", "issues: write"):
             self.assertGreaterEqual(check.count(key), 2)
+
+    def test_prepare_caller_checkout_uses_master_and_keeps_the_token_off_the_log(self):
+        script = extract_run(WORKFLOW.read_text(encoding="utf-8"), "Prepare the caller checkout")
+        token = "test-token-value"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            subprocess.run(["git", "init"], cwd=root, check=True, capture_output=True)
+            subprocess.run(
+                ["git", "config", "user.name", "test"],
+                cwd=root,
+                check=True,
+                capture_output=True,
+            )
+            subprocess.run(
+                ["git", "config", "user.email", "test@example.com"],
+                cwd=root,
+                check=True,
+                capture_output=True,
+            )
+            (root / "README").write_text("x\n", encoding="utf-8")
+            subprocess.run(["git", "add", "README"], cwd=root, check=True, capture_output=True)
+            subprocess.run(
+                ["git", "commit", "-m", "init"],
+                cwd=root,
+                check=True,
+                capture_output=True,
+            )
+            subprocess.run(
+                ["git", "checkout", "--detach", "HEAD"],
+                cwd=root,
+                check=True,
+                capture_output=True,
+            )
+            env = os.environ.copy()
+            env["GITHUB_TOKEN"] = token
+            result = subprocess.run(
+                ["bash", "-c", script],
+                cwd=root,
+                env=env,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertNotIn(token, result.stdout)
+            self.assertNotIn(token, result.stderr)
+            branch = subprocess.run(
+                ["git", "rev-parse", "--abbrev-ref", "HEAD"],
+                cwd=root,
+                check=True,
+                text=True,
+                capture_output=True,
+            )
+            self.assertEqual(branch.stdout.strip(), "master")
+            header = subprocess.run(
+                ["git", "config", "--local", "--get", "http.https://github.com/.extraheader"],
+                cwd=root,
+                check=True,
+                text=True,
+                capture_output=True,
+            )
+            expected = "AUTHORIZATION: basic " + base64.b64encode(
+                f"x-access-token:{token}".encode()
+            ).decode()
+            self.assertEqual(header.stdout.strip(), expected)
 
 
 if __name__ == "__main__":
