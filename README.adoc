@@ -715,7 +715,7 @@ A jar that contains only `META-INF/gradle-plugins/*.properties` still fails the 
 `check` also runs one TestKit consumer whose `settings.gradle` `includeBuild`s this checkout and applies
 `org.podval.conventions.settings` with the published pin, the way a consumer does.
 That consumer also applies `org.podval.conventions.publish`, sets the required identity fields, and runs `jar`
-and `generatePomFileForLibraryMavenPublication`.
+and `generatePomFileForLibraryPublication`.
 That run loads the plugin jar.
 
 A consumer is one git checkout whose `settings.gradle` applies `id 'org.podval.conventions.settings'`.

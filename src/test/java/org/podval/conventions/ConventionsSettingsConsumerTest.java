@@ -74,7 +74,7 @@ final class ConventionsSettingsConsumerTest {
       .withProjectDir(projectDir.toFile())
       .withArguments(
         "jar",
-        "generatePomFileForLibraryMavenPublication",
+        "generatePomFileForLibraryPublication",
         "-PpodvalGradleDir=" + checkout
       )
       .forwardOutput()
