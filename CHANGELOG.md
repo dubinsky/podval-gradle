@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+- README uses a live Maven Central badge and `<version>` in plugin snippets.
+  `check` no longer runs `checkReadmeVersion`.
+
 ## [0.10.0] - 2026-12-23
 - Git-only tag. Maven Central remains at 0.6.0.
 - README documents that workflow pins track the latest annotated `v*` tag, including a git-only tag, even when Maven Central is a different version.

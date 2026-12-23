@@ -2,6 +2,8 @@
 :toc:
 :toclevels: 3
 
+image:https://img.shields.io/maven-central/v/org.podval.conventions.settings/org.podval.conventions.settings.gradle.plugin[Maven Central,link=https://central.sonatype.com/artifact/org.podval.conventions.settings/org.podval.conventions.settings.gradle.plugin]
+
 Shared Gradle setup for Podval (and other) projects: toolchain, Scala 3 flags, scalafmt, `dependencyUpdates` filters,
 Maven Central publishing.
 Not the site-publisher plugin (that stays in `site-publisher`).
@@ -76,12 +78,12 @@ Settings already registers `dependencyUpdates`.
 Maven coordinates (plugin markers on Central; not the Gradle Plugin Portal):
 
 ----
-id 'org.podval.conventions.settings' version '0.6.0'
-id 'org.podval.conventions' version '0.6.0'
-id 'org.podval.conventions.publish' version '0.6.0'
+id 'org.podval.conventions.settings' version '<version>'
+id 'org.podval.conventions' version '<version>'
+id 'org.podval.conventions.publish' version '<version>'
 ----
 
-Those plugin ids are the last Maven Central release.
+Replace `<version>` with the Maven Central release on the badge.
 Local and closure builds substitute this checkout with `includeBuild`.
 Workflow pins stay the peeled git tags in <<pinning-the-workflows>>.
 This repo pins the last Central release on `org.podval.conventions.settings` and does not `includeBuild` itself.
@@ -110,7 +112,7 @@ pluginManagement {
   }
 }
 plugins {
-  id 'org.podval.conventions.settings' version '0.6.0'
+  id 'org.podval.conventions.settings' version '<version>'
 }
 podvalSettings {
   acceptVersionIf { it.contains('-jre') }
@@ -124,7 +126,7 @@ plugins {
 }
 ----
 
-Consumers pin `org.podval.conventions.settings` `0.6.0` so CI works without a composite.
+Consumers pin `org.podval.conventions.settings` `<version>` so CI works without a composite.
 `org.podval.conventions` and `org.podval.conventions.publish` apply from that same artifact already on the classpath.
 Local checkout substitutes, same as site-publisher.
 Keep the `includeBuild` path a `String`.
@@ -160,7 +162,7 @@ pluginManagement {
   }
 }
 plugins {
-  id 'org.podval.conventions.settings' version '0.6.0'
+  id 'org.podval.conventions.settings' version '<version>'
 }
 ----
 
@@ -741,7 +743,7 @@ build.
 It is not a second Gradle root, and it is not a place to re-invoke the checkout gate.
 Skip a directory that is not checked out.
 In this repo run `./gradlew check`.
-That `check` runs the tests, the script tests, and `checkReadmeVersion`.
+That `check` runs the tests and the script tests.
 One normal run in each checkout.
 Do not follow it with `--offline`, `--rerun-tasks`, or a second run with the cache off.
 A configuration failure is a failure.
