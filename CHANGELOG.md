@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- The README `CI.yaml` paragraph names `./gradlew build`, the default `ci.yml` argument.
+  `check` still runs as part of `build` and still runs the script tests.
 - `bin/layout-composites` fails when a layout line is not empty, whitespace-only, a comment,
   or `owner/name` plus an absolute path.
   The error names the file and the line number.
@@ -91,10 +93,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
   Any other non-empty value fails and names `podvalCentral` and the value.
 - Third-party `uses:` lines in this repository's workflows and in `composite-checkout` are pinned to commit SHAs.
   Dependabot updates those pins in workflows and in `.github/actions/*` together.
-  The Scripts job fails when an external `uses:` is not a 40-character commit SHA.
-- `CI.yaml` grants `contents: read` on the workflow and on the Scripts and Build jobs.
+  `./gradlew check` fails when an external `uses:` is not a 40-character commit SHA.
+- `CI.yaml` grants `contents: read` on the workflow and on the Build job.
 - `composite-checkout` sets `persist-credentials: false` on every checkout, including the scratch tree.
-- `ci.yml` splits `gradle-arguments` and `additional-gradle-arguments` on whitespace into a bash array.
+- `ci.yml` splits `gradle-arguments` on whitespace into a bash array.
   Each non-blank `gradle-environment` line must match `KEY=VALUE`.
 - Pushing a `v*` tag no longer starts Maven Central or the Gradle Plugin Portal.
   `publish.yaml` (`workflow_dispatch` on `master`) is the publishing entry.
@@ -103,10 +105,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - Reusable workflow `.github/workflows/ci.yml` checks out the composite, sets up Temurin Java
   and Gradle, and runs `./gradlew`.
   Inputs are `java-version` (default `25`), `gradle-arguments` (default `build`),
-  `additional-gradle-arguments` (default empty), and `gradle-environment` (default empty,
-  `KEY=VALUE` lines).
-  This repository's `CI.yaml` runs the script tests in a `Scripts` job and calls that workflow
-  from `build`.
+  and `gradle-environment` (default empty, `KEY=VALUE` lines).
+  This repository's `CI.yaml` calls that workflow from `build`.
+  Script tests run under `./gradlew check`.
 - Callers look up the peeled commit of a `v*` tag.
   A post-tag commit no longer records workflow pin SHAs in this file or in `README.adoc`.
 - `podvalPublish.name` defaults to `base.archivesName`.
