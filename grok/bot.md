@@ -19,8 +19,15 @@ Do not send a per-run brief on that path.
 
 When the Bot starts a codebase review, it uses the usual start path and sends no per-run brief.
 The always-on rule file `grok/rules/codebase-review.md` is the brief.
-When the Bot sees a leftover noted as "still…" in an implementation or follow-up pull request, it opens an issue in that
-repository.
+When a pull request is provisional, or it defers cleanup, until a verification check or a live experiment, the Bot
+completes that held-back cleanup in the pull request after the check.
+It re-verifies the pull request.
+It reports the pull request ready only after that cleanup and that re-verification.
+It merges the pull request only after that same cleanup and re-verification.
+A leftover noted as "still…" that is this held-back cleanup is finished in the pull request.
+
+When the Bot sees any other leftover noted as "still…" in an implementation or follow-up pull request, it opens an
+issue in that repository.
 If an issue is the wrong place, it reports the leftover to the person.
 It does not leave the leftover only in chat.
 
