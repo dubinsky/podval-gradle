@@ -406,6 +406,66 @@ parse_error_does_not_clobber() {
   [[ "$RUN_STDERR" == *"tabs are not allowed"* ]] || fail "parse stderr: $RUN_STDERR"
 }
 
+malformed_layout_line_does_not_clobber() {
+  local base dir layout props before
+  base="$WORK/malformed-layout"
+  dir="$base/repo"
+  mkdir -p "$dir"
+  layout="$base/layout"
+  printf '%s %s\n' example/app "$dir" > "$layout"
+  printf 'example/lib\n' >> "$layout"
+  use_home "$base/home"
+  mkdir -p "$HOME/.gradle"
+  props="$(props_path)"
+  printf 'keep=yes\n' > "$props"
+  before=$(cat "$props")
+  run_layout "$layout"
+  expect_status malformed_layout_line_does_not_clobber 1
+  [[ "$(cat "$props")" == "$before" ]] || fail "malformed_layout_line_does_not_clobber changed the properties file"
+  [[ "$RUN_STDERR" == *"layout-composites: $layout:2: malformed layout line"* ]] \
+    || fail "malformed layout stderr: $RUN_STDERR"
+}
+
+relative_layout_path_rejected() {
+  local base dir layout props before
+  base="$WORK/relative-layout"
+  dir="$base/repo"
+  mkdir -p "$dir"
+  layout="$base/layout"
+  printf '%s %s\n' example/app "$dir" > "$layout"
+  printf 'example/lib repos/lib\n' >> "$layout"
+  use_home "$base/home"
+  mkdir -p "$HOME/.gradle"
+  props="$(props_path)"
+  printf 'keep=yes\n' > "$props"
+  before=$(cat "$props")
+  run_layout "$layout"
+  expect_status relative_layout_path_rejected 1
+  [[ "$(cat "$props")" == "$before" ]] || fail "relative_layout_path_rejected changed the properties file"
+  [[ "$RUN_STDERR" == *"layout-composites: $layout:2: malformed layout line"* ]] \
+    || fail "relative layout stderr: $RUN_STDERR"
+}
+
+whitespace_comments_and_crlf_layout_accepted() {
+  local base consumer dep layout
+  base="$WORK/layout-skips"
+  consumer="$base/consumer"
+  dep="$base/lib"
+  mkdir -p "$consumer" "$dep"
+  write_manifest "$consumer" example/app OpenTorah/app \
+    example/lib Podval/lib libDir
+  layout="$base/layout"
+  printf '%s %s\r\n' example/app "$consumer" > "$layout"
+  printf '   \r\n' >> "$layout"
+  printf '  # clones\r\n' >> "$layout"
+  printf '\r\n' >> "$layout"
+  printf '%s %s\r\n' example/lib "$dep" >> "$layout"
+  use_home "$base/home"
+  run_layout "$layout"
+  expect_status whitespace_comments_and_crlf_layout_accepted 0
+  expect_props whitespace_comments_and_crlf_layout_accepted "$(printf '# layout-composites libDir\nlibDir=%s\n' "$dep")"
+}
+
 no_manifest_is_skipped() {
   local base dir layout bindir props
   base="$WORK/nomanifest"
@@ -507,6 +567,9 @@ unmarked_key_left_alone
 owned_key_replaced_on_miss
 manifest_repo_mismatch
 parse_error_does_not_clobber
+malformed_layout_line_does_not_clobber
+relative_layout_path_rejected
+whitespace_comments_and_crlf_layout_accepted
 no_manifest_is_skipped
 example_group_writes_one_owned_property
 desktop_run_does_not_write

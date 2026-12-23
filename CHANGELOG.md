@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- `bin/layout-composites` fails when a layout line is not empty, whitespace-only, a comment,
+  or `owner/name` plus an absolute path.
+  The error names the file and the line number.
 - This repository's `podvalPublish` sets `orgName`, `orgUrl`, and `developerEmail`.
   `developerId`, `developerName`, `developerUrl`, and `developerTimezone` are set when the applied plugin has those
   properties.
