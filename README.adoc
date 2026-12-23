@@ -314,6 +314,17 @@ The caller must grant `contents: write`, `pull-requests: write`, and `issues: wr
 job.
 The caller skeleton and the pin are in <<pinning-the-workflows>>.
 `dependency-updates.yml` does not receive publish secrets.
+The job checks out the caller and the includes in `.podval/composites.yml` with `composite-checkout` in `weekly` mode,
+from the same commit as the workflow.
+Gradle then runs in the caller directory of that checkout.
+`pluginManagement` can `includeBuild` `podval-gradle` `master`, so `settings.gradle` may call a settings-plugin API that
+the published pin does not have.
+The report still names published coordinates, and the pull request still edits the caller.
+`includeBuild` of the settings plugin leaves that plugin marker out of the versions report.
+When the marker is absent, the job reads the declared pin from `settings.gradle` and the latest release from Maven
+Central, then edits that pin the same way it edits any other outdated coordinate.
+A `workflow_dispatch` run starts from `master`.
+Same-repo `weekly` checkout uses that event and rejects a `ref` input.
 Optional input `java-version` is the Temurin version passed to `actions/setup-java`.
 Default `25`.
 `.github/workflows/composite-integration.yml` is this repository's weekly job, not a reusable workflow.

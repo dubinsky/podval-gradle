@@ -13,6 +13,8 @@
 # in the issue body when the issue is open.
 # This workflow does not receive publish secrets.
 # java-version is optional and defaults to 25.
+# The job checks out the caller and its composite includes in weekly mode, then runs
+# Gradle in that caller directory. A workflow_dispatch run starts from master.
 #
 # Caller (another repository). Pin the peeled commit of annotated tag vX.Y.Z.
 # Put `# vX.Y.Z` on that line.
@@ -65,11 +67,23 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - name: Check out the code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out composite
+        id: composites
+        uses: $/.github/actions/composite-checkout
         with:
-          ref: master
-          persist-credentials: true
+          mode: weekly
+
+      # composite-checkout leaves a detached SHA and persist-credentials false.
+      # ship requires branch master and a push credential on the caller.
+      - name: Prepare the caller checkout
+        working-directory: ${{ steps.composites.outputs.working-directory }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git switch -C master
+          header="$(python3 -c 'import base64,os; print("AUTHORIZATION: basic " + base64.b64encode(("x-access-token:" + os.environ["GITHUB_TOKEN"]).encode()).decode())')"
+          git config --local http.https://github.com/.extraheader "$header"
 
       - name: Check out the called workflow
         env:
@@ -103,9 +117,11 @@ jobs:
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       - name: Run dependencyUpdates
+        working-directory: ${{ steps.composites.outputs.working-directory }}
         run: ./gradlew dependencyUpdates --output-formatter=json,plain
 
       - name: Apply updates and open a pull request
+        working-directory: ${{ steps.composites.outputs.working-directory }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GIT_TERMINAL_PROMPT: "0"
@@ -123,7 +139,7 @@ jobs:
           fi
 
           python3 "$script" edit \
-            --root "$GITHUB_WORKSPACE" \
+            --root "$PWD" \
             --report "$REPORT_JSON" \
             --repository "$GITHUB_REPOSITORY" \
             --result "$result"
@@ -133,7 +149,7 @@ jobs:
 
           fail() {
             python3 "$script" fail \
-              --root "$GITHUB_WORKSPACE" \
+              --root "$PWD" \
               --result "$result" \
               --report-txt "$REPORT_TXT" \
               --report-json "$REPORT_JSON" \
@@ -143,7 +159,7 @@ jobs:
 
           if [[ "$outcome" == "clean" ]]; then
             python3 "$script" close-clean \
-              --root "$GITHUB_WORKSPACE" \
+              --root "$PWD" \
               --result "$result" \
               --report-txt "$REPORT_TXT" \
               --report-json "$REPORT_JSON"
@@ -157,7 +173,7 @@ jobs:
             fi
             if grep -E '^writeVersions( |$)' "$tasks_out" >/dev/null; then
               if ! python3 "$script" snapshot \
-                --root "$GITHUB_WORKSPACE" \
+                --root "$PWD" \
                 --out "$RUNNER_TEMP/tree-before.json"; then
                 fail "writeVersions failed"
               fi
@@ -168,7 +184,7 @@ jobs:
                 fail "dirty generated file"
               fi
               if ! python3 "$script" check-generated \
-                --root "$GITHUB_WORKSPACE" \
+                --root "$PWD" \
                 --before "$RUNNER_TEMP/tree-before.json" \
                 --result "$result" \
                 --report-txt "$REPORT_TXT" \
@@ -187,7 +203,7 @@ jobs:
           fi
 
           python3 "$script" ship \
-            --root "$GITHUB_WORKSPACE" \
+            --root "$PWD" \
             --result "$result" \
             --report-txt "$REPORT_TXT" \
             --report-json "$REPORT_JSON"
