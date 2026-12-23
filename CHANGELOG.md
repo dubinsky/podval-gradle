@@ -5,6 +5,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- `dependency-updates.yml` edits Gradle coordinates, plugin pins, variables, and the wrapper.
+  A caller can add executable `.podval/dependency-updates` for any remaining report rows.
+  The hook receives the report and the generic result, and returns applied rows, remaining rows,
+  extra allowed paths, and optional pull-request notes.
+  The reusable workflow no longer contains caller-specific version editors.
 - `./gradlew check` runs one TestKit consumer that `includeBuild`s this checkout and applies
   the in-tree `org.podval.conventions.settings` plugin the way a consumer does.
 - Offer reusable workflow `composite-integration-report.yml` for the weekly infra drift markers.
