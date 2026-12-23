@@ -144,8 +144,8 @@ jobs:
             --repository "$GITHUB_REPOSITORY" \
             --result "$result"
 
-          fields="$(python3 -c 'import json,sys; data=json.load(open(sys.argv[1])); print(data["outcome"], "true" if data["needs_write_versions"] else "false", data["gradle_to"], sep="\t")' "$result")"
-          IFS=$'\t' read -r outcome needs_wv gradle_to <<<"$fields"
+          fields="$(python3 -c 'import json,sys; data=json.load(open(sys.argv[1])); print(data["outcome"], data["gradle_to"], sep="\t")' "$result")"
+          IFS=$'\t' read -r outcome gradle_to <<<"$fields"
 
           fail() {
             python3 "$script" fail \
@@ -164,36 +164,6 @@ jobs:
               --report-txt "$REPORT_TXT" \
               --report-json "$REPORT_JSON"
             exit 0
-          fi
-
-          if [[ "$needs_wv" == "true" && -f src/main/scala/org/podval/tools/backend/VersionsWriter.scala ]]; then
-            tasks_out="$RUNNER_TEMP/gradle-tasks.txt"
-            if ! ./gradlew tasks --all --console=plain >"$tasks_out"; then
-              fail "writeVersions failed"
-            fi
-            if grep -E '^writeVersions( |$)' "$tasks_out" >/dev/null; then
-              if ! python3 "$script" snapshot \
-                --root "$PWD" \
-                --out "$RUNNER_TEMP/tree-before.json"; then
-                fail "writeVersions failed"
-              fi
-              if ! ./gradlew writeVersions; then
-                fail "writeVersions failed"
-              fi
-              if ! ./gradlew test --tests org.podval.tools.backend.VersionsWriterTest; then
-                fail "dirty generated file"
-              fi
-              if ! python3 "$script" check-generated \
-                --root "$PWD" \
-                --before "$RUNNER_TEMP/tree-before.json" \
-                --result "$result" \
-                --report-txt "$REPORT_TXT" \
-                --report-json "$REPORT_JSON"; then
-                exit 1
-              fi
-            else
-              fail "writeVersions task is absent"
-            fi
           fi
 
           if [[ -n "$gradle_to" ]]; then

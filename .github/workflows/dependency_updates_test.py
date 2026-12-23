@@ -1,4 +1,6 @@
+import argparse
 import base64
+import json
 import os
 import subprocess
 import tempfile
@@ -269,26 +271,17 @@ class NotAppliedTest(unittest.TestCase):
             root = Path(tmp)
             write(root / "gradle.properties", "version_foo = 1.2.3\n")
             write(root / "build.gradle", 'implementation "com.example:foo:$version_foo"\n')
-            write(root / du.VERSIONS_WRITER, "object VersionsWriter\n")
             write(
                 root / "src/main/scala/Sample.scala",
-                "\n".join(
-                    [
-                        "object Alpha:",
-                        '  versionDefault = Version("1.2.3")',
-                        "object Beta:",
-                        '  versionDefault = Version("1.2.3")',
-                        "",
-                    ]
-                ),
+                'object Sample:\n  versionDefault = Version("1.2.3")\n',
             )
             original = (root / "src/main/scala/Sample.scala").read_text(encoding="utf-8")
             result = du.apply_edits(
                 root,
                 dependency_report(report_row("com.example", "foo", "1.2.3", release="1.2.4")),
-                "dubinsky/scalajs-gradle",
+                "example/example",
             )
-            self.assertEqual(result.not_applied[0]["reason"], "ambiguous Version literal")
+            self.assertEqual(result.not_applied[0]["reason"], "not on one line")
             self.assertEqual((root / "src/main/scala/Sample.scala").read_text(encoding="utf-8"), original)
 
     def test_restore_settings_plugin_when_include_build_omits_the_marker(self):
@@ -382,101 +375,40 @@ class NotAppliedTest(unittest.TestCase):
             self.assertEqual(result.applied[0]["chosen"], "0.7.0")
 
 
-class ScalaJsTest(unittest.TestCase):
-    def _tree(self, root: Path) -> None:
-        write(root / "gradle.properties", "version_scala = 3.10.1\nversion_node = 26.13.1\n")
-        write(
-            root / "build.gradle",
-            "\n".join(
-                [
-                    "scala.scalaVersion = version_scala",
-                    "dependencies {",
-                    '  compileOnly "org.example:node:$version_node"',
-                    "}",
-                    "",
-                ]
-            ),
-        )
-        write(
-            root / du.VERSIONS_WRITER,
-            "\n".join(
-                [
-                    "object VersionsWriter:",
-                    '  private val gradleVersion: Version = Version("9.9.4")',
-                    '  private val pluginVersion: Version = Version("2.4.0")',
-                    "",
-                ]
-            ),
-        )
-        write(
-            root / "src/main/scala/org/podval/tools/build/ScalaBinaryVersion.scala",
-            "\n".join(
-                [
-                    "object ScalaBinaryVersion:",
-                    "  case object Scala3WithScala3Library extends Scala3(",
-                    '    versionDefault = Version("3.10.1")',
-                    "  )",
-                    "  case object Scala3WithScala2Library extends Scala3(",
-                    '    versionDefault = Version("3.7.4")',
-                    "  )",
-                    "  case object Scala2_13 extends Scala2(",
-                    '    versionDefault = Version("2.13.18")',
-                    "  )",
-                    "  case object Scala2_12 extends Scala2(",
-                    '    versionDefault = Version("2.12.21")',
-                    "  )",
-                    "",
-                ]
-            ),
-        )
-        write(
-            root / "src/main/scala/org/podval/tools/node/NodeInstaller.scala",
-            'object NodeInstaller:\n  override def versionDefault: Version = Version("26.13.1")\n',
-        )
-
-    def test_version_scala_matches_only_scala3_library_3(self):
+class GenericEditorTest(unittest.TestCase):
+    def test_property_versions_and_scala_owners_stay_unapplied(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            self._tree(root)
+            write(root / "gradle.properties", "version_scala = 3.10.1\n")
+            write(
+                root / "build.gradle",
+                "scala.scalaVersion = version_scala\n",
+            )
+            write(
+                root / "src/main/scala/Sample.scala",
+                'object Sample:\n  versionDefault = Version("3.10.1")\n',
+            )
+            original = (root / "src/main/scala/Sample.scala").read_text(encoding="utf-8")
             result = du.apply_edits(
                 root,
                 dependency_report(
-                    report_row("org.scala-lang", "scala3-library_3", "3.10.1", release="3.10.2"),
-                    report_row("org.scala-lang", "scala3-library", "3.10.1", release="3.10.9"),
-                    report_row("org.scala-lang", "scala-library", "2.13.18", release="2.13.19"),
-                    report_row("org.example", "node", "26.13.1", release="26.14.0"),
+                    report_row("org.scala-lang", "scala3-library_3", "3.10.1", release="3.10.2")
                 ),
-                "dubinsky/scalajs-gradle",
+                "example/example",
             )
-            scala = (
-                root / "src/main/scala/org/podval/tools/build/ScalaBinaryVersion.scala"
-            ).read_text(encoding="utf-8")
-            self.assertIn('versionDefault = Version("3.10.2")', scala)
-            self.assertIn('versionDefault = Version("3.7.4")', scala)
-            self.assertIn('versionDefault = Version("2.13.18")', scala)
-            self.assertIn('versionDefault = Version("2.12.21")', scala)
-            self.assertNotIn("3.10.9", scala)
-            self.assertNotIn("2.13.19", scala)
-            node = (root / "src/main/scala/org/podval/tools/node/NodeInstaller.scala").read_text(
-                encoding="utf-8"
-            )
-            self.assertIn('Version("26.13.1")', node)
-            self.assertNotIn("26.14.0", node)
-            reasons = {row["name"]: row["reason"] for row in result.not_applied}
-            self.assertEqual(reasons["scala3-library"], "not on one line")
-            self.assertEqual(reasons["scala-library"], "not on one line")
-            self.assertEqual(reasons["node"], "not on one line")
-            self.assertEqual(result.applied[0]["name"], "scala3-library_3")
-            self.assertTrue(result.scala_script)
-            self.assertTrue(result.needs_write_versions)
-            body = du.render_pr_body(result.as_json())
-            self.assertIn(du.SCALA_SCRIPT_SENTENCE, body)
-            self.assertIn("Scala versions", body)
+            self.assertEqual(result.not_applied[0]["reason"], "not on one line")
+            self.assertEqual((root / "src/main/scala/Sample.scala").read_text(encoding="utf-8"), original)
+            self.assertEqual(result.allowed_paths, [])
+            self.assertEqual(result.pr_notes, [])
 
-    def test_gradle_version_literal_not_plugin_version(self):
+    def test_gradle_bump_does_not_edit_scala_owners(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            self._tree(root)
+            write(
+                root / "src/main/scala/Versions.scala",
+                'object Versions:\n  private val gradleVersion: Version = Version("9.9.4")\n',
+            )
+            original = (root / "src/main/scala/Versions.scala").read_text(encoding="utf-8")
             result = du.apply_edits(
                 root,
                 dependency_report(
@@ -490,18 +422,15 @@ class ScalaJsTest(unittest.TestCase):
                     },
                     count=0,
                 ),
-                "dubinsky/scalajs-gradle",
+                "example/example",
             )
-            text = (root / du.VERSIONS_WRITER).read_text(encoding="utf-8")
-            self.assertIn('private val gradleVersion: Version = Version("9.9.5")', text)
-            self.assertIn('private val pluginVersion: Version = Version("2.4.0")', text)
-            self.assertTrue(result.needs_write_versions)
+            self.assertEqual(
+                (root / "src/main/scala/Versions.scala").read_text(encoding="utf-8"),
+                original,
+            )
             self.assertEqual(result.gradle_to, "9.9.5")
-            self.assertFalse(result.scala_script)
 
-
-class XmlReadmeTest(unittest.TestCase):
-    def test_adapter_lines_follow_changed_variables_only(self):
+    def test_variable_bump_leaves_readme_alone(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             write(
@@ -509,12 +438,8 @@ class XmlReadmeTest(unittest.TestCase):
                 "\n".join(
                     [
                         "String zioBlocksVersion = '0.0.58'",
-                        "String scalaXmlVersion = '2.5.0'",
-                        "String scalaTagsVersion = '0.13.1'",
-                        "String tagsoupVersion = '1.2.1'",
                         "dependencies {",
                         '  api "dev.zio:zio-blocks-schema_3:$zioBlocksVersion"',
-                        '  compileOnly "org.scala-lang.modules:scala-xml_3:$scalaXmlVersion"',
                         "}",
                         "",
                     ]
@@ -522,63 +447,170 @@ class XmlReadmeTest(unittest.TestCase):
             )
             write(
                 root / "README.adoc",
-                "\n".join(
-                    [
-                        "org.podval:org.podval.xml:0.1.0",
-                        "----",
-                        'implementation "dev.zio:zio-blocks-schema-xml_3:0.0.56"',
-                        'implementation "dev.zio:zio-blocks-html_3:0.0.56"',
-                        "implementation 'org.scala-lang.modules:scala-xml_3:2.5.0'",
-                        "implementation 'com.lihaoyi:scalatags_3:0.13.1'",
-                        "implementation 'org.ccil.cowan.tagsoup:tagsoup:1.2.1'",
-                        "----",
-                        "",
-                    ]
-                ),
+                'implementation "dev.zio:zio-blocks-schema-xml_3:0.0.56"\n',
             )
             du.apply_edits(
                 root,
                 dependency_report(
-                    report_row("dev.zio", "zio-blocks-schema_3", "0.0.58", release="0.0.59"),
-                    report_row(
-                        "org.scala-lang.modules",
-                        "scala-xml_3",
-                        "2.5.0",
-                        release="2.5.1",
-                    ),
+                    report_row("dev.zio", "zio-blocks-schema_3", "0.0.58", release="0.0.59")
                 ),
-                "dubinsky/xml",
+                "example/example",
             )
-            readme = (root / "README.adoc").read_text(encoding="utf-8")
-            self.assertIn("zio-blocks-schema-xml_3:0.0.59", readme)
-            self.assertIn("zio-blocks-html_3:0.0.59", readme)
-            self.assertIn("scala-xml_3:2.5.1", readme)
-            self.assertIn("scalatags_3:0.13.1", readme)
-            self.assertIn("tagsoup:1.2.1", readme)
-            self.assertIn("org.podval:org.podval.xml:0.1.0", readme)
-            diff = "\n".join(
-                [
-                    "--- a/README.adoc",
-                    "+++ b/README.adoc",
-                    "@@",
-                    '-implementation "dev.zio:zio-blocks-schema-xml_3:0.0.56"',
-                    '+implementation "dev.zio:zio-blocks-schema-xml_3:0.0.59"',
-                    '-implementation "dev.zio:zio-blocks-html_3:0.0.56"',
-                    '+implementation "dev.zio:zio-blocks-html_3:0.0.59"',
-                    "-implementation 'org.scala-lang.modules:scala-xml_3:2.5.0'",
-                    "+implementation 'org.scala-lang.modules:scala-xml_3:2.5.1'",
-                ]
+            self.assertIn("zioBlocksVersion = '0.0.59'", (root / "build.gradle").read_text(encoding="utf-8"))
+            self.assertEqual(
+                (root / "README.adoc").read_text(encoding="utf-8"),
+                'implementation "dev.zio:zio-blocks-schema-xml_3:0.0.56"\n',
             )
-            self.assertTrue(du.xml_readme_diff_ok(diff))
-            self.assertTrue(du.path_allowed("dubinsky/xml", "README.adoc", diff, []))
-            self.assertFalse(
-                du.path_allowed(
-                    "dubinsky/xml",
-                    "README.adoc",
-                    diff + "\n-org.podval:org.podval.xml:0.1.0\n+org.podval:org.podval.xml:0.2.0\n",
-                    [],
+            self.assertFalse(du.path_allowed("README.adoc", []))
+
+
+class CallerHookTest(unittest.TestCase):
+    def _hook(self, root: Path, body: str) -> Path:
+        path = root / du.HOOK_PATH
+        write(path, body)
+        path.chmod(0o755)
+        return path
+
+    def test_hook_applies_leftover_and_returns_paths_and_notes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write(root / "gradle.properties", "version_foo = 1.2.3\n")
+            write(root / "build.gradle", 'implementation "com.example:foo:$version_foo"\n')
+            write(root / "CHANGELOG.md", "## [Unreleased]\n")
+            write(root / "notes.txt", "old\n")
+            report = dependency_report(report_row("com.example", "foo", "1.2.3", release="1.2.4"))
+            report_path = root / "report.json"
+            report_path.write_text(__import__("json").dumps(report), encoding="utf-8")
+            result_path = root / "edit.json"
+            self._hook(
+                root,
+                "\n".join(
+                    [
+                        "#!/usr/bin/env python3",
+                        "import argparse, json",
+                        "from pathlib import Path",
+                        "parser = argparse.ArgumentParser()",
+                        "parser.add_argument('--root', required=True)",
+                        "parser.add_argument('--report', required=True)",
+                        "parser.add_argument('--generic-result', required=True)",
+                        "parser.add_argument('--out', required=True)",
+                        "args = parser.parse_args()",
+                        "root = Path(args.root)",
+                        "(root / 'notes.txt').write_text('new\\n', encoding='utf-8')",
+                        "generic = json.loads(Path(args.generic_result).read_text(encoding='utf-8'))",
+                        "row = generic['not_applied'][0]",
+                        "Path(args.out).write_text(json.dumps({",
+                        "  'applied': [{'group': row['group'], 'name': row['name'], 'current': row['current'], 'chosen': '1.2.4'}],",
+                        "  'not_applied': [],",
+                        "  'allowed_paths': ['notes.txt'],",
+                        "  'pr_notes': ['caller note'],",
+                        "}) + '\\n', encoding='utf-8')",
+                        "",
+                    ]
+                ),
+            )
+            code = du.cmd_edit(
+                argparse.Namespace(
+                    root=str(root),
+                    report=str(report_path),
+                    repository="example/example",
+                    result=str(result_path),
                 )
             )
+            self.assertEqual(code, 0)
+            result = json.loads(result_path.read_text(encoding="utf-8"))
+            self.assertEqual(result["applied"][0]["chosen"], "1.2.4")
+            self.assertEqual(result["not_applied"], [])
+            self.assertEqual(result["allowed_paths"], ["notes.txt"])
+            self.assertEqual(result["pr_notes"], ["caller note"])
+            self.assertEqual(result["outcome"], "changes")
+            self.assertIn(du.SUBJECT, (root / "CHANGELOG.md").read_text(encoding="utf-8"))
+            self.assertTrue(du.path_allowed("notes.txt", result["allowed_paths"]))
+            body = du.render_pr_body(result)
+            self.assertIn("caller note", body)
+            self.assertIn("Notes", body)
+
+    def test_missing_hook_leaves_generic_result(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write(root / "build.gradle", "implementation 'com.example:lib:1.0.0'\n")
+            report_path = root / "report.json"
+            report_path.write_text(
+                __import__("json").dumps(
+                    dependency_report(report_row("com.example", "lib", "1.0.0", release="1.0.1"))
+                ),
+                encoding="utf-8",
+            )
+            result_path = root / "edit.json"
+            code = du.cmd_edit(
+                argparse.Namespace(
+                    root=str(root),
+                    report=str(report_path),
+                    repository="example/example",
+                    result=str(result_path),
+                )
+            )
+            self.assertEqual(code, 0)
+            result = json.loads(result_path.read_text(encoding="utf-8"))
+            self.assertEqual(result["applied"][0]["chosen"], "1.0.1")
+            self.assertEqual(result["allowed_paths"], [])
+
+    def test_non_executable_hook_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write(root / "build.gradle", "plugins { id 'scala' }\n")
+            write(root / du.HOOK_PATH, "#!/usr/bin/env python3\n")
+            report_path = root / "report.json"
+            report_path.write_text(
+                __import__("json").dumps(
+                    dependency_report(report_row("com.example", "lib", "1.0.0", release="1.0.1"))
+                ),
+                encoding="utf-8",
+            )
+            code = du.cmd_edit(
+                argparse.Namespace(
+                    root=str(root),
+                    report=str(report_path),
+                    repository="example/example",
+                    result=str(root / "edit.json"),
+                )
+            )
+            self.assertEqual(code, 1)
+
+    def test_hook_cannot_apply_a_row_the_generic_editor_already_applied(self):
+        generic = {
+            "applied": [
+                {"group": "com.example", "name": "lib", "current": "1.0.0", "chosen": "1.0.1"}
+            ],
+            "not_applied": [],
+        }
+        report = dependency_report(report_row("com.example", "lib", "1.0.0", release="1.0.1"))
+        with self.assertRaises(RuntimeError):
+            du.validate_hook_output(
+                {
+                    "applied": [
+                        {
+                            "group": "com.example",
+                            "name": "lib",
+                            "current": "1.0.0",
+                            "chosen": "1.0.1",
+                        }
+                    ]
+                },
+                generic,
+                report,
+            )
+
+    def test_hook_rejects_unsafe_allowed_path(self):
+        generic = {
+            "applied": [],
+            "not_applied": [
+                {"group": "com.example", "name": "lib", "current": "1.0.0", "reason": "not on one line"}
+            ],
+        }
+        report = dependency_report(report_row("com.example", "lib", "1.0.0", release="1.0.1"))
+        with self.assertRaises(RuntimeError):
+            du.validate_hook_output({"allowed_paths": ["../secret"]}, generic, report)
 
 
 class PlanTest(unittest.TestCase):
@@ -621,20 +653,12 @@ class PlanTest(unittest.TestCase):
         plain = du.push_command("")
         self.assertEqual(plain, ["git", "push", "origin", "HEAD:refs/heads/dependency-updates"])
         self.assertFalse(any(arg.startswith("--force") for arg in plain))
-        self.assertEqual(
-            du.generated_extra(
-                {"build.gradle": "a", "gradle.properties": "old", "README.adoc": "r"},
-                {
-                    "build.gradle": "b",
-                    "gradle.properties": "new",
-                    "README.adoc": "r",
-                    "notes.md": "n",
-                },
-            ),
-            ["build.gradle", "notes.md"],
-        )
         self.assertEqual(du.gradle_running_version({"gradle": {"running": {"version": "9.9.4"}}}), "9.9.4")
         self.assertEqual(du.gradle_running_version({}), "")
+        self.assertTrue(du.path_allowed("gradlew", []))
+        self.assertFalse(du.path_allowed("notes.txt", []))
+        self.assertTrue(du.path_allowed("notes.txt", ["notes.txt"]))
+        self.assertFalse(du.path_allowed("../secret", ["../secret"]))
         absent = du.plan_after_commit(0, "", False, None, "head")
         self.assertEqual(absent.pr_action, "create")
         self.assertEqual(absent.push_argv, tuple(plain))
@@ -669,26 +693,12 @@ class PlanTest(unittest.TestCase):
         self.assertNotIn("pr review", source)
         self.assertNotIn("--delete-branch", source)
 
-    def test_allowlist_rejects_unexpected_scala_diff(self):
-        selections = [{"path": "src/main/scala/A.scala", "old": "1.0.0", "new": "1.0.1"}]
-        good = "\n".join(
-            [
-                "--- a/src/main/scala/A.scala",
-                "+++ b/src/main/scala/A.scala",
-                '-  versionDefault = Version("1.0.0")',
-                '+  versionDefault = Version("1.0.1")',
-            ]
-        )
-        bad = good + '\n-  other = "1.0.0"\n+  other = "nope"\n'
-        self.assertTrue(
-            du.path_allowed("dubinsky/scalajs-gradle", "src/main/scala/A.scala", good, selections)
-        )
-        self.assertFalse(
-            du.path_allowed("dubinsky/scalajs-gradle", "src/main/scala/A.scala", bad, selections)
-        )
-        self.assertFalse(du.path_allowed("example/example", "src/main/scala/A.scala", good, selections))
-        self.assertTrue(du.path_allowed("example/example", "gradlew", "", []))
-        self.assertFalse(du.path_allowed("example/example", "src/Evil.scala", good, selections))
+    def test_allowlist_uses_generic_paths_and_hook_paths(self):
+        self.assertTrue(du.path_allowed("gradlew", []))
+        self.assertTrue(du.path_allowed("build.gradle", []))
+        self.assertFalse(du.path_allowed("src/main/scala/A.scala", []))
+        self.assertTrue(du.path_allowed("src/main/scala/A.scala", ["src/main/scala/A.scala"]))
+        self.assertFalse(du.path_allowed("src/Evil.scala", ["src/main/scala/A.scala"]))
 
 
 class IssueBodyTest(unittest.TestCase):
@@ -766,11 +776,19 @@ class WorkflowFileTest(unittest.TestCase):
         self.assertNotIn("gh pr merge", text)
         self.assertNotIn("--delete-branch", text)
         self.assertNotIn("not running it", text)
-        self.assertIn('fail "writeVersions task is absent"', text)
+        self.assertNotIn("writeVersions", text)
+        self.assertNotIn("VersionsWriter", text)
         self.assertEqual(text.count("python3 -c"), 2)
         self.assertIn("x-access-token:", text)
         self.assertIn("fail() {", text)
-        self.assertIn('snapshot \\', text)
+        source = Path(du.__file__).read_text(encoding="utf-8")
+        self.assertNotIn("VersionsWriter", source)
+        self.assertNotIn("version_scala", source)
+        self.assertNotIn("scala3-library_3", source)
+        self.assertNotIn("cross-compile-example", source)
+        self.assertNotIn("dubinsky/xml", source)
+        self.assertNotIn("dubinsky/scalajs-gradle", source)
+        self.assertNotIn('Version("', source)
         for key in ("contents: write", "pull-requests: write", "issues: write"):
             self.assertIn(key, text)
         check = CHECK.read_text(encoding="utf-8")

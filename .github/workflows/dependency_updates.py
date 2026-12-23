@@ -4,7 +4,6 @@ The workflow runs Gradle. This module does not.
 """
 
 import argparse
-import hashlib
 import json
 import os
 import re
@@ -29,13 +28,9 @@ ISSUE_FOOTER = (
     "_Updated on each run while a dependency update or a current-channel Gradle update remains. "
     "Closed when neither remains. A Gradle release candidate alone does not keep this issue open._"
 )
-SCALA_SCRIPT_SENTENCE = (
-    "cross-compile-example/settings.gradle still lists the previous defaults; "
-    "this workflow does not rewrite that map; VersionsWriter does not write that file."
-)
 BOT_NAME = "github-actions[bot]"
 BOT_EMAIL = "41898282+github-actions[bot]@users.noreply.github.com"
-VERSIONS_WRITER = Path("src/main/scala/org/podval/tools/backend/VersionsWriter.scala")
+HOOK_PATH = Path(".podval") / "dependency-updates"
 GRADLE_FILES = {"build.gradle", "settings.gradle", "configure.gradle"}
 WRAPPER_PATHS = {
     "gradle/wrapper/gradle-wrapper.properties",
@@ -43,8 +38,6 @@ WRAPPER_PATHS = {
     "gradlew",
     "gradlew.bat",
 }
-GENERATED_PATHS = {"gradle.properties", "README.adoc"}
-FORBIDDEN_OBJECTS = {"Scala3WithScala2Library", "Scala2_13", "Scala2_12"}
 SKIP_DIRS = {"build", ".git"}
 PIN_VERSION_RE = re.compile(r"^[0-9]+(\.[0-9]+)+$")
 WANTED_PIN = {
@@ -64,54 +57,9 @@ SETTINGS_VERSION_RE = re.compile(
     + re.escape(SETTINGS_PLUGIN_ID)
     + r"\1\s*\)?\s+version\s+(['\"])([^'\"]+)\2"
 )
-XML_README_VARS = {
-    "zioBlocksVersion": (
-        "dev.zio:zio-blocks-schema-xml_3:",
-        "dev.zio:zio-blocks-html_3:",
-    ),
-    "scalaXmlVersion": ("org.scala-lang.modules:scala-xml_3:",),
-    "scalaTagsVersion": ("com.lihaoyi:scalatags_3:",),
-    "tagsoupVersion": ("org.ccil.cowan.tagsoup:tagsoup:",),
-}
-XML_ADAPTER_MARKERS = tuple(
-    marker for markers in XML_README_VARS.values() for marker in markers
-)
-VERSION_TOKEN = r"""(['"])([^'"]+)\1"""
-OWNER_PATTERNS = (
-    (
-        "versionDefault",
-        re.compile(r"(?<![\w.])versionDefault\s*=\s*Version\(\s*" + VERSION_TOKEN + r"\s*\)"),
-    ),
-    (
-        "gradleVersion",
-        re.compile(
-            r"private\s+val\s+gradleVersion\s*:\s*Version\s*=\s*Version\(\s*"
-            + VERSION_TOKEN
-            + r"\s*\)"
-        ),
-    ),
-    (
-        "versionDefaultScala2",
-        re.compile(
-            r"(?<![\w.])val\s+versionDefaultScala2\s*:\s*Version\s*=\s*Version\(\s*"
-            + VERSION_TOKEN
-            + r"\s*\)"
-        ),
-    ),
-    (
-        "versionDefaultBeforeScala3_9",
-        re.compile(
-            r"(?<![\w.])val\s+versionDefaultBeforeScala3_9\s*:\s*Version\s*=\s*Version\(\s*"
-            + VERSION_TOKEN
-            + r"\s*\)"
-        ),
-    ),
-)
 ASSIGN_RE = re.compile(
     r"(?:final\s+)?(?:String|def)\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(['\"])([^'\"]*)\2"
 )
-OBJECT_RE = re.compile(r"\b(?:case\s+)?object\s+([A-Za-z_][A-Za-z0-9_]*)")
-SCALA_PROPERTY_LINE = re.compile(r"(?m)^\s*scala\.scalaVersion\s*=\s*version_scala\s*$")
 SHA_RE = re.compile(r"[0-9a-fA-F]{7,64}")
 PROTECTED_DESTINATIONS = {
     "master",
@@ -147,16 +95,6 @@ class Assignment:
     end: int
 
 
-@dataclass(frozen=True)
-class LiteralHit:
-    path: Path
-    start: int
-    end: int
-    version: str
-    obj: str | None
-    kind: str
-
-
 @dataclass
 class Pending:
     index: int
@@ -166,8 +104,6 @@ class Pending:
     chosen: str
     literals: list
     variables: list
-    scala: list
-    scala_problem: str | None
 
 
 @dataclass
@@ -181,12 +117,11 @@ class EditResult:
     gradle_version: str
     gradle_from: str
     gradle_to: str
-    needs_write_versions: bool
-    scala_script: bool
     repository: str
     applied: list
     not_applied: list
-    selections: list
+    allowed_paths: list
+    pr_notes: list
 
     def as_json(self) -> dict:
         return {
@@ -199,12 +134,11 @@ class EditResult:
             "gradle_version": self.gradle_version,
             "gradle_from": self.gradle_from,
             "gradle_to": self.gradle_to,
-            "needs_write_versions": self.needs_write_versions,
-            "scala_script": self.scala_script,
             "repository": self.repository,
             "applied": self.applied,
             "not_applied": self.not_applied,
-            "selections": self.selections,
+            "allowed_paths": self.allowed_paths,
+            "pr_notes": self.pr_notes,
         }
 
 
@@ -456,135 +390,14 @@ def find_assignments(mask: str) -> list[Assignment]:
     ]
 
 
-def iter_gradle_files(root: Path, repository: str) -> list[Path]:
+def iter_gradle_files(root: Path) -> list[Path]:
     found = []
     for dirpath, dirnames, filenames in os.walk(root):
-        parts = Path(dirpath).parts
-        if repository == "dubinsky/scalajs-gradle" and "cross-compile-example" in parts:
-            dirnames[:] = []
-            continue
-        dirnames[:] = [
-            name
-            for name in dirnames
-            if name not in SKIP_DIRS
-            and not (repository == "dubinsky/scalajs-gradle" and name == "cross-compile-example")
-        ]
+        dirnames[:] = [name for name in dirnames if name not in SKIP_DIRS]
         for name in filenames:
             if name in GRADLE_FILES:
                 found.append(Path(dirpath) / name)
     return found
-
-
-def iter_scala_files(root: Path, repository: str) -> list[Path]:
-    base = root / "src" / "main" / "scala"
-    if not base.is_dir():
-        return []
-    found = []
-    for path in base.rglob("*.scala"):
-        # `org.podval.tools.build` is a package. Skip only a Gradle output directory.
-        if "cross-compile-example" in path.parts and repository == "dubinsky/scalajs-gradle":
-            continue
-        found.append(path)
-    return found
-
-
-def versions_writer_exists(root: Path) -> bool:
-    return (root / VERSIONS_WRITER).is_file()
-
-
-def read_properties(root: Path) -> dict[str, str]:
-    path = root / "gradle.properties"
-    if not path.is_file():
-        return {}
-    props = {}
-    for raw in path.read_text(encoding="utf-8").splitlines():
-        line = raw.strip()
-        if not line or line.startswith("#") or line.startswith("!"):
-            continue
-        if "=" not in line:
-            continue
-        key, value = line.split("=", 1)
-        props[key.strip()] = value.strip()
-    return props
-
-
-def enclosing_object(mask: str, offset: int) -> str | None:
-    matches = list(OBJECT_RE.finditer(mask, 0, offset))
-    if not matches:
-        return None
-    return matches[-1].group(1)
-
-
-def find_owners(scala_files: dict[Path, tuple[str, str]], current: str) -> list[LiteralHit]:
-    hits = []
-    for path, (_text, mask) in scala_files.items():
-        for kind, pattern in OWNER_PATTERNS:
-            if kind == "gradleVersion":
-                continue
-            for match in pattern.finditer(mask):
-                version = match.group(2)
-                if version != current:
-                    continue
-                obj = enclosing_object(mask, match.start())
-                if kind == "versionDefault" and obj in FORBIDDEN_OBJECTS:
-                    continue
-                hits.append(
-                    LiteralHit(path, match.start(2), match.end(2), version, obj, kind)
-                )
-    return hits
-
-
-def find_gradle_version(scala_files: dict[Path, tuple[str, str]], running: str) -> list[LiteralHit]:
-    pattern = dict(OWNER_PATTERNS)["gradleVersion"]
-    hits = []
-    for path, (_text, mask) in scala_files.items():
-        for match in pattern.finditer(mask):
-            if match.group(2) != running:
-                continue
-            hits.append(
-                LiteralHit(
-                    path,
-                    match.start(2),
-                    match.end(2),
-                    match.group(2),
-                    enclosing_object(mask, match.start()),
-                    "gradleVersion",
-                )
-            )
-    return hits
-
-
-def property_selected(
-    root: Path,
-    masks: list[str],
-    props: dict[str, str],
-    group: str,
-    name: str,
-    current: str,
-) -> bool:
-    if not versions_writer_exists(root):
-        return False
-    if (
-        group == "org.scala-lang"
-        and name == "scala3-library_3"
-        and props.get("version_scala") == current
-        and any(SCALA_PROPERTY_LINE.search(mask) for mask in masks)
-    ):
-        return True
-    pattern = re.compile(
-        re.escape(group) + ":" + re.escape(name) + r":\$\{?(version_[A-Za-z0-9_]+)\}?"
-    )
-    for mask in masks:
-        for match in pattern.finditer(mask):
-            if match.start() > 0 and re.match(r"[A-Za-z0-9._+-]", mask[match.start() - 1]):
-                continue
-            key = match.group(1)
-            end = match.end(1)
-            if end < len(mask) and re.match(r"[A-Za-z0-9_]", mask[end]):
-                continue
-            if props.get(key) == current:
-                return True
-    return False
 
 
 def gradle_running_version(report: dict) -> str:
@@ -634,48 +447,6 @@ def add_changelog_bullet(root: Path) -> None:
         path.write_text(updated, encoding="utf-8")
 
 
-def update_xml_readme(text: str, var_to_version: dict[str, str]) -> str:
-    if not var_to_version:
-        return text
-    lines = text.splitlines(keepends=True)
-    fences = []
-    opened = None
-    for index, line in enumerate(lines):
-        if line.strip() == "----":
-            if opened is None:
-                opened = index
-            else:
-                fences.append((opened, index))
-                opened = None
-    markers = {}
-    for var, version in var_to_version.items():
-        for marker in XML_README_VARS.get(var, ()):
-            markers[marker] = version
-    if not markers:
-        return text
-
-    def replace_line(line: str) -> str:
-        for marker, version in markers.items():
-            found = line.find(marker)
-            if found < 0:
-                continue
-            start = found + len(marker)
-            end = start
-            while end < len(line) and line[end] not in "'\" \t\r\n)":
-                end += 1
-            if end > start:
-                line = line[:start] + version + line[end:]
-        return line
-
-    for begin, finish in fences:
-        block = "".join(lines[begin : finish + 1])
-        if not any(marker in block for marker in XML_ADAPTER_MARKERS):
-            continue
-        for index in range(begin + 1, finish):
-            lines[index] = replace_line(lines[index])
-    return "".join(lines)
-
-
 def _apply_spans(text: str, spans: list[tuple[int, int, str]]) -> str:
     unique = []
     seen = set()
@@ -714,7 +485,7 @@ def apply_edits(root: Path, report: dict, repository: str) -> EditResult:
     if gradle_failure:
         print(f"::warning::Gradle current-channel check failed: {gradle_reason}")
 
-    def empty(outcome: str, applied=None, not_applied=None, needs=False, script=False, selections=None):
+    def empty(outcome: str, applied=None, not_applied=None, allowed_paths=None, pr_notes=None):
         return EditResult(
             outcome=outcome,
             outdated_count=count,
@@ -725,31 +496,23 @@ def apply_edits(root: Path, report: dict, repository: str) -> EditResult:
             gradle_version=gradle_version,
             gradle_from=gradle_from,
             gradle_to=gradle_version if gradle_bump else "",
-            needs_write_versions=needs,
-            scala_script=script,
             repository=repository,
             applied=applied or [],
             not_applied=not_applied or [],
-            selections=selections or [],
+            allowed_paths=allowed_paths or [],
+            pr_notes=pr_notes or [],
         )
 
     if count == 0 and not gradle_update:
         return empty("clean")
 
-    gradle_paths = iter_gradle_files(root, repository)
+    gradle_paths = iter_gradle_files(root)
     gradle_text = {}
     gradle_mask = {}
     for path in gradle_paths:
         text = path.read_text(encoding="utf-8")
         gradle_text[path] = text
         gradle_mask[path] = mask_comments(text)
-    masks = list(gradle_mask.values())
-    props = read_properties(root)
-    scala_files = {}
-    if versions_writer_exists(root):
-        for path in iter_scala_files(root, repository):
-            text = path.read_text(encoding="utf-8")
-            scala_files[path] = (text, mask_comments(text))
 
     pendings = []
     skipped = []
@@ -796,16 +559,6 @@ def apply_edits(root: Path, report: dict, repository: str) -> EditResult:
                 matches = [item for item in assigns if item.name == var]
                 if len(matches) == 1 and matches[0].value == current_version:
                     variables.append((path, var))
-        scala_hits = []
-        scala_problem = None
-        if property_selected(root, masks, props, group, name, current_version):
-            owners = find_owners(scala_files, current_version)
-            if len(owners) == 1:
-                scala_hits = owners
-            elif len(owners) > 1:
-                scala_problem = "ambiguous"
-            else:
-                scala_problem = "missing"
         pendings.append(
             Pending(
                 index=index,
@@ -815,8 +568,6 @@ def apply_edits(root: Path, report: dict, repository: str) -> EditResult:
                 chosen=picked,
                 literals=literals,
                 variables=variables,
-                scala=scala_hits,
-                scala_problem=scala_problem,
             )
         )
 
@@ -829,40 +580,15 @@ def apply_edits(root: Path, report: dict, repository: str) -> EditResult:
         for key, group in var_groups.items()
         if len({item.chosen for item in group}) != 1
     }
-    scala_groups = defaultdict(list)
-    for pending in pendings:
-        for hit in pending.scala:
-            scala_groups[(hit.path, hit.start, hit.end)].append(pending)
-    scala_disagree = {
-        key
-        for key, group in scala_groups.items()
-        if len({item.chosen for item in group}) != 1
-    }
 
     edits = defaultdict(list)
     changed_vars = {}
     applied_rows = []
-    scala_script = False
     for pending in pendings:
         ok_vars = [key for key in pending.variables if key not in disagree]
         bad_vars = [key for key in pending.variables if key in disagree]
-        ok_scala = [
-            hit
-            for hit in pending.scala
-            if (hit.path, hit.start, hit.end) not in scala_disagree
-        ]
-        bad_scala = [
-            hit
-            for hit in pending.scala
-            if (hit.path, hit.start, hit.end) in scala_disagree
-        ]
-        if not pending.literals and not ok_vars and not ok_scala:
-            if bad_vars:
-                reason = "variable targets disagree"
-            elif bad_scala or pending.scala_problem == "ambiguous":
-                reason = "ambiguous Version literal"
-            else:
-                reason = "not on one line"
+        if not pending.literals and not ok_vars:
+            reason = "variable targets disagree" if bad_vars else "not on one line"
             skipped.append(
                 (
                     pending.index,
@@ -879,13 +605,6 @@ def apply_edits(root: Path, report: dict, repository: str) -> EditResult:
             edits[path].append((start, end, new))
         for key in ok_vars:
             changed_vars[key] = pending.chosen
-        for hit in ok_scala:
-            edits[hit.path].append((hit.start, hit.end, pending.chosen))
-            if (
-                hit.obj == "Scala3WithScala3Library"
-                and repository == "dubinsky/scalajs-gradle"
-            ):
-                scala_script = True
         applied_rows.append(
             (
                 pending.index,
@@ -903,45 +622,11 @@ def apply_edits(root: Path, report: dict, repository: str) -> EditResult:
         if len(matches) == 1:
             edits[path].append((matches[0].start, matches[0].end, new))
 
-    if gradle_bump and scala_files and gradle_from:
-        hits = find_gradle_version(scala_files, gradle_from)
-        if len(hits) == 1:
-            hit = hits[0]
-            edits[hit.path].append((hit.start, hit.end, gradle_version))
-
-    originals = dict(gradle_text)
-    for path, (text, _mask) in scala_files.items():
-        originals[path] = text
-    selections = []
-    needs_write_versions = False
     for path, spans in edits.items():
-        updated = _apply_spans(originals[path], spans)
-        if updated == originals[path]:
+        updated = _apply_spans(gradle_text[path], spans)
+        if updated == gradle_text[path]:
             continue
         path.write_text(updated, encoding="utf-8")
-        if path.suffix == ".scala":
-            needs_write_versions = True
-            relative = path.relative_to(root).as_posix()
-            for start, end, new in spans:
-                old = originals[path][start:end]
-                if old != new:
-                    selections.append({"path": relative, "old": old, "new": new})
-
-    if repository == "dubinsky/xml" and changed_vars:
-        readme_versions = {}
-        for (_path, var), version in changed_vars.items():
-            if var not in XML_README_VARS:
-                continue
-            previous = readme_versions.get(var)
-            if previous is not None and previous != version:
-                continue
-            readme_versions[var] = version
-        readme = root / "README.adoc"
-        if readme_versions and readme.is_file():
-            original = readme.read_text(encoding="utf-8")
-            updated = update_xml_readme(original, readme_versions)
-            if updated != original:
-                readme.write_text(updated, encoding="utf-8")
 
     applied = [row for _index, row in sorted(applied_rows, key=lambda item: item[0])]
     not_applied = [row for _index, row in sorted(skipped, key=lambda item: item[0])]
@@ -962,9 +647,6 @@ def apply_edits(root: Path, report: dict, repository: str) -> EditResult:
         outcome,
         applied=applied,
         not_applied=not_applied,
-        needs=needs_write_versions,
-        script=scala_script,
-        selections=selections,
     )
 
 
@@ -1106,100 +788,21 @@ def parse_porcelain(text: str) -> list[tuple[str, str]]:
     return entries
 
 
-def changed_lines(diff: str) -> tuple[list[str], list[str]]:
-    removed = []
-    added = []
-    for line in diff.splitlines():
-        if line.startswith("---") or line.startswith("+++"):
-            continue
-        if line.startswith("-"):
-            removed.append(line[1:])
-        elif line.startswith("+"):
-            added.append(line[1:])
-    return removed, added
-
-
-def scala_diff_is_selected(diff: str, pairs: list[tuple[str, str]]) -> bool:
-    removed, added = changed_lines(diff)
-    if not removed or len(removed) != len(added):
-        return False
-    unused = list(pairs)
-    for old_line, new_line in zip(removed, added):
-        found = None
-        for index, (old, new) in enumerate(unused):
-            call = f'Version("{old}")' in old_line or f"Version('{old}')" in old_line
-            if call and old_line.replace(old, new, 1) == new_line:
-                found = index
-                break
-        if found is None:
-            return False
-        unused.pop(found)
-    return True
-
-
-def xml_readme_diff_ok(diff: str) -> bool:
-    removed, added = changed_lines(diff)
-    if not removed or len(removed) != len(added):
-        return False
-    for old_line, new_line in zip(removed, added):
-        if old_line == new_line:
-            return False
-        if not any(marker in old_line and marker in new_line for marker in XML_ADAPTER_MARKERS):
-            return False
-    return True
-
-
-def path_allowed(repository: str, path: str, diff: str, selections: list[dict]) -> bool:
+def safe_relative_path(path: str) -> str | None:
     norm = path.replace("\\", "/")
-    if norm.startswith("/") or ".." in norm.split("/"):
+    if not norm or norm.startswith("/") or ".." in norm.split("/"):
+        return None
+    return norm
+
+
+def path_allowed(path: str, allowed_paths: list[str]) -> bool:
+    norm = safe_relative_path(path)
+    if norm is None:
         return False
     base = norm.rsplit("/", 1)[-1]
     if base in GRADLE_FILES or norm == "CHANGELOG.md" or norm in WRAPPER_PATHS:
         return True
-    if repository == "dubinsky/scalajs-gradle":
-        if norm in GENERATED_PATHS:
-            return True
-        if norm.startswith("src/main/scala/") and norm.endswith(".scala"):
-            pairs = [
-                (item["old"], item["new"])
-                for item in selections
-                if item.get("path") == norm
-            ]
-            return bool(pairs) and scala_diff_is_selected(diff, pairs)
-    if repository == "dubinsky/xml" and norm == "README.adoc":
-        return xml_readme_diff_ok(diff)
-    return False
-
-
-def generated_extra(before: dict[str, str], after: dict[str, str]) -> list[str]:
-    extra = []
-    for path in sorted(set(before) | set(after)):
-        norm = path.replace("\\", "/")
-        if norm in GENERATED_PATHS:
-            continue
-        if before.get(path) != after.get(path):
-            extra.append(norm)
-    return extra
-
-
-def worktree_digest(root: Path) -> dict[str, str]:
-    listed: list[str] = []
-    for argv in (
-        ["git", "ls-files", "-z"],
-        ["git", "ls-files", "-z", "--others", "--exclude-standard"],
-    ):
-        completed = subprocess.run(argv, cwd=root, text=True, capture_output=True)
-        if completed.returncode != 0:
-            raise RuntimeError("git ls-files rejected: " + _clip(completed.stderr))
-        listed.extend(part for part in completed.stdout.split("\0") if part)
-    digest = {}
-    for rel in listed:
-        path = root / rel
-        if path.is_file():
-            digest[rel] = hashlib.sha256(path.read_bytes()).hexdigest()
-        else:
-            digest[rel] = ""
-    return digest
+    return norm in allowed_paths
 
 
 def render_pr_body(result: dict) -> str:
@@ -1218,10 +821,12 @@ def render_pr_body(result: dict) -> str:
             f"- `{row['group']}:{row['name']}` `{row['current']}` — {row['reason']}"
         )
     lines.append("")
-    if result.get("scala_script"):
-        lines.append("Scala versions")
+    notes = [note for note in (result.get("pr_notes") or []) if isinstance(note, str) and note]
+    if notes:
+        lines.append("Notes")
         lines.append("")
-        lines.append(f"- {SCALA_SCRIPT_SENTENCE}")
+        for note in notes:
+            lines.append(f"- {note}")
         lines.append("")
     return "\n".join(lines)
 
@@ -1422,16 +1027,163 @@ def _close_pull_request(root: Path) -> None:
         raise RuntimeError(_clip(err) or "gh pr close failed")
 
 
-def _working_diff(root: Path, code: str, path: str) -> str:
-    if "?" in code:
-        text = (root / path).read_text(encoding="utf-8", errors="replace")
-        return "".join("+" + line + "\n" for line in text.splitlines())
-    completed = _run(["git", "diff", "HEAD", "--", path], root)
-    return completed.stdout
-
-
 def _load_result(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _row_key(row: dict) -> tuple[str, str, str]:
+    return (_text(row.get("group")), _text(row.get("name")), _text(row.get("current")))
+
+
+def _chosen_for(report: dict, group: str, name: str, current: str) -> str | None:
+    for row in (report.get("outdated") or {}).get("dependencies") or []:
+        if (
+            _text(row.get("group")) == group
+            and _text(row.get("name")) == name
+            and _text(row.get("version")) == current
+        ):
+            return chosen(row)
+    return None
+
+
+def validate_hook_output(payload: dict, generic: dict, report: dict) -> dict:
+    if not isinstance(payload, dict):
+        raise RuntimeError("caller hook output is not an object")
+    leftovers = {_row_key(row): row for row in generic.get("not_applied") or []}
+    applied_keys = {_row_key(row) for row in generic.get("applied") or []}
+    applied = []
+    seen = set()
+    for row in payload.get("applied") or []:
+        if not isinstance(row, dict):
+            raise RuntimeError("caller hook applied row is not an object")
+        key = _row_key(row)
+        chosen_version = _text(row.get("chosen"))
+        if key in seen:
+            raise RuntimeError("caller hook repeated an applied row")
+        if key in applied_keys or key not in leftovers:
+            raise RuntimeError("caller hook applied a row the generic editor did not leave")
+        expected = _chosen_for(report, key[0], key[1], key[2])
+        if not expected or chosen_version != expected:
+            raise RuntimeError("caller hook chosen version does not match the report")
+        seen.add(key)
+        applied.append(
+            {
+                "group": key[0],
+                "name": key[1],
+                "current": key[2],
+                "chosen": chosen_version,
+            }
+        )
+    remaining = dict(leftovers)
+    for key in seen:
+        remaining.pop(key, None)
+    not_applied = []
+    noted = set()
+    for row in payload.get("not_applied") or []:
+        if not isinstance(row, dict):
+            raise RuntimeError("caller hook not_applied row is not an object")
+        key = _row_key(row)
+        reason = _text(row.get("reason"))
+        if key in noted or key not in remaining:
+            raise RuntimeError("caller hook not_applied row is not a remaining leftover")
+        if not reason:
+            raise RuntimeError("caller hook not_applied row has no reason")
+        noted.add(key)
+        updated = dict(remaining[key])
+        updated["reason"] = reason
+        remaining[key] = updated
+    for row in generic.get("not_applied") or []:
+        key = _row_key(row)
+        if key in remaining:
+            not_applied.append(remaining[key])
+    allowed = []
+    for path in payload.get("allowed_paths") or []:
+        if not isinstance(path, str):
+            raise RuntimeError("caller hook allowed path is not a string")
+        norm = safe_relative_path(path)
+        if norm is None:
+            raise RuntimeError("caller hook allowed path is not a relative path")
+        if norm not in allowed:
+            allowed.append(norm)
+    notes = []
+    for note in payload.get("pr_notes") or []:
+        if not isinstance(note, str) or not note.strip():
+            raise RuntimeError("caller hook pull request note is empty")
+        notes.append(note)
+    return {
+        "applied": applied,
+        "not_applied": not_applied,
+        "allowed_paths": allowed,
+        "pr_notes": notes,
+    }
+
+
+def merge_hook_result(generic: EditResult, hook: dict, report: dict) -> EditResult:
+    merged = validate_hook_output(hook, generic.as_json(), report)
+    applied = list(generic.applied) + merged["applied"]
+    order = []
+    for row in (report.get("outdated") or {}).get("dependencies") or []:
+        order.append((_text(row.get("group")), _text(row.get("name")), _text(row.get("version"))))
+    rank = {key: index for index, key in enumerate(order)}
+    applied.sort(key=lambda row: rank.get(_row_key(row), len(rank)))
+    not_applied = merged["not_applied"]
+    not_applied.sort(key=lambda row: rank.get(_row_key(row), len(rank)))
+    outcome = "changes" if applied or generic.gradle_to else "none-applied"
+    return EditResult(
+        outcome=outcome,
+        outdated_count=generic.outdated_count,
+        pin_version=generic.pin_version,
+        gradle_update=generic.gradle_update,
+        gradle_failure=generic.gradle_failure,
+        gradle_reason=generic.gradle_reason,
+        gradle_version=generic.gradle_version,
+        gradle_from=generic.gradle_from,
+        gradle_to=generic.gradle_to,
+        repository=generic.repository,
+        applied=applied,
+        not_applied=not_applied,
+        allowed_paths=merged["allowed_paths"],
+        pr_notes=merged["pr_notes"],
+    )
+
+
+def run_caller_hook(root: Path, report_path: Path, generic_path: Path, out_path: Path) -> dict:
+    hook = root / HOOK_PATH
+    if not hook.is_file():
+        raise RuntimeError("caller hook is missing")
+    if not os.access(hook, os.X_OK):
+        raise RuntimeError("caller hook is not executable")
+    completed = subprocess.run(
+        [
+            str(hook),
+            "--root",
+            str(root),
+            "--report",
+            str(report_path),
+            "--generic-result",
+            str(generic_path),
+            "--out",
+            str(out_path),
+        ],
+        cwd=root,
+        text=True,
+        capture_output=True,
+    )
+    if completed.stdout:
+        print(completed.stdout, end="" if completed.stdout.endswith("\n") else "\n")
+    if completed.stderr:
+        print(completed.stderr, end="" if completed.stderr.endswith("\n") else "\n", file=sys.stderr)
+    if completed.returncode != 0:
+        raise RuntimeError("caller hook rejected: " + _clip(completed.stderr or completed.stdout))
+    if not out_path.is_file():
+        raise RuntimeError("caller hook wrote no output")
+    try:
+        payload = json.loads(out_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise RuntimeError("caller hook output is not JSON") from exc
+    if not isinstance(payload, dict):
+        raise RuntimeError("caller hook output is not an object")
+    return payload
 
 
 def cmd_edit(args: argparse.Namespace) -> int:
@@ -1440,8 +1192,9 @@ def cmd_edit(args: argparse.Namespace) -> int:
         print(f"::error::Missing {report_path}")
         return 1
     report = json.loads(report_path.read_text(encoding="utf-8"))
+    root = Path(args.root)
     try:
-        restored = restore_settings_plugin(report, Path(args.root))
+        restored = restore_settings_plugin(report, root)
     except RuntimeError as exc:
         print(f"::error::{exc}")
         return 1
@@ -1456,7 +1209,23 @@ def cmd_edit(args: argparse.Namespace) -> int:
                 text + "\nRestored settings plugin marker:\n" + restored,
                 encoding="utf-8",
             )
-    result = apply_edits(Path(args.root), report, args.repository)
+    result = apply_edits(root, report, args.repository)
+    if result.outcome != "clean" and (root / HOOK_PATH).is_file():
+        generic_applied = list(result.applied)
+        generic_path = Path(args.result)
+        generic_path.write_text(json.dumps(result.as_json(), indent=2) + "\n", encoding="utf-8")
+        hook_out = Path(args.result).with_name(Path(args.result).name + ".hook.json")
+        try:
+            payload = run_caller_hook(root, report_path, generic_path, hook_out)
+            result = merge_hook_result(result, payload, report)
+        except RuntimeError as exc:
+            print(f"::error::{exc}")
+            return 1
+        for row in result.applied:
+            if row not in generic_applied:
+                print(f"applied `{row['group']}:{row['name']}` `{row['current']}` → `{row['chosen']}`")
+    if result.applied or result.gradle_to:
+        add_changelog_bullet(root)
     Path(args.result).write_text(json.dumps(result.as_json(), indent=2) + "\n", encoding="utf-8")
     return 0
 
@@ -1499,41 +1268,15 @@ def cmd_fail(args: argparse.Namespace) -> int:
     return 1
 
 
-def cmd_snapshot(args: argparse.Namespace) -> int:
-    root = Path(args.root)
-    try:
-        digest = worktree_digest(root)
-    except RuntimeError as exc:
-        print(f"::error::{exc}")
-        return 1
-    Path(args.out).write_text(
-        json.dumps(digest, indent=2, sort_keys=True) + "\n",
-        encoding="utf-8",
-    )
-    return 0
-
-
-def cmd_check_generated(args: argparse.Namespace) -> int:
-    root = Path(args.root)
-    result = _load_result(Path(args.result))
-    report_text = _load_report_text(Path(args.report_txt), Path(args.report_json))
-    before = json.loads(Path(args.before).read_text(encoding="utf-8"))
-    try:
-        after = worktree_digest(root)
-    except RuntimeError as exc:
-        _die(root, result, report_text, str(exc))
-    extra = generated_extra(before, after)
-    if not extra:
-        return 0
-    _die(root, result, report_text, "dirty generated file: " + ", ".join(extra))
-    return 1
-
-
 def cmd_ship(args: argparse.Namespace) -> int:
     root = Path(args.root)
     result = _load_result(Path(args.result))
     report_text = _load_report_text(Path(args.report_txt), Path(args.report_json))
-    repository = result.get("repository") or ""
+    allowed_paths = [
+        path
+        for path in (result.get("allowed_paths") or [])
+        if isinstance(path, str) and safe_relative_path(path) is not None
+    ]
     try:
         _ensure_master(root)
     except SystemExit:
@@ -1544,9 +1287,8 @@ def cmd_ship(args: argparse.Namespace) -> int:
     entries = parse_porcelain(status.stdout)
     if entries:
         bad = []
-        for code, path in entries:
-            diff = _working_diff(root, code, path)
-            if not path_allowed(repository, path, diff, result.get("selections") or []):
+        for _code, path in entries:
+            if not path_allowed(path, allowed_paths):
                 bad.append(path)
         if bad:
             _die(root, result, report_text, "unexpected path " + ", ".join(bad))
@@ -1665,15 +1407,9 @@ def main(argv: list[str] | None = None) -> int:
     edit.add_argument("--result", required=True)
     edit.set_defaults(func=cmd_edit)
 
-    snap = sub.add_parser("snapshot")
-    snap.add_argument("--root", required=True)
-    snap.add_argument("--out", required=True)
-    snap.set_defaults(func=cmd_snapshot)
-
     for name, func in (
         ("close-clean", cmd_close_clean),
         ("fail", cmd_fail),
-        ("check-generated", cmd_check_generated),
         ("ship", cmd_ship),
     ):
         command = sub.add_parser(name)
@@ -1684,8 +1420,6 @@ def main(argv: list[str] | None = None) -> int:
         command.set_defaults(func=func)
         if name == "fail":
             command.add_argument("--message", required=True)
-        if name == "check-generated":
-            command.add_argument("--before", required=True)
 
     args = parser.parse_args(argv)
     return args.func(args)
