@@ -76,11 +76,15 @@ Settings already registers `dependencyUpdates`.
 Maven coordinates (plugin markers on Central; not the Gradle Plugin Portal):
 
 ----
-id 'org.podval.conventions.settings' version '0.8.0'
-id 'org.podval.conventions' version '0.8.0'
-id 'org.podval.conventions.publish' version '0.8.0'
+id 'org.podval.conventions.settings' version '0.6.0'
+id 'org.podval.conventions' version '0.6.0'
+id 'org.podval.conventions.publish' version '0.6.0'
 ----
 
+Those plugin ids are the last Maven Central release.
+`gradle.properties` keeps the unpublished project version `0.8.0`.
+Local and closure builds substitute this checkout with `includeBuild`.
+Workflow pins stay the peeled git tags in <<pinning-the-workflows>>.
 This repo pins the last Central release on `org.podval.conventions.settings` and does not `includeBuild` itself.
 `org.podval.conventions` and `org.podval.conventions.publish` apply from that same artifact already on the classpath —
 do not put a version on those two ids here.
@@ -107,7 +111,7 @@ pluginManagement {
   }
 }
 plugins {
-  id 'org.podval.conventions.settings' version '0.8.0'
+  id 'org.podval.conventions.settings' version '0.6.0'
 }
 podvalSettings {
   acceptVersionIf { it.contains('-jre') }
@@ -157,7 +161,7 @@ pluginManagement {
   }
 }
 plugins {
-  id 'org.podval.conventions.settings' version '0.8.0'
+  id 'org.podval.conventions.settings' version '0.6.0'
 }
 ----
 

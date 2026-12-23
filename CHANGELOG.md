@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- README plugin coordinates name the last Maven Central release.
+  `checkReadmeVersion` compares those coordinates and the consumer-pin sentence to the
+  `settings.gradle` pin.
 - `dependency-updates.yml` checks out the caller composite in `weekly` mode.
   `settings.gradle` can `includeBuild` `podval-gradle` `master` during the weekly job.
   The pull request still edits published coordinates in the caller.
