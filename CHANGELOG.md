@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [0.10.0] - 2026-12-23
+- Git-only tag. Maven Central remains at 0.6.0.
+- README documents that workflow pins track the latest annotated `v*` tag, including a git-only tag, even when Maven Central is a different version.
 - `org.podval.conventions.settings` `includeBuild`s a present `scalajsGradleDir` checkout.
   It still skips `podvalGradleDir`.
   `pluginManagement` `includeBuild` of `scalajs-gradle` stays in `settings.gradle`.
