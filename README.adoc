@@ -291,6 +291,8 @@ The caller skeleton is in that section.
 This repository calls that file from `.github/workflows/CI.yaml`.
 The relative `uses` path does not need a tag or a SHA.
 That caller grants `contents: read` on the workflow and on the Build job.
+The caller uses the default `gradle-arguments`, so the Build job runs `./gradlew build`.
+`check` runs as part of `build`.
 `./gradlew check` runs the script tests, including the check that every `uses:` under `.github/` is a local path, a `$/` self-repository reference, or a 40-character commit SHA.
 
 == Dependency update alerts
