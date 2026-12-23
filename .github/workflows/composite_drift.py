@@ -4,6 +4,7 @@
 The public weekly job and the reusable infra reporter both call this module.
 Issue writes go to dubinsky/podval-gradle. The caller run supplies the UTC date
 and the run URL.
+The marker names and the public job IDs are this board's protocol.
 """
 
 from __future__ import annotations

@@ -1,6 +1,8 @@
 # Reusable marker comment for a weekly infra composite-integration job.
 # The caller keeps checkout, Java, and Gradle. This workflow posts one marker
 # on the Composite build drift issue in dubinsky/podval-gradle.
+# This workflow is for this closure's weekly infra callers.
+# marker is podval-infra, opentorah-infra, or cognomath-infra.
 # Callers pin this file by commit SHA. They pass the issues token; the caller
 # GITHUB_TOKEN cannot write issues on another repository.
 #
@@ -29,7 +31,7 @@ on:
   workflow_call:
     inputs:
       marker:
-        description: Infra marker name posted on the drift issue
+        description: Infra marker name posted on the drift issue. One of podval-infra, opentorah-infra, cognomath-infra
         required: true
         type: string
       build-result:

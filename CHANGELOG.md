@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- The README, the reusable drift reporter, and `composite_drift.py` name this closure's
+  Composite build drift board: issue writes stay on `dubinsky/podval-gradle`, and the
+  markers stay `public`, `podval-infra`, `opentorah-infra`, and `cognomath-infra`.
 - The README `CI.yaml` paragraph names `./gradlew build`, the default `ci.yml` argument.
   `check` still runs as part of `build` and still runs the script tests.
 - `bin/layout-composites` fails when a layout line is not empty, whitespace-only, a comment,
