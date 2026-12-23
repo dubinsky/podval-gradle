@@ -703,6 +703,9 @@ That classpath is the class directories, not the jar `includeBuild` gives a cons
 A jar that contains only `META-INF/gradle-plugins/*.properties` still fails the consumer while applying
 `org.podval.conventions.settings`, with `Could not find implementation class`, after this repo's tests have passed.
 `java-gradle-plugin` only warns when the implementation class is missing from the jar.
+`check` also runs one TestKit consumer whose `settings.gradle` `includeBuild`s this checkout and applies
+`org.podval.conventions.settings` with the published pin, the way a consumer does.
+That run loads the plugin jar.
 
 A consumer is one git checkout whose `settings.gradle` applies `id 'org.podval.conventions.settings'`.
 Find those checkouts from manifests already on disk and from directories that are present.
