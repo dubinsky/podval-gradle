@@ -354,6 +354,13 @@ The relative `uses` path does not need a tag or a SHA.
 
 `.github/workflows/composite-integration-report.yml` posts one weekly infra marker on the issue titled
 "Composite build drift" in this repository.
+This reusable workflow is for this closure's weekly infra callers.
+Issue writes always go to `dubinsky/podval-gradle`.
+The board's close set is `public`, `podval-infra`, `opentorah-infra`, and `cognomath-infra`.
+The public marker's job IDs are the 14 matrix IDs in `.github/workflows/composite-integration.yml`.
+`ci.yml` and `dependency-updates.yml` are reusable workflows a caller repository can adopt for its own CI and
+dependency alerts.
+This reporter posts this closure's weekly composite board.
 The caller keeps the schedule, concurrency, composite checkout, Java, and Gradle build.
 This workflow checks out `job.workflow_sha` and runs `composite_drift.py`.
 The public weekly job in `.github/workflows/composite-integration.yml` uses that same script for the `public` marker.
@@ -367,6 +374,7 @@ The workflow reads the caller run with the caller `GITHUB_TOKEN`, which needs `a
 
 Required inputs are `marker` and `build-result`.
 `marker` is `podval-infra`, `opentorah-infra`, or `cognomath-infra`.
+Those three names plus `public` are the markers the close rule waits for.
 `build-result` is the caller build job result.
 Optional inputs are `checked-out` (the composite-checkout text) and `job-name` (default `build`).
 An empty `checked-out` value is written as `checkout-failed`.
