@@ -1,6 +1,8 @@
 """Parse .podval/composites.yml and plan composite checkouts.
 
-The Action sequences actions/checkout. This module is the only copy of the rules.
+The Action sequences actions/checkout.
+The plugin parser is CompositesManifest.java.
+src/test/resources/composites-manifest keeps the two parsers in lockstep.
 """
 
 from __future__ import annotations
@@ -11,6 +13,7 @@ import posixpath
 import re
 import subprocess
 import sys
+import unicodedata
 from dataclasses import asdict, dataclass, field
 
 
@@ -103,6 +106,50 @@ class Plan:
     joined: list[str]
 
 
+def _java_whitespace(char: str) -> bool:
+    # Match java.lang.Character.isWhitespace: NEL and no-break spaces stay data.
+    if char in "\t\n\u000b\f\r\u001c\u001d\u001e\u001f":
+        return True
+    if char in "\u00a0\u2007\u202f":
+        return False
+    return unicodedata.category(char) in ("Zs", "Zl", "Zp")
+
+
+def _is_blank(text: str) -> bool:
+    return all(_java_whitespace(char) for char in text)
+
+
+def _strip_leading(text: str) -> str:
+    index = 0
+    while index < len(text) and _java_whitespace(text[index]):
+        index += 1
+    return text[index:]
+
+
+def _strip_trailing(text: str) -> str:
+    index = len(text)
+    while index > 0 and _java_whitespace(text[index - 1]):
+        index -= 1
+    return text[:index]
+
+
+def _strip(text: str) -> str:
+    return _strip_trailing(_strip_leading(text))
+
+
+def _split_lines(text: str) -> list[str]:
+    # Line breaks are CR, LF, and CRLF. str.splitlines() also splits on VT, FF,
+    # NEL, U+2028, and U+2029, which this grammar does not treat as line breaks.
+    if text == "":
+        return []
+    normalized = text.replace("\r\n", "\n").replace("\r", "\n")
+    trailing_break = normalized.endswith("\n")
+    parts = normalized.split("\n")
+    if trailing_break:
+        return parts[:-1]
+    return parts
+
+
 def parse_manifest(text: str) -> Manifest:
     if text.startswith("\ufeff"):
         raise ParseError("BOM is not allowed")
@@ -127,12 +174,13 @@ def parse_manifest(text: str) -> Manifest:
         includes.append(current)
         current = None
 
-    for lineno, raw in enumerate(text.splitlines(), 1):
+    for lineno, raw in enumerate(_split_lines(text), 1):
         if "\t" in raw:
             raise ParseError(f"line {lineno}: tabs are not allowed")
-        if raw.strip() == "" or raw.lstrip().startswith("#"):
+        stripped = _strip_leading(raw)
+        if _is_blank(raw) or stripped.startswith("#"):
             continue
-        indent = len(raw) - len(raw.lstrip(" "))
+        indent = len(raw) - len(stripped)
         content = raw[indent:]
         if content in ("---", "...") or content.startswith("--- ") or content.startswith("..."):
             raise ParseError(f"line {lineno}: multiple documents are not supported")
@@ -203,7 +251,7 @@ def _split_key(content: str, lineno: int) -> tuple[str, str | None]:
         return key, None
     if not rest.startswith(" "):
         raise ParseError(f"line {lineno}: expected a space after the colon")
-    value = _strip_comment(rest.strip())
+    value = _strip_comment(_strip(rest))
     if value == "":
         return key, None
     return key, value
@@ -211,7 +259,7 @@ def _split_key(content: str, lineno: int) -> tuple[str, str | None]:
 
 def _strip_comment(value: str) -> str:
     if " #" in value:
-        value = value.split(" #", 1)[0].rstrip()
+        value = _strip_trailing(value.split(" #", 1)[0])
     return value
 
 

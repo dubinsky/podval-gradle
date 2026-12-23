@@ -1449,6 +1449,63 @@ class ActionHelperTest(unittest.TestCase):
         self.assertEqual(manifest.self_path, PATH[PG])
         self.assertEqual(manifest.includes, [])
 
+    def test_shared_corpus_matches_expected_results(self):
+        root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+        directory = os.path.join(root, "src", "test", "resources", "composites-manifest")
+        self.assertTrue(os.path.isdir(directory), directory)
+        # Fixture order is the sorted file name, not directory listing order.
+        names = sorted(name for name in os.listdir(directory) if name.endswith(".yml"))
+        self.assertTrue(names, directory)
+        for name in names:
+            manifest_path = os.path.join(directory, name)
+            expect_path = os.path.join(directory, name[: -len(".yml")] + ".expect")
+            self.assertTrue(os.path.isfile(expect_path), expect_path)
+            # Read bytes so CR and CRLF reach parse_manifest. Text-mode open()
+            # translates those line breaks to LF before the parser sees them.
+            with open(manifest_path, "rb") as handle:
+                text = handle.read().decode("utf-8")
+            with open(expect_path, "rb") as handle:
+                expect_text = handle.read().decode("utf-8")
+            # Expect files use LF. str.splitlines() would also split on NEL in a message.
+            if expect_text.endswith("\n"):
+                expect_text = expect_text[:-1]
+            lines = expect_text.split("\n")
+            self.assertTrue(lines, expect_path)
+            if lines[0] == "ok":
+                parsed = composites.parse_manifest(text)
+                self.assertEqual(parsed.repo, _corpus_field(lines, "repo: "), name)
+                self.assertEqual(parsed.self_path, _corpus_field(lines, "self: "), name)
+                self.assertEqual(
+                    [(item.repo, item.path, item.property) for item in parsed.includes],
+                    _corpus_includes(lines),
+                    name,
+                )
+            else:
+                self.assertEqual(lines[0], "err", expect_path)
+                self.assertEqual(len(lines), 2, expect_path)
+                with self.assertRaises(composites.ParseError) as caught:
+                    composites.parse_manifest(text)
+                self.assertEqual(str(caught.exception), lines[1], name)
+
+
+def _corpus_field(lines: list[str], prefix: str) -> str:
+    for line in lines:
+        if line.startswith(prefix):
+            return line[len(prefix) :]
+    raise AssertionError(f"missing {prefix}")
+
+
+def _corpus_includes(lines: list[str]) -> list[tuple[str, str, str]]:
+    includes = []
+    for line in lines:
+        if not line.startswith("include: "):
+            continue
+        parts = line[len("include: ") :].split("\t")
+        if len(parts) != 3:
+            raise AssertionError(line)
+        includes.append((parts[0], parts[1], parts[2]))
+    return includes
+
 
 def _env(
     workspace: str,

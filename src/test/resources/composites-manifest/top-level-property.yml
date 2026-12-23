@@ -1,0 +1,4 @@
+repo: dubinsky/podval-gradle
+self: Podval/podval-gradle
+property: podvalGradleDir
+includes: []

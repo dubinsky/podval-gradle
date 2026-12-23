@@ -1,0 +1,9 @@
+repo: dubinsky/podval-gradle
+self: Podval/podval-gradle
+includes:
+  - repo: dubinsky/xml
+    path: Podval/xml
+    property: xmlDir
+  - repo: dubinsky/xml
+    path: Podval/other
+    property: podvalGradleDir

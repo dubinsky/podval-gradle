@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- `.podval/composites.yml` parsers share a fixture corpus run by `./gradlew check`.
+  Line breaks are CR, LF, and CRLF.
+  `composites.py` no longer treats Unicode line separators as line breaks.
+  Python blank lines, comments, indent, and scalar trim now follow the Java parser's whitespace rules.
 - `dependency-updates.yml` edits Gradle coordinates, plugin pins, variables, and the wrapper.
   A caller can add executable `.podval/dependency-updates` for any remaining report rows.
   The hook receives the report and the generic result, and returns applied rows, remaining rows,

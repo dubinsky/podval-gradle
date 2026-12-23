@@ -1,0 +1,6 @@
+repo: opentorah/opentorah
+self: OpenTorah/opentorah.org
+includes:
+  - repo: dubinsky/podval-gradle
+    path: Podval/podval-gradle
+    property: Dir

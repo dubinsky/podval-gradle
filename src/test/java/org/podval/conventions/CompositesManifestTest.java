@@ -1,9 +1,16 @@
 package org.podval.conventions;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -332,6 +339,74 @@ final class CompositesManifestTest {
     File settingsDir = new File("/tmp/settings");
     assertEquals(new File("/tmp/checkout"), CompositesManifest.configuredFile(settingsDir, "/tmp/checkout"));
     assertEquals(new File("/tmp/settings/../xml"), CompositesManifest.configuredFile(settingsDir, "../xml"));
+  }
+
+  @Test
+  void sharedCorpusMatchesExpectedResults() throws IOException {
+    Path dir = corpusDir();
+    List<Path> manifests;
+    // Fixture order is the sorted file name, not directory listing order.
+    try (Stream<Path> stream = Files.list(dir)) {
+      manifests = stream
+        .filter(path -> path.getFileName().toString().endsWith(".yml"))
+        .sorted()
+        .toList();
+    }
+    assertFalse(manifests.isEmpty(), dir.toString());
+    for (Path manifest : manifests) {
+      String name = manifest.getFileName().toString();
+      Path expect = dir.resolve(name.substring(0, name.length() - 4) + ".expect");
+      assertTrue(Files.isRegularFile(expect), expect.toString());
+      String text = Files.readString(manifest, StandardCharsets.UTF_8);
+      List<String> lines = Files.readAllLines(expect, StandardCharsets.UTF_8);
+      assertFalse(lines.isEmpty(), expect.toString());
+      if (lines.get(0).equals("ok")) {
+        CompositesManifest.Manifest parsed = CompositesManifest.parse(text);
+        assertEquals(expectedRepo(lines), parsed.repo(), name);
+        assertEquals(expectedSelf(lines), parsed.selfPath(), name);
+        assertEquals(expectedIncludes(lines), parsed.includes(), name);
+      } else {
+        assertEquals("err", lines.get(0), expect.toString());
+        assertEquals(2, lines.size(), expect.toString());
+        assertParseError(text, lines.get(1));
+      }
+    }
+  }
+
+  private static Path corpusDir() {
+    Path dir = Path.of("src/test/resources/composites-manifest");
+    assertTrue(Files.isDirectory(dir), dir.toAbsolutePath().toString());
+    return dir;
+  }
+
+  private static String expectedRepo(List<String> lines) {
+    return field(lines, "repo: ");
+  }
+
+  private static String expectedSelf(List<String> lines) {
+    return field(lines, "self: ");
+  }
+
+  private static String field(List<String> lines, String prefix) {
+    for (String line : lines) {
+      if (line.startsWith(prefix)) {
+        return line.substring(prefix.length());
+      }
+    }
+    throw new AssertionError("missing " + prefix);
+  }
+
+  private static List<CompositesManifest.Include> expectedIncludes(List<String> lines) {
+    List<CompositesManifest.Include> includes = new ArrayList<>();
+    for (String line : lines) {
+      if (!line.startsWith("include: ")) {
+        continue;
+      }
+      String[] parts = line.substring("include: ".length()).split("\t", -1);
+      assertEquals(3, parts.length, line);
+      includes.add(new CompositesManifest.Include(parts[0], parts[1], parts[2]));
+    }
+    return includes;
   }
 
   private static void assertParseError(String text, String message) {

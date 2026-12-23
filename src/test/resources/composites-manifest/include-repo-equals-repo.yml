@@ -1,0 +1,6 @@
+repo: dubinsky/xml
+self: Podval/site-publisher
+includes:
+  - repo: dubinsky/xml
+    path: Podval/xml
+    property: xmlDir

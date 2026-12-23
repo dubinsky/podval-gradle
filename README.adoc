@@ -216,6 +216,7 @@ and skips `podvalGradleDir`.
 A missing library directory is skipped and logged.
 The install script derives the `getOrElse` relative path from `self` and the include `path`.
 The manifest does not store that relative path.
+Line breaks are CR, LF, and CRLF.
 
 Grok Build's Cloud Agent Build clones the repositories selected for an environment as sibling directories.
 On the listing Build of environment `closure` the parent was `/agent/repos/`.

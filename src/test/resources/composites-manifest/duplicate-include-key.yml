@@ -1,0 +1,7 @@
+repo: opentorah/opentorah
+self: OpenTorah/opentorah.org
+includes:
+  - repo: dubinsky/xml
+    repo: dubinsky/xml
+    path: Podval/xml
+    property: xmlDir
