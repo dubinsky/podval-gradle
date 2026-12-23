@@ -161,9 +161,9 @@ final class ConventionsSettingsIncludesTest {
   }
 
   @Test
-  void scalajsGradleDirIsNotIncluded() throws IOException {
+  void scalajsGradleDirIsIncluded() throws IOException {
     Path consumer = consumer("site");
-    checkout("scalajs-gradle");
+    Path checkout = checkout("scalajs-gradle");
     writeManifest(
       consumer,
       manifest(
@@ -182,7 +182,7 @@ final class ConventionsSettingsIncludesTest {
       "help",
       "-PscalajsGradleDir=" + projectDir.resolve("scalajs-gradle")
     );
-    assertTrue(result.getOutput().contains("INCLUDED_COUNT 0"), result.getOutput());
+    assertIncluded(result, checkout);
   }
 
   @Test
@@ -225,16 +225,16 @@ final class ConventionsSettingsIncludesTest {
   }
 
   @Test
-  void scalajsPropertySkipsWhenTheCoordinateDoesNotMatch() throws IOException {
+  void scalajsPropertyIsIncludedWhenTheCoordinateDoesNotMatch() throws IOException {
     Path consumer = consumer("site");
-    checkout("scalajs");
+    Path checkout = checkout("scalajs");
     writeManifest(
       consumer,
       libraryManifest("scalajsGradleDir", "example/scalajs", "Podval/scalajs")
     );
     writeSettings(consumer, settings("", ""));
     BuildResult result = run(consumer, "help");
-    assertTrue(result.getOutput().contains("INCLUDED_COUNT 0"), result.getOutput());
+    assertIncluded(result, checkout);
   }
 
   @Test
@@ -255,6 +255,17 @@ final class ConventionsSettingsIncludesTest {
     writeSettings(consumer, settings("includeBuild '../site-publisher'\n", ""));
     BuildResult result = run(consumer, "help");
     assertIncluded(result, publisher);
+    assertTrue(result.getOutput().contains("INCLUDED_COUNT 1"), result.getOutput());
+  }
+
+  @Test
+  void scalajsPairIncludeCollapsesToOneBuild() throws IOException {
+    Path consumer = consumer("site");
+    Path scalajs = checkout("scalajs-gradle");
+    writeManifest(consumer, libraryManifest("scalajsGradleDir", "dubinsky/scalajs-gradle", "Podval/scalajs-gradle"));
+    writeSettings(consumer, settings("includeBuild '../scalajs-gradle'\n", ""));
+    BuildResult result = run(consumer, "help");
+    assertIncluded(result, scalajs);
     assertTrue(result.getOutput().contains("INCLUDED_COUNT 1"), result.getOutput());
   }
 

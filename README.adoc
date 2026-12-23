@@ -135,8 +135,8 @@ Do not replace that snippet with an init script.
 `pluginManagement` `includeBuild` paths stay in `settings.gradle`.
 Those are `podvalGradleDir`, `sitePublisherDir`, and `scalajsGradleDir`.
 `org.podval.conventions.settings` `includeBuild`s the library checkouts: `sitePublisherDir` for the library child,
-`xmlDir`, and `pulumiDir`.
-It skips `podvalGradleDir` and `scalajsGradleDir`.
+`scalajsGradleDir`, `xmlDir`, and `pulumiDir`.
+It skips `podvalGradleDir`.
 A missing library directory is skipped.
 The skip is logged at `info` when the path is the derived default, and at `warn` when the matching `*Dir` property is set.
 A site keeps the `pluginManagement` include of `site-publisher` and does not `includeBuild` that directory again in the
@@ -211,8 +211,8 @@ Those names are not an allow-list.
 The only empty include list is `includes: []`.
 Each include item has `repo`, `path`, and `property`.
 `settings.gradle` reads `podvalGradleDir`, `sitePublisherDir`, and `scalajsGradleDir` in `pluginManagement`.
-`org.podval.conventions.settings` reads `sitePublisherDir`, `xmlDir`, and `pulumiDir` for the library `includeBuild`,
-and skips `podvalGradleDir`.
+`org.podval.conventions.settings` reads `sitePublisherDir`, `scalajsGradleDir`, `xmlDir`, and `pulumiDir` for the
+library `includeBuild`, and skips `podvalGradleDir`.
 A missing library directory is skipped and logged.
 The install script derives the `getOrElse` relative path from `self` and the include `path`.
 The manifest does not store that relative path.
