@@ -140,8 +140,7 @@ public final class ConventionsSettingsPlugin implements Plugin<Settings> {
   }
 
   private static boolean skipped(CompositesManifest.Include include) {
-    return "podvalGradleDir".equals(include.property())
-      || "scalajsGradleDir".equals(include.property());
+    return "podvalGradleDir".equals(include.property());
   }
 
   static String decodeUtf8(byte[] bytes, String manifestPath) {
