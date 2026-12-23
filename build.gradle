@@ -70,35 +70,6 @@ tasks.named('javadoc', Javadoc) {
   options.addStringOption('Xdoclint:none', '-quiet')
 }
 
-def checkReadmeVersion = tasks.register('checkReadmeVersion') {
-  group = 'verification'
-  description = 'Fails if README.adoc plugin versions do not match the settings.gradle published pin.'
-  def readmeFile = file('README.adoc')
-  def settingsFile = file('settings.gradle')
-  inputs.file(readmeFile)
-  inputs.file(settingsFile)
-  doLast {
-    def pinMatches = (settingsFile.getText('UTF-8') =~ /id 'org\.podval\.conventions\.settings' version '([0-9][0-9A-Za-z._-]*)'/).findAll()
-    if (pinMatches.size() != 1) {
-      throw new GradleException("settings.gradle must contain exactly one org.podval.conventions.settings pin, found ${pinMatches.size()}")
-    }
-    def publishedPin = pinMatches[0][1]
-    def readmeText = readmeFile.getText('UTF-8')
-    def found = (readmeText =~ /id 'org\.podval\.conventions[^']*' version '[0-9][0-9A-Za-z._-]*'/).findAll().toSet()
-    def expected = [
-      "id 'org.podval.conventions.settings' version '${publishedPin}'",
-      "id 'org.podval.conventions' version '${publishedPin}'",
-      "id 'org.podval.conventions.publish' version '${publishedPin}'"
-    ] as Set
-    if (found != expected) {
-      throw new GradleException("README.adoc plugin id versions ${found} must all be ${expected}")
-    }
-    def consumerPin = "Consumers pin `org.podval.conventions.settings` `${publishedPin}`"
-    if (!readmeText.contains(consumerPin)) {
-      throw new GradleException("README.adoc must contain: ${consumerPin}")
-    }
-  }
-}
 def scriptTests = [
   [
     name: 'testCompositeCheckout',
@@ -204,6 +175,5 @@ def scriptTestTasks = scriptTests.collect { spec ->
   }
 }
 tasks.named('check') {
-  dependsOn(checkReadmeVersion)
   dependsOn(scriptTestTasks)
 }

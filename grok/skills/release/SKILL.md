@@ -57,9 +57,6 @@ The clock on a cloud VM is not that day.
 Leave `## [Unreleased]` with no bullets.
 The bullets that were under it belong to the new heading.
 
-Bump every README coordinate or plugin id that this repo's readme-version check requires.
-Read that check task.
-
 Run the gate named in this repository's `AGENTS.md` with composite substitution off.
 When that file names another checkout, run that command from that checkout.
 Collect the includeBuild properties from the checkout where the command runs.
