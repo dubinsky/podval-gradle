@@ -627,10 +627,8 @@ When `formatScala` is true and that property is set to a path that is not a chec
 configuration fails and names the property and the resolved path.
 When the property is unset, the plugin reads `.podval/composites.yml` from the settings directory.
 The checkout is the relative path of the include whose property is `podvalGradleDir`.
-When that file is absent, or it has no such include, the plugin tries `../podval-gradle` and then
-`../../../podval-gradle`, both relative to the settings directory, and uses the first directory that contains
-`settings.gradle` and `.scalafmt.conf`.
-When no checkout is present, the plugin writes the `.scalafmt.conf` packaged in that plugin version.
+When that file is absent, or it has no such include, or that include does not name a checkout with
+`.scalafmt.conf`, the plugin writes the `.scalafmt.conf` packaged in that plugin version.
 When `formatScala` is true, a set `podvalScalafmtConfUrl` fails.
 This repository's `.scalafmt.conf` is that file.
 
@@ -716,6 +714,8 @@ A jar that contains only `META-INF/gradle-plugins/*.properties` still fails the 
 `java-gradle-plugin` only warns when the implementation class is missing from the jar.
 `check` also runs one TestKit consumer whose `settings.gradle` `includeBuild`s this checkout and applies
 `org.podval.conventions.settings` with the published pin, the way a consumer does.
+That consumer also applies `org.podval.conventions.publish`, sets the required identity fields, and runs `jar`
+and `generatePomFileForLibraryMavenPublication`.
 That run loads the plugin jar.
 
 A consumer is one git checkout whose `settings.gradle` applies `id 'org.podval.conventions.settings'`.

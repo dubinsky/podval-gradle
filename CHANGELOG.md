@@ -5,6 +5,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- This repository's `podvalPublish` sets `orgName`, `orgUrl`, `developerId`, `developerName`, `developerEmail`,
+  `developerUrl`, and `developerTimezone`.
+  The `includeBuild` consumer test applies `org.podval.conventions.publish` and runs `jar` and
+  `generatePomFileForLibraryMavenPublication` against the in-tree plugin.
+- When `podval.formatScala` is true and `podvalGradleDir` is unset, the shared `.scalafmt.conf` comes from the
+  `podvalGradleDir` include in the settings directory's `.podval/composites.yml`, or from the file packaged in the
+  plugin.
+  The plugin no longer tries `../podval-gradle` or `../../../podval-gradle`.
 - `.podval/composites.yml` parsers share a fixture corpus run by `./gradlew check`.
   Line breaks are CR, LF, and CRLF.
   `composites.py` no longer treats Unicode line separators as line breaks.
@@ -16,6 +24,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
   The reusable workflow no longer contains caller-specific version editors.
 - `./gradlew check` runs one TestKit consumer that `includeBuild`s this checkout and applies
   the in-tree `org.podval.conventions.settings` plugin the way a consumer does.
+  That consumer also applies `org.podval.conventions.publish` and runs `jar` and
+  `generatePomFileForLibraryMavenPublication`.
 - Offer reusable workflow `composite-integration-report.yml` for the weekly infra drift markers.
   The public weekly report job and that workflow share `composite_drift.py`.
   Callers pin the reusable workflow by peeled tag SHA after the next tag.
