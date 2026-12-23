@@ -337,6 +337,31 @@ That job stays on Java 25.
 This repository calls that file from `.github/workflows/dependency-updates-check.yml` on the same schedule.
 The relative `uses` path does not need a tag or a SHA.
 
+== Composite drift reporter
+
+`.github/workflows/composite-integration-report.yml` posts one weekly infra marker on the issue titled
+"Composite build drift" in this repository.
+The caller keeps the schedule, concurrency, composite checkout, Java, and Gradle build.
+This workflow checks out `job.workflow_sha` and runs `composite_drift.py`.
+The public weekly job in `.github/workflows/composite-integration.yml` uses that same script for the `public` marker.
+
+GitHub runs a reusable workflow only when another workflow calls it.
+Each infra repository that wants this reporter adds a caller.
+The caller must grant `contents: read` and `actions: read` on the calling job.
+The caller passes secret `issues-token`, typically `PODVAL_GRADLE_ISSUES_TOKEN`.
+That token needs Issues read and write on `dubinsky/podval-gradle`.
+The workflow reads the caller run with the caller `GITHUB_TOKEN`, which needs `actions: read`.
+
+Required inputs are `marker` and `build-result`.
+`marker` is `podval-infra`, `opentorah-infra`, or `cognomath-infra`.
+`build-result` is the caller build job result.
+Optional inputs are `checked-out` (the composite-checkout text) and `job-name` (default `build`).
+An empty `checked-out` value is written as `checkout-failed`.
+
+Pin this workflow the way <<pinning-the-workflows>> describes.
+Do not pin `@master` or a tag.
+The caller skeleton is in that section.
+
 [#pinning-the-workflows]
 == Pinning the workflows and the action
 
@@ -389,10 +414,11 @@ Do not invent a SHA.
 uses: dubinsky/podval-gradle/.github/workflows/ci.yml@<peeled> # vX.Y.Z
 uses: dubinsky/podval-gradle/.github/workflows/publish-library.yaml@<peeled> # vX.Y.Z
 uses: dubinsky/podval-gradle/.github/workflows/dependency-updates.yml@<peeled> # vX.Y.Z
+uses: dubinsky/podval-gradle/.github/workflows/composite-integration-report.yml@<peeled> # vX.Y.Z
 uses: dubinsky/podval-gradle/.github/actions/composite-checkout@<peeled> # vX.Y.Z
 ----
 
-Order is CI, then publish, then dependency-updates, then composite-checkout.
+Order is CI, then publish, then dependency-updates, then composite-integration-report, then composite-checkout.
 
 Caller skeleton for the CI job:
 
@@ -437,6 +463,33 @@ jobs:
       pull-requests: write
       issues: write
     uses: dubinsky/podval-gradle/.github/workflows/dependency-updates.yml@<peeled> # vX.Y.Z
+----
+
+Caller skeleton for the weekly infra drift reporter:
+
+----
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      checked-out: ${{ steps.composites.outputs.checked-out }}
+    steps:
+      # checkout, Java 25, and Gradle stay in this job
+  report:
+    needs: build
+    if: ${{ always() && !cancelled() }}
+    permissions:
+      contents: read
+      actions: read
+    uses: dubinsky/podval-gradle/.github/workflows/composite-integration-report.yml@<peeled> # vX.Y.Z
+    with:
+      marker: podval-infra
+      build-result: ${{ needs.build.result }}
+      checked-out: ${{ needs.build.outputs.checked-out }}
+      job-name: build
+    secrets:
+      issues-token: ${{ secrets.PODVAL_GRADLE_ISSUES_TOKEN }}
 ----
 
 Add `.github/dependabot.yml` only after every `dubinsky/podval-gradle` `uses:` line in that repository is already a
