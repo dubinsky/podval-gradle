@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- `./gradlew check` runs one TestKit consumer that `includeBuild`s this checkout and applies
+  the in-tree `org.podval.conventions.settings` plugin the way a consumer does.
 - Offer reusable workflow `composite-integration-report.yml` for the weekly infra drift markers.
   The public weekly report job and that workflow share `composite_drift.py`.
   Callers pin the reusable workflow by peeled tag SHA after the next tag.
