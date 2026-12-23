@@ -11,6 +11,7 @@ import java.util.regex.Pattern;
 /**
  * Line parser for {@code .podval/composites.yml}.
  * The grammar is {@code composites.py} {@code parse_manifest} and {@code _validate_manifest}.
+ * {@code src/test/resources/composites-manifest} keeps this parser and the Python parser in lockstep.
  * {@code _SHA} is not part of that grammar. Checkout SHA checks stay in the Action.
  */
 final class CompositesManifest {

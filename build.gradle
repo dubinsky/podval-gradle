@@ -95,7 +95,8 @@ def scriptTests = [
     command: ['python3', '.github/actions/composite-checkout/composites_test.py'],
     inputs: [
       '.github/actions/composite-checkout/composites.py',
-      '.github/actions/composite-checkout/composites_test.py'
+      '.github/actions/composite-checkout/composites_test.py',
+      'src/test/resources/composites-manifest'
     ]
   ],
   [
@@ -180,7 +181,14 @@ def scriptTestTasks = scriptTests.collect { spec ->
     description = spec.description
     workingDir = layout.projectDirectory.asFile
     commandLine spec.command
-    spec.inputs.each { inputs.file(layout.projectDirectory.file(it)) }
+    spec.inputs.each { path ->
+      def file = layout.projectDirectory.file(path).asFile
+      if (file.isDirectory()) {
+        inputs.dir(file)
+      } else {
+        inputs.file(file)
+      }
+    }
     inputs.dir(layout.projectDirectory.dir('.github'))
   }
 }
