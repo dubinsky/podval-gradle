@@ -82,7 +82,6 @@ id 'org.podval.conventions.publish' version '0.6.0'
 ----
 
 Those plugin ids are the last Maven Central release.
-`gradle.properties` keeps the unpublished project version `0.8.0`.
 Local and closure builds substitute this checkout with `includeBuild`.
 Workflow pins stay the peeled git tags in <<pinning-the-workflows>>.
 This repo pins the last Central release on `org.podval.conventions.settings` and does not `includeBuild` itself.
@@ -393,7 +392,8 @@ Dependabot reports `uses:` lines.
 Publishing the plugin does not move `uses:`.
 A workflow pin does not change the plugin version CI resolves.
 
-The supported pin is the peeled commit of the annotated tag `vX.Y.Z` on `dubinsky/podval-gradle`.
+The supported pin is the peeled commit of the latest annotated tag `vX.Y.Z` on `dubinsky/podval-gradle`.
+Workflow pins track that latest annotated `v*` tag, including a git-only tag, even when Maven Central is a different version.
 Do not pin `@master`, `@v1`, or any other tag.
 A tag can be moved.
 The comment `# vX.Y.Z` is on the same line, after the SHA.
