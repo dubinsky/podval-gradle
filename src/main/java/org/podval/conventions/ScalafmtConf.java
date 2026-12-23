@@ -8,7 +8,6 @@ import org.gradle.api.file.RegularFile;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
-import java.util.List;
 
 /**
  * When {@code scala} is applied, writes the shared {@code .scalafmt.conf} to the
@@ -20,16 +19,6 @@ final class ScalafmtConf {
   static final String CONF_NAME = ".scalafmt.conf";
   static final String DIR_PROPERTY = "podvalGradleDir";
   static final String URL_PROPERTY = "podvalScalafmtConfUrl";
-
-  /**
-   * Used when {@code podvalGradleDir} is unset and the settings-directory manifest is absent
-   * or has no include with that property. Resolved against the settings directory.
-   * The first directory that contains both {@code settings.gradle} and {@code .scalafmt.conf} wins.
-   */
-  private static final List<String> FALLBACKS = List.of(
-    "../podval-gradle",
-    "../../../podval-gradle"
-  );
 
   private ScalafmtConf() {
   }
@@ -87,12 +76,6 @@ final class ScalafmtConf {
           String relative = CompositesManifest.relativePath(manifest.selfPath(), include.path());
           return confIn(CompositesManifest.configuredFile(settingsDir, relative));
         }
-      }
-    }
-    for (String relative : FALLBACKS) {
-      File conf = confIn(CompositesManifest.configuredFile(settingsDir, relative));
-      if (conf != null) {
-        return conf;
       }
     }
     return null;

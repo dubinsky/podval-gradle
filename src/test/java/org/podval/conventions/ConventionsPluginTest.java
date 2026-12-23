@@ -2818,38 +2818,56 @@ final class ConventionsPluginTest {
   }
 
   @Test
-  void besomShapeFallbackWhenManifestIsAbsent() throws IOException {
+  void besomShapeWithoutManifestUsesPackagedConf() throws IOException {
     Path root = projectDir.resolve("group/repo/nested/besom");
     Files.createDirectories(root);
     confCheckout(projectDir.resolve("group/podval-gradle"), "maxColumn = 55\n");
     writeScalaFormatBuild(root);
     bareRunner(root, "help").build();
-    assertEquals(confText("maxColumn = 55\n"), Files.readString(root.resolve(".scalafmt.conf")));
+    String written = Files.readString(root.resolve(".scalafmt.conf"));
+    assertEquals(Files.readString(repoRoot().resolve(".scalafmt.conf")), written);
+    assertFalse(written.contains("maxColumn = 55"), written);
   }
 
   @Test
-  void emptyIncludesUsesSiblingFallback() throws IOException {
+  void emptyIncludesUsesPackagedConf() throws IOException {
     Path root = projectDir.resolve("a/b/c/site");
     Files.createDirectories(root);
     writeManifest(root, "example/site", "Example/site", "");
     confCheckout(projectDir.resolve("a/b/c/podval-gradle"), "maxColumn = 33\n");
     writeScalaFormatBuild(root);
     bareRunner(root, "help").build();
-    assertEquals(confText("maxColumn = 33\n"), Files.readString(root.resolve(".scalafmt.conf")));
+    String written = Files.readString(root.resolve(".scalafmt.conf"));
+    assertEquals(Files.readString(repoRoot().resolve(".scalafmt.conf")), written);
+    assertFalse(written.contains("maxColumn = 33"), written);
   }
 
   @Test
-  void fallbackSiblingWhenNoManifest() throws IOException {
+  void siblingCheckoutWithoutManifestUsesPackagedConf() throws IOException {
     Path root = projectDir.resolve("a/b/c/site");
     Files.createDirectories(root);
     confCheckout(projectDir.resolve("a/b/c/podval-gradle"), "maxColumn = 22\n");
     writeScalaFormatBuild(root);
     bareRunner(root, "help").build();
-    assertEquals(confText("maxColumn = 22\n"), Files.readString(root.resolve(".scalafmt.conf")));
+    String written = Files.readString(root.resolve(".scalafmt.conf"));
+    assertEquals(Files.readString(repoRoot().resolve(".scalafmt.conf")), written);
+    assertFalse(written.contains("maxColumn = 22"), written);
   }
 
   @Test
-  void manifestMissDoesNotUseFallback() throws IOException {
+  void openTorahShapeWithoutManifestUsesPackagedConf() throws IOException {
+    Path root = projectDir.resolve("OpenTorah/alter-rebbe.org");
+    Files.createDirectories(root);
+    confCheckout(projectDir.resolve("Podval/podval-gradle"), "maxColumn = 11\n");
+    writeScalaFormatBuild(root);
+    bareRunner(root, "help").build();
+    String written = Files.readString(root.resolve(".scalafmt.conf"));
+    assertEquals(Files.readString(repoRoot().resolve(".scalafmt.conf")), written);
+    assertFalse(written.contains("maxColumn = 11"), written);
+  }
+
+  @Test
+  void manifestMissUsesPackagedConf() throws IOException {
     Path root = projectDir.resolve("a/b/site");
     Files.createDirectories(root);
     writeManifest(root, "example/site", "Example/site", """
