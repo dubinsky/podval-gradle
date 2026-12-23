@@ -5,8 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
-- This repository's `podvalPublish` sets `orgName`, `orgUrl`, `developerId`, `developerName`, `developerEmail`,
-  `developerUrl`, and `developerTimezone`.
+- This repository's `podvalPublish` sets `orgName`, `orgUrl`, and `developerEmail`.
+  `developerId`, `developerName`, `developerUrl`, and `developerTimezone` are set when the applied plugin has those
+  properties.
+  Published `0.6.0` does not.
   The `includeBuild` consumer test applies `org.podval.conventions.publish` and runs `jar` and
   `generatePomFileForLibraryMavenPublication` against the in-tree plugin.
 - When `podval.formatScala` is true and `podvalGradleDir` is unset, the shared `.scalafmt.conf` comes from the
