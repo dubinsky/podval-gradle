@@ -5,9 +5,9 @@
 # on branch dependency-updates.
 # The issue is the report. A pull request needs a diff. Dependabot's pull request is
 # the whole update because it only reports a uses: line or an action tag it can rewrite.
-#   - a dependency update, or a current-channel Gradle update → create or update that issue
-#     and open or update that pull request
-#   - neither → close the open issue and that pull request if present
+#   - a dependency update, a current-channel Gradle update, or a caller-hook update
+#     → create or update that issue and open or update that pull request
+#   - none of those → close the open issue and that pull request if present
 # The job does not merge and does not push master.
 # A Gradle release candidate alone does not open the issue. The full report is still
 # in the issue body when the issue is open.

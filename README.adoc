@@ -304,9 +304,10 @@ The caller uses the default `gradle-arguments`, so the Build job runs `./gradlew
 
 `org.podval.conventions.settings` registers `dependencyUpdates`.
 `.github/workflows/dependency-updates.yml` runs that task and keeps one GitHub issue, titled "Dependency updates
-available", open while the report has a dependency update or a current-channel Gradle update.
+available", open while the report has a dependency update or a current-channel Gradle update, or while the caller
+hook reports another version update.
 It also opens or updates one pull request on branch `dependency-updates` and does not merge.
-A clean report closes that issue and that pull request.
+A clean Gradle report with no caller-hook update closes that issue and that pull request.
 A Gradle release candidate alone does not open the issue.
 The pull request is the patch this job is allowed to write.
 The issue is the report.
@@ -316,9 +317,13 @@ The editor rewrites one-line Gradle coordinates, plugin-id versions, and `String
 `build.gradle`, `settings.gradle`, and `configure.gradle`.
 It also bumps the wrapper when the current Gradle channel has a release.
 A caller that keeps versions somewhere else can add an executable `.podval/dependency-updates`.
-After the generic edit, the job runs that hook with the report and the generic result.
+The job runs that hook after the generic edit, including when the Gradle report is clean, and passes the report
+and the generic result.
 The hook edits the caller tree and writes JSON with `applied`, `not_applied`, `allowed_paths`, and optional
 `pr_notes`.
+An `applied` row may name a leftover the generic editor did not rewrite, or a version the Gradle report does not
+list.
+A leftover row still has to use the version the report chose.
 The ship step then allows the generic paths plus those `allowed_paths`.
 A missing hook leaves the generic edit unchanged.
 A present hook that is not executable, exits nonzero, or writes invalid JSON fails the job.
