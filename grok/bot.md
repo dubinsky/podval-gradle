@@ -12,6 +12,8 @@ Start the cloud agent from chat and name the environment `closure`.
 Use the prompts in `grok/bootstrap.md`.
 Do not add a stop sentence.
 Do not append "and open the pull request" to `Implement`.
+Do not tack extra verification commands (such as redundant local `./gradlew check` runs) onto `Implement` prompts.
+State the task and let the repository's `AGENTS.md`, `grok/` rules, and CI govern verification.
 
 A start from a Build of `closure` is the dashboard path.
 It already has the checkouts selected for that environment and, once the paste is the paragraph, the account paste.
