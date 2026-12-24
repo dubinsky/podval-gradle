@@ -78,6 +78,7 @@ def scriptTests = [
     inputs: [
       '.github/actions/composite-checkout/composites.py',
       '.github/actions/composite-checkout/composites_test.py',
+      '.github/actions/composite-checkout/action.yml',
       'src/test/resources/composites-manifest'
     ]
   ],

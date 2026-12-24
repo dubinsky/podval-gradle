@@ -1541,5 +1541,16 @@ def _env(
     }
 
 
+class ActionYamlTest(unittest.TestCase):
+    def test_fetch_depth_defaults_to_1_and_primary_checkouts_use_it(self) -> None:
+        path = os.path.join(os.path.dirname(__file__), "action.yml")
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
+        self.assertIn("fetch-depth:\n", text)
+        self.assertIn("default: 1", text.split("fetch-depth:", 1)[1].split("outputs:", 1)[0])
+        self.assertEqual(text.count("fetch-depth: ${{ inputs.fetch-depth }}"), 2)
+        self.assertEqual(text.count("fetch-depth: 1"), 7)
+
+
 if __name__ == "__main__":
     unittest.main()
