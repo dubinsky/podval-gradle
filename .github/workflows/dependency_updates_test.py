@@ -633,6 +633,31 @@ class CallerHookTest(unittest.TestCase):
         self.assertEqual(merged["applied"][0]["chosen"], "1.0.1")
         self.assertEqual(merged["extra_applied"][0]["name"], "tool")
         self.assertEqual(merged["not_applied"], [])
+        with self.assertRaises(RuntimeError):
+            du.validate_hook_output(
+                {
+                    "applied": [
+                        {
+                            "group": "com.example",
+                            "name": "lib",
+                            "current": "1.0",
+                            "chosen": "9.9.9",
+                        }
+                    ]
+                },
+                {
+                    "applied": [],
+                    "not_applied": [
+                        {
+                            "group": "com.example",
+                            "name": "lib",
+                            "current": "1.0.0",
+                            "reason": "not on one line",
+                        }
+                    ],
+                },
+                dependency_report(report_row("com.example", "lib", "1.0.0", release="1.0.1")),
+            )
 
     def test_clean_report_still_runs_the_hook(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -690,14 +715,15 @@ class CallerHookTest(unittest.TestCase):
 
     def test_clean_report_and_idle_hook_stay_clean(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
+            root = Path(tmp) / "repo"
+            root.mkdir()
             write(root / "build.gradle", "plugins { id 'java' }\n")
-            report_path = root / "report.json"
+            report_path = Path(tmp) / "report.json"
             report_path.write_text(
                 __import__("json").dumps(dependency_report()),
                 encoding="utf-8",
             )
-            result_path = root / "edit.json"
+            result_path = Path(tmp) / "edit.json"
             self._hook(
                 root,
                 "\n".join(
@@ -720,6 +746,16 @@ class CallerHookTest(unittest.TestCase):
                     ]
                 ),
             )
+            subprocess.run(["git", "init"], cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "config", "user.name", "test"], cwd=root, check=True, capture_output=True)
+            subprocess.run(
+                ["git", "config", "user.email", "test@example.com"],
+                cwd=root,
+                check=True,
+                capture_output=True,
+            )
+            subprocess.run(["git", "add", "."], cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "commit", "-m", "seed"], cwd=root, check=True, capture_output=True)
             code = du.cmd_edit(
                 argparse.Namespace(
                     root=str(root),
@@ -733,6 +769,62 @@ class CallerHookTest(unittest.TestCase):
             self.assertEqual(result["outcome"], "clean")
             self.assertEqual(result["applied"], [])
             self.assertEqual(result["outdated_count"], 0)
+
+    def test_clean_report_fails_when_hook_changes_files_without_applied_rows(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo"
+            root.mkdir()
+            write(root / "build.gradle", "plugins { id 'java' }\n")
+            write(root / "versions.txt", "1.0.0\n")
+            report_path = Path(tmp) / "report.json"
+            report_path.write_text(
+                __import__("json").dumps(dependency_report()),
+                encoding="utf-8",
+            )
+            result_path = Path(tmp) / "edit.json"
+            self._hook(
+                root,
+                "\n".join(
+                    [
+                        "#!/usr/bin/env python3",
+                        "import argparse, json",
+                        "from pathlib import Path",
+                        "parser = argparse.ArgumentParser()",
+                        "parser.add_argument('--root', required=True)",
+                        "parser.add_argument('--report', required=True)",
+                        "parser.add_argument('--generic-result', required=True)",
+                        "parser.add_argument('--out', required=True)",
+                        "args = parser.parse_args()",
+                        "root = Path(args.root)",
+                        "(root / 'versions.txt').write_text('1.0.1\\n', encoding='utf-8')",
+                        "Path(args.out).write_text(json.dumps({",
+                        "  'applied': [],",
+                        "  'not_applied': [],",
+                        "  'allowed_paths': ['versions.txt'],",
+                        "}) + '\\n', encoding='utf-8')",
+                        "",
+                    ]
+                ),
+            )
+            subprocess.run(["git", "init"], cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "config", "user.name", "test"], cwd=root, check=True, capture_output=True)
+            subprocess.run(
+                ["git", "config", "user.email", "test@example.com"],
+                cwd=root,
+                check=True,
+                capture_output=True,
+            )
+            subprocess.run(["git", "add", "."], cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "commit", "-m", "seed"], cwd=root, check=True, capture_output=True)
+            code = du.cmd_edit(
+                argparse.Namespace(
+                    root=str(root),
+                    report=str(report_path),
+                    repository="example/example",
+                    result=str(result_path),
+                )
+            )
+            self.assertEqual(code, 1)
 
 
 class PlanTest(unittest.TestCase):

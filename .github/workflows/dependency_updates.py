@@ -1051,6 +1051,10 @@ def validate_hook_output(payload: dict, generic: dict, report: dict) -> dict:
         raise RuntimeError("caller hook output is not an object")
     leftovers = {_row_key(row): row for row in generic.get("not_applied") or []}
     applied_keys = {_row_key(row) for row in generic.get("applied") or []}
+    report_coordinates = {
+        (_text(row.get("group")), _text(row.get("name")))
+        for row in (report.get("outdated") or {}).get("dependencies") or []
+    }
     applied = []
     seen = set()
     for row in payload.get("applied") or []:
@@ -1067,6 +1071,8 @@ def validate_hook_output(payload: dict, generic: dict, report: dict) -> dict:
             if not expected or chosen_version != expected:
                 raise RuntimeError("caller hook chosen version does not match the report")
         else:
+            if (key[0], key[1]) in report_coordinates:
+                raise RuntimeError("caller hook extra applied row names a coordinate the report already listed")
             if not key[0] or not key[1] or not key[2] or not chosen_version:
                 raise RuntimeError("caller hook extra applied row is incomplete")
             if chosen_version == key[2]:
@@ -1236,6 +1242,14 @@ def cmd_edit(args: argparse.Namespace) -> int:
         for row in result.applied:
             if row not in generic_applied:
                 print(f"applied `{row['group']}:{row['name']}` `{row['current']}` → `{row['chosen']}`")
+        if result.outcome == "clean":
+            status = _run(["git", "status", "--porcelain"], root)
+            if status.returncode != 0:
+                print("::error::git status rejected")
+                return 1
+            if parse_porcelain(status.stdout):
+                print("::error::caller hook changed files on a clean report")
+                return 1
     if result.applied or result.gradle_to:
         add_changelog_bullet(root)
     Path(args.result).write_text(json.dumps(result.as_json(), indent=2) + "\n", encoding="utf-8")
