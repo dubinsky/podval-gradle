@@ -77,7 +77,8 @@ That holds on the desktop, in the cloud, and on GitHub.
 Do not dispatch another repository's workflow.
 Follow that library's AGENTS.md for which checked-out consumers to run.
 A design, a plan, a compaction summary, or workspace memory does not replace that file.
-Run the gate it names, and run the consumers it names.
+That file names the gate and the consumers.
+`grok/rules/pull-request.md` says when the full CI-covered gate runs.
 A push does not run that walk.
 
 ### Semantic change of an existing API
