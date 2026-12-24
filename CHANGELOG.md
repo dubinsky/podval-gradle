@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+- The weekly dependency-updates hook runs when the Gradle report is clean.
+  A caller hook may apply a leftover row, and it may also apply a version the Gradle report does not list.
 - `composite-checkout` accepts `fetch-depth` for the primary checkouts. The default stays `1`.
   Dependency checkouts stay at `1`.
 - README uses a live Maven Central badge and `<version>` in plugin snippets.

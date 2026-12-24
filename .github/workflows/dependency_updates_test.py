@@ -612,6 +612,128 @@ class CallerHookTest(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             du.validate_hook_output({"allowed_paths": ["../secret"]}, generic, report)
 
+    def test_hook_can_apply_a_version_the_report_does_not_list(self):
+        generic = {"applied": [], "not_applied": []}
+        report = dependency_report()
+        merged = du.validate_hook_output(
+            {
+                "applied": [
+                    {
+                        "group": "org.example",
+                        "name": "tool",
+                        "current": "1.0.0",
+                        "chosen": "1.0.1",
+                    }
+                ],
+                "allowed_paths": ["versions.txt"],
+            },
+            generic,
+            report,
+        )
+        self.assertEqual(merged["applied"][0]["chosen"], "1.0.1")
+        self.assertEqual(merged["extra_applied"][0]["name"], "tool")
+        self.assertEqual(merged["not_applied"], [])
+
+    def test_clean_report_still_runs_the_hook(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write(root / "build.gradle", "plugins { id 'java' }\n")
+            write(root / "CHANGELOG.md", "## [Unreleased]\n")
+            write(root / "versions.txt", "1.0.0\n")
+            report_path = root / "report.json"
+            report_path.write_text(
+                __import__("json").dumps(dependency_report()),
+                encoding="utf-8",
+            )
+            result_path = root / "edit.json"
+            self._hook(
+                root,
+                "\n".join(
+                    [
+                        "#!/usr/bin/env python3",
+                        "import argparse, json",
+                        "from pathlib import Path",
+                        "parser = argparse.ArgumentParser()",
+                        "parser.add_argument('--root', required=True)",
+                        "parser.add_argument('--report', required=True)",
+                        "parser.add_argument('--generic-result', required=True)",
+                        "parser.add_argument('--out', required=True)",
+                        "args = parser.parse_args()",
+                        "root = Path(args.root)",
+                        "generic = json.loads(Path(args.generic_result).read_text(encoding='utf-8'))",
+                        "assert generic['outcome'] == 'clean'",
+                        "(root / 'versions.txt').write_text('1.0.1\\n', encoding='utf-8')",
+                        "Path(args.out).write_text(json.dumps({",
+                        "  'applied': [{'group': 'org.example', 'name': 'tool', 'current': '1.0.0', 'chosen': '1.0.1'}],",
+                        "  'not_applied': [],",
+                        "  'allowed_paths': ['versions.txt'],",
+                        "}) + '\\n', encoding='utf-8')",
+                        "",
+                    ]
+                ),
+            )
+            code = du.cmd_edit(
+                argparse.Namespace(
+                    root=str(root),
+                    report=str(report_path),
+                    repository="example/example",
+                    result=str(result_path),
+                )
+            )
+            self.assertEqual(code, 0)
+            result = json.loads(result_path.read_text(encoding="utf-8"))
+            self.assertEqual(result["outcome"], "changes")
+            self.assertEqual(result["outdated_count"], 1)
+            self.assertEqual(result["applied"][0]["name"], "tool")
+            self.assertEqual(result["allowed_paths"], ["versions.txt"])
+            self.assertIn(du.SUBJECT, (root / "CHANGELOG.md").read_text(encoding="utf-8"))
+
+    def test_clean_report_and_idle_hook_stay_clean(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write(root / "build.gradle", "plugins { id 'java' }\n")
+            report_path = root / "report.json"
+            report_path.write_text(
+                __import__("json").dumps(dependency_report()),
+                encoding="utf-8",
+            )
+            result_path = root / "edit.json"
+            self._hook(
+                root,
+                "\n".join(
+                    [
+                        "#!/usr/bin/env python3",
+                        "import argparse, json",
+                        "from pathlib import Path",
+                        "parser = argparse.ArgumentParser()",
+                        "parser.add_argument('--root', required=True)",
+                        "parser.add_argument('--report', required=True)",
+                        "parser.add_argument('--generic-result', required=True)",
+                        "parser.add_argument('--out', required=True)",
+                        "args = parser.parse_args()",
+                        "Path(args.out).write_text(json.dumps({",
+                        "  'applied': [],",
+                        "  'not_applied': [],",
+                        "  'allowed_paths': [],",
+                        "}) + '\\n', encoding='utf-8')",
+                        "",
+                    ]
+                ),
+            )
+            code = du.cmd_edit(
+                argparse.Namespace(
+                    root=str(root),
+                    report=str(report_path),
+                    repository="example/example",
+                    result=str(result_path),
+                )
+            )
+            self.assertEqual(code, 0)
+            result = json.loads(result_path.read_text(encoding="utf-8"))
+            self.assertEqual(result["outcome"], "clean")
+            self.assertEqual(result["applied"], [])
+            self.assertEqual(result["outdated_count"], 0)
+
 
 class PlanTest(unittest.TestCase):
     def test_allowlist_empty_opens_no_pull_request_and_keeps_issue(self):

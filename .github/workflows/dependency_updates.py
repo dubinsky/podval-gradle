@@ -1060,11 +1060,17 @@ def validate_hook_output(payload: dict, generic: dict, report: dict) -> dict:
         chosen_version = _text(row.get("chosen"))
         if key in seen:
             raise RuntimeError("caller hook repeated an applied row")
-        if key in applied_keys or key not in leftovers:
-            raise RuntimeError("caller hook applied a row the generic editor did not leave")
-        expected = _chosen_for(report, key[0], key[1], key[2])
-        if not expected or chosen_version != expected:
-            raise RuntimeError("caller hook chosen version does not match the report")
+        if key in applied_keys:
+            raise RuntimeError("caller hook applied a row the generic editor already applied")
+        if key in leftovers:
+            expected = _chosen_for(report, key[0], key[1], key[2])
+            if not expected or chosen_version != expected:
+                raise RuntimeError("caller hook chosen version does not match the report")
+        else:
+            if not key[0] or not key[1] or not key[2] or not chosen_version:
+                raise RuntimeError("caller hook extra applied row is incomplete")
+            if chosen_version == key[2]:
+                raise RuntimeError("caller hook extra applied row does not change the version")
         seen.add(key)
         applied.append(
             {
@@ -1077,6 +1083,7 @@ def validate_hook_output(payload: dict, generic: dict, report: dict) -> dict:
     remaining = dict(leftovers)
     for key in seen:
         remaining.pop(key, None)
+    extra_applied = [row for row in applied if _row_key(row) not in leftovers]
     not_applied = []
     noted = set()
     for row in payload.get("not_applied") or []:
@@ -1115,6 +1122,7 @@ def validate_hook_output(payload: dict, generic: dict, report: dict) -> dict:
         "not_applied": not_applied,
         "allowed_paths": allowed,
         "pr_notes": notes,
+        "extra_applied": extra_applied,
     }
 
 
@@ -1128,10 +1136,14 @@ def merge_hook_result(generic: EditResult, hook: dict, report: dict) -> EditResu
     applied.sort(key=lambda row: rank.get(_row_key(row), len(rank)))
     not_applied = merged["not_applied"]
     not_applied.sort(key=lambda row: rank.get(_row_key(row), len(rank)))
-    outcome = "changes" if applied or generic.gradle_to else "none-applied"
+    extra_count = len(merged.get("extra_applied") or [])
+    if generic.outcome == "clean" and not applied and not generic.gradle_to:
+        outcome = "clean"
+    else:
+        outcome = "changes" if applied or generic.gradle_to else "none-applied"
     return EditResult(
         outcome=outcome,
-        outdated_count=generic.outdated_count,
+        outdated_count=generic.outdated_count + extra_count,
         pin_version=generic.pin_version,
         gradle_update=generic.gradle_update,
         gradle_failure=generic.gradle_failure,
@@ -1210,7 +1222,7 @@ def cmd_edit(args: argparse.Namespace) -> int:
                 encoding="utf-8",
             )
     result = apply_edits(root, report, args.repository)
-    if result.outcome != "clean" and (root / HOOK_PATH).is_file():
+    if (root / HOOK_PATH).is_file():
         generic_applied = list(result.applied)
         generic_path = Path(args.result)
         generic_path.write_text(json.dumps(result.as_json(), indent=2) + "\n", encoding="utf-8")
