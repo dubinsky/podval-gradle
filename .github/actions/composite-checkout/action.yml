@@ -24,6 +24,12 @@ inputs:
     description: Passed to actions/checkout. Not used for ls-remote.
     required: false
     default: ${{ github.token }}
+  fetch-depth:
+    description: >
+      Git history depth for the primary repository, including the scratch checkout.
+      Dependency checkouts stay at 1. 0 is full history.
+    required: false
+    default: 1
 
 outputs:
   working-directory:
@@ -62,7 +68,7 @@ runs:
         repository: ${{ steps.preflight.outputs.primary-repository }}
         ref: ${{ steps.preflight.outputs.primary-sha }}
         path: .podval-scratch
-        fetch-depth: 1
+        fetch-depth: ${{ inputs.fetch-depth }}
         submodules: false
         persist-credentials: false
         token: ${{ inputs.token }}
@@ -86,7 +92,7 @@ runs:
         repository: ${{ steps.preflight.outputs.primary-repository }}
         ref: ${{ steps.preflight.outputs.primary-sha }}
         path: ${{ steps.manifest.outputs.self }}
-        fetch-depth: 1
+        fetch-depth: ${{ inputs.fetch-depth }}
         submodules: false
         persist-credentials: false
         token: ${{ inputs.token }}

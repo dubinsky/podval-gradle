@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+- `composite-checkout` accepts `fetch-depth` for the primary checkouts. The default stays `1`.
+  Dependency checkouts stay at `1`.
 - README uses a live Maven Central badge and `<version>` in plugin snippets.
   `check` no longer runs `checkReadmeVersion`.
 
