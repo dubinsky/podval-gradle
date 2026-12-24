@@ -67,10 +67,9 @@ Do not merge, rebase, or reset it.
 Landing a consumer that calls an API present only on the dependency's master is allowed.
 GitHub CI of that consumer compiles the source graph.
 Publishing that consumer still waits on the pins-only release gate.
-Pushing waits until the person asks.
-When the person says the feature is done, the repositories to push are the ones the feature changed.
+The repositories to push are the ones the feature changed.
 A dependency that was only compiled against does not need a commit, and does not need a pin bump, before that push.
-Do not push by yourself.
+`grok/rules/pull-request.md` says when to push each branch and open its draft pull request.
 
 A library commit does not start a consumer's build.
 That holds on the desktop, in the cloud, and on GitHub.
