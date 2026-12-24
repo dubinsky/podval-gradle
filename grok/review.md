@@ -8,7 +8,6 @@ The person does not paste a review paragraph, and the prompt does not include "a
 Decide from the rules already injected into this conversation.
 If those injected rules already contain the desktop finish rule, do not open a pull request and do not restate that
 rule.
-Otherwise open a pull request and do not push `master`.
 The desktop finish rule is `finished-on-master.md`.
 The desktop TUI and the desktop GUI inject it from yadm, so it is present there even though the GUI also loads the
 paste.
@@ -22,8 +21,6 @@ A cloud session must not go look for the file.
 ## Finish rule absent
 
 This is a Cloud Agent or Grok Web.
-Open a pull request.
-Do not push `master`.
 
 ### Semantic library change
 
@@ -45,7 +42,7 @@ consumers adopted the replacement API.
 Before `/review`, a leftover noted as "still…" in a pull request is finished, or opened as an issue.
 It is not left only in the pull request body.
 
-Before opening the pull request, run `/review` so a separate review agent reads the diff.
+Run `/review` so a separate review agent reads the diff.
 When `/review` reports bugs, fix those bugs and run `/review` again.
 Repeat until a `/review` reports no bugs or four `/review` runs are done.
 Do not run `/review` a fifth time.
@@ -54,12 +51,10 @@ A nit, a style note, or a residual risk is not a bug.
 List it in the pull request body.
 Leave it unfixed.
 Do not run another `/review` because of one.
-When a `/review` reports no bugs, open the pull request.
-When four `/review` runs are done and bugs are still open, open the pull request anyway.
-State at the top of its body that open bugs remain, and list them.
+When four `/review` runs are done and bugs are still open, state at the top of the pull request body that open bugs
+remain, and list them.
 After the pull request is open, watch it with `/subscribe` and address later review comments and CI on that same agent.
 Opening the pull request does not subscribe by itself.
-Do not push `master`.
 
 ## Finish rule present
 

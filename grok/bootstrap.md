@@ -32,6 +32,7 @@ Do not scan the directory.
 8. `grok/rules/composite-builds.md`
 9. `grok/rules/filesystem.md`
 10. `grok/rules/codebase-review.md`
+11. `grok/rules/pull-request.md`
 
 `grok/rules/` is not auto-loaded by being that directory.
 

@@ -29,6 +29,10 @@ It reports the pull request ready only after that cleanup and that re-verificati
 It merges the pull request only after that same cleanup and re-verification.
 A leftover noted as "still…" that is this held-back cleanup is finished in the pull request.
 
+The Bot reports a pull request ready only after it is marked ready for review, CI is green, and any required
+verification has passed.
+The Bot does not treat a draft as ready.
+
 When the Bot sees any other leftover noted as "still…" in an implementation or follow-up pull request, it opens an
 issue in that repository.
 If an issue is the wrong place, it reports the leftover to the person.
