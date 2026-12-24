@@ -597,7 +597,9 @@ Edit the list in the build script.
 this project's `JavaExec` tasks (except `run`) and `Test` tasks, and merges them into `applicationDefaultJvmArgs` so
 `run` and the start script see them.
 Calling it again does not duplicate an argument that is already present.
-The plugin does not call it.
+The same two strings are `ConventionsExtension.NATIVE_ACCESS` and `UNSAFE_ACCESS`.
+`ConventionsExtension.restrictedAccessJvmArgs()` returns that pair.
+The plugin does not call `allowJdkRestrictedAccess()`.
 
 When `scala` is applied, this plugin does not set `scala.zincVersion`.
 Gradle 9.9.4 conventions it to `1.12.0` (`ScalaBasePlugin.DEFAULT_ZINC_VERSION`).

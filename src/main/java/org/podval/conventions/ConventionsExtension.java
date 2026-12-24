@@ -16,8 +16,13 @@ import java.util.List;
 public abstract class ConventionsExtension {
   public static final String NAME = "podval";
 
-  static final String NATIVE_ACCESS = "--enable-native-access=ALL-UNNAMED";
-  static final String UNSAFE_ACCESS = "--sun-misc-unsafe-memory-access=allow";
+  public static final String NATIVE_ACCESS = "--enable-native-access=ALL-UNNAMED";
+  public static final String UNSAFE_ACCESS = "--sun-misc-unsafe-memory-access=allow";
+
+  /** JVM args that {@link #allowJdkRestrictedAccess()} adds. The returned list is a copy. */
+  public static List<String> restrictedAccessJvmArgs() {
+    return List.of(NATIVE_ACCESS, UNSAFE_ACCESS);
+  }
 
   private final List<String> scalaCompilerParameters = new ScalaCompilerParameters(List.of(
     "-new-syntax",
