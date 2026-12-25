@@ -241,7 +241,8 @@ Pushing the tag still works, because that needs `contents: write`.
 
 Each token is a fine-grained personal access token.
 Its name in GitHub and the name of the secret that holds it are the same string.
-The name is `PODVAL_GRADLE_<WHAT>_TOKEN`, where `<WHAT>` is the permission the token exists for.
+The name is `PODVAL_GRADLE_<WHAT>_TOKEN`, where `<WHAT>` is what the token is for.
+A token that has one copy per resource owner adds `_<OWNER>` after `TOKEN`.
 
 [cols="2,3,3,3"]
 |===
@@ -368,7 +369,7 @@ Public logs are world-readable.
 The dispatch token in <<cloud-agent-secrets>> is an environment variable of the whole agent VM.
 Every command there can read it, including Gradle builds of pull-request code.
 *Actions: Read and write* lets a holder dispatch, cancel, and re-run workflows on the repositories it covers.
-It does not publish: a `publish` job still waits for approval, and the environment allows the default branch only.
+It does not publish: a `publish` job still waits for approval.
 Scope it to the repositories you release, and set an expiry.
 The `publish` environment allows the default branch only.
 Approval hands the secrets to the job in the commit that was approved, and that job can print them.
