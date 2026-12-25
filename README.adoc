@@ -382,6 +382,15 @@ The caller passes secret `issues-token`, typically `PODVAL_GRADLE_ISSUES_TOKEN`.
 That token needs Issues read and write on `dubinsky/podval-gradle`.
 The workflow reads the caller run with the caller `GITHUB_TOKEN`, which needs `actions: read`.
 
+`PODVAL_GRADLE_ISSUES_TOKEN` is a fine-grained personal access token.
+Its resource owner is the owner of the repository that hosts the reusable workflows, its repository access is that one
+repository, and its only permission is *Issues: Read and write* (*Metadata: Read-only* is automatic).
+Create it at https://github.com/settings/personal-access-tokens.
+Store it as a repository secret named `PODVAL_GRADLE_ISSUES_TOKEN` in each caller repository, under
+Settings -> Secrets and variables -> Actions.
+The caller passes it as `issues-token`, as in the caller skeleton below.
+`Grok.adoc`, section "Cloud agent secrets", has the step-by-step setup and the separate release dispatch token.
+
 Required inputs are `marker` and `build-result`.
 `marker` is `podval-infra`, `opentorah-infra`, or `cognomath-infra`.
 Those three names plus `public` are the markers the close rule waits for.

@@ -256,6 +256,22 @@ A Portal caller takes `tag`.
 A 403 from `workflow_dispatch` is a failed release.
 Do not hand the release back as commands for a person to run.
 
+The default Cloud Agent GitHub credential can lack `actions: write`, which `workflow_dispatch` needs.
+The person can provide a dispatch token as a runtime secret.
+Its name is `PODVAL_GRADLE_DISPATCH_TOKEN_<OWNER>`.
+`<OWNER>` is the owner in this checkout's `origin` URL (`github.com/<owner>/<repo>`), upper-cased, with each character
+that is not a letter or a digit replaced by `_`.
+The `origin` URL can carry credentials.
+Take the owner from the path and do not print the URL.
+When that variable is set and non-empty, put `GH_TOKEN="$PODVAL_GRADLE_DISPATCH_TOKEN_<OWNER>"` in front of each
+`gh workflow run` below, on that command only.
+Do not `export` it, do not use it for `git push` or for any other command, and do not print it, echo it, or write it to
+a file.
+When the variable is not set, run the commands as written.
+After a 403, report whether the variable was set, never its value.
+Say that the repository's Actions permission is missing, either on the Cloud Agent GitHub App or on the dispatch token.
+`Grok.adoc`, section "Cloud agent secrets", is the person's setup.
+
 ```
 gh workflow run publish.yaml --ref master -f tag=vx.y.z -f action=upload
 gh workflow run publish.yaml --ref master -f tag=vx.y.z
@@ -282,6 +298,7 @@ GET `/repos/{owner}/{repo}/actions/runs/{run_id}/jobs`, then read that Publish j
 The deployment id is the UUID in `Nmcp: deployment bundle '<id>' uploaded.`
 Stop if that line is missing or not unique.
 Then dispatch `publish.yaml` on `master` with `tag`, `action` `publish`, and that `deployment_id`.
+That command takes the same dispatch-token prefix.
 
 ```
 gh workflow run publish.yaml --ref master -f tag=vx.y.z -f action=publish -f deployment_id=<id>
