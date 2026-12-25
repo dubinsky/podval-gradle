@@ -220,15 +220,156 @@ A Plugin Portal publish also exports `GRADLE_PUBLISH_KEY` and `GRADLE_PUBLISH_SE
 The secret files sit beside the repositories, not inside them.
 direnv is allowed once.
 A cloud release does not read `.envrc`.
+A cloud release's dispatch token is in <<cloud-agent-secrets>>.
 The GitHub environment `publish` holds those same names.
 It is a different store from the desktop files.
 This manual does not list filenames or a signing key id.
 The group `.envrc` names the files.
 Those files are outside the repositories selected for the closure.
 
+[#cloud-agent-secrets]
+== Cloud agent secrets
+
+A cloud release dispatches `publish.yaml` with `gh workflow run`.
+GitHub requires `actions: write` for `POST /repos/{owner}/{repo}/actions/workflows/{workflow_id}/dispatches`.
+`gh` in a Cloud Agent VM authenticates with a GitHub App installation token.
+That token can lack `actions: write`, and the dispatch then fails with `HTTP 403: Resource not accessible by
+integration`.
+Pushing the tag still works, because that needs `contents: write`.
+
+=== Tokens and where each one lives
+
+Each token is a fine-grained personal access token.
+Its name in GitHub and the name of the secret that holds it are the same string.
+The name is `PODVAL_GRADLE_<WHAT>_TOKEN`, where `<WHAT>` is the permission the token exists for.
+
+[cols="2,3,3,3"]
+|===
+|Token |Purpose |Permissions and scope |Where it is configured
+
+|`PODVAL_GRADLE_ISSUES_TOKEN`
+|Lets the reusable composite drift reporter write the "Composite build drift" issue in the repository that hosts the
+reusable workflows.
+It is a GitHub Actions secret that a calling workflow reads.
+|Repository permission *Issues: Read and write*, on that one repository.
+*Metadata: Read-only* is added automatically.
+Nothing else.
+|A GitHub Actions secret of each repository whose workflow calls `composite-integration-report.yml`, under
+Settings -> Secrets and variables -> Actions -> Repository secrets.
+The caller passes the secret `PODVAL_GRADLE_ISSUES_TOKEN` as its `issues-token` secret.
+Issue writes never use the caller's `GITHUB_TOKEN`.
+
+|`PODVAL_GRADLE_DISPATCH_TOKEN_<OWNER>`
+|Lets a Cloud Agent dispatch `publish.yaml` during a release.
+|Repository permission *Actions: Read and write*, on each repository of `<OWNER>` that has a `publish.yaml`.
+*Metadata: Read-only* is added automatically.
+Nothing else.
+|A Cloud Agents runtime secret, not a GitHub secret.
+|===
+
+A fine-grained token has exactly one resource owner, which is one user or one organization.
+The dispatch token therefore has one copy per owner of the repositories you release.
+`<OWNER>` is that owner's login, upper-cased, with each character that is not a letter or a digit replaced by `_`.
+The owner `my-org` is `MY_ORG`, so the secret is `PODVAL_GRADLE_DISPATCH_TOKEN_MY_ORG`.
+The release skill picks the variable by the owner in the `origin` URL of the checkout it releases.
+
+The two tokens stay separate.
+The issues token is one repository's Issues permission, used by GitHub workflows.
+The dispatch token is many repositories' Actions permission, used inside agent VMs.
+One token for both would put Issues write into every agent VM and Actions write into every workflow that receives the
+issues token.
+Each token also expires and rotates on its own.
+
+=== Check the Cloud Agent GitHub App first
+
+The GitHub App that Cloud Agents use can declare `actions: write` and still not hold it.
+An installation holds a new permission only after its owner accepts the update.
+
+. Open https://github.com/settings/installations, choose *Configure* next to the Cloud Agents app, and accept any
+  pending permission request.
+. Do the same for each organization that owns a repository you release: the organization's Settings -> GitHub Apps.
+  An organization owner does this.
+. Start a new agent VM and run the probe below with the VM's own `gh`.
+  A result of 404 means the permission is present, and no token is needed.
+  A result of 403 means the VM token still lacks it, so create the token below.
+
+The probe dispatches a workflow file that does not exist, so it starts nothing.
+It fails with 403 when the credential lacks `actions: write`, and with 404 when it has it.
+
+----
+gh api -i -X POST repos/<owner>/<repo>/actions/workflows/no-such-workflow-probe.yaml/dispatches -f ref=master
+----
+
+=== Create the dispatch token
+
+Do this once for each owner.
+
+. Open https://github.com/settings/personal-access-tokens.
+  It is under https://github.com/settings/credentials, in Settings -> Developer settings -> Personal access tokens
+  -> Fine-grained tokens.
+. Choose *Generate new token*.
+. *Token name*: `PODVAL_GRADLE_DISPATCH_TOKEN_<OWNER>`, with `<OWNER>` as above.
+. *Resource owner*: the user or organization that owns the repositories.
+  An organization can require an owner to approve the token.
+  The owner approves it under the organization's Settings -> Personal access tokens -> Pending requests.
+. *Expiration*: a custom date, at most one year out.
+  Put the date in your calendar.
+  Rotating is repeating these steps and replacing the secret value.
+. *Repository access*: *Only select repositories*.
+  Select every repository of that owner that has `.github/workflows/publish.yaml`.
+. *Permissions* -> *Repository permissions*: *Actions*: *Read and write*.
+  Leave every other permission at *No access*.
+  *Metadata*: *Read-only* appears by itself.
+. Choose *Generate token* and copy the value.
+  GitHub shows it once.
+
+=== Add the runtime secret
+
+. Open https://grok.com/dashboard/cloud-agents/secrets.
+. *My Secrets* applies to every Cloud Agent of your account.
+  A *Secrets* tab of one environment applies to that environment only.
+  Prefer the environment that runs releases, which is `closure`, so other agents do not receive the token.
+. Add a secret as a *Runtime Secret*, so it is an environment variable in the running VM.
+. *Name*: exactly the token name, `PODVAL_GRADLE_DISPATCH_TOKEN_<OWNER>`.
+  *Value*: the token.
+. A secret reaches VMs that start after you save it.
+  Start a new agent to use it.
+. Check it in that agent.
+  The first command prints only whether the variable is set.
+  The second must report 404, not 403.
+
+----
+[ -n "$PODVAL_GRADLE_DISPATCH_TOKEN_<OWNER>" ] && echo set
+GH_TOKEN="$PODVAL_GRADLE_DISPATCH_TOKEN_<OWNER>" gh api -i -X POST repos/<owner>/<repo>/actions/workflows/no-such-workflow-probe.yaml/dispatches -f ref=master
+----
+
+Do not paste a token into a chat, an issue, or a file.
+
+=== What the release does with it
+
+When the variable for the owner of the checkout is set, the release skill puts `GH_TOKEN` in front of each
+`gh workflow run` on that command only.
+`git push` stays on the default agent credentials, and the status reads of the run stay unauthenticated.
+When the variable is not set, the release dispatches with the default credential and a 403 is a failed release.
+
+=== The issues token
+
+Create `PODVAL_GRADLE_ISSUES_TOKEN` the same way, with these differences.
+*Resource owner*: the owner of the repository that hosts the reusable workflows.
+*Repository access*: *Only select repositories*, that one repository.
+*Permissions*: *Issues*: *Read and write*.
+Then add it as a repository secret in each caller repository:
+Settings -> Secrets and variables -> Actions -> *New repository secret*, *Name* `PODVAL_GRADLE_ISSUES_TOKEN`.
+The README section "Composite drift reporter" shows the caller that passes it.
+
 == Publish threat model
 
 Public logs are world-readable.
+The dispatch token in <<cloud-agent-secrets>> is an environment variable of the whole agent VM.
+Every command there can read it, including Gradle builds of pull-request code.
+*Actions: Read and write* lets a holder dispatch, cancel, and re-run workflows on the repositories it covers.
+It does not publish: a `publish` job still waits for approval, and the environment allows the default branch only.
+Scope it to the repositories you release, and set an expiry.
 The `publish` environment allows the default branch only.
 Approval hands the secrets to the job in the commit that was approved, and that job can print them.
 `prevent_self_review` is off because the only account that can approve is the account that starts the agent.
