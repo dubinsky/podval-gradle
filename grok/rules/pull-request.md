@@ -23,4 +23,13 @@ failing or running.
 Run `/review`.
 Mark the pull request ready for review once CI is green and any required verification that CI does not run has passed.
 
+When the pull request resolves a GitHub issue, put a GitHub closing keyword and that issue on its own line in the pull
+request body.
+Use `Fixes #123` or `Closes #123` for an issue in the same repository.
+Use `Fixes owner/repo#123` for an issue in another repository.
+Repeat the keyword for every issue the pull request resolves.
+GitHub auto-closes a linked issue when that pull request merges into the default branch.
+A comma-separated list such as `Closes #1, #2` leaves every issue after the first open.
+A bare `#123` bullet does not auto-close the issue.
+
 Do not push `master`.
