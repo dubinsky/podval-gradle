@@ -9,7 +9,9 @@ import subprocess
 import sys
 import time
 import xml.etree.ElementTree as ET
+from functools import partial
 from pathlib import Path
+from urllib.parse import urlsplit
 
 # 120 GETs, then stop. 119 sleeps of 60s is 119 minutes. Publish and portal jobs
 # time out at 180 so the Gradle publish and POM generation still fit.
@@ -22,17 +24,25 @@ HOSTS = {
     "portal": "https://plugins.gradle.org/m2",
 }
 
-# Plugin Portal returns 303 for a missing POM, not 404. Central returns 404.
-# Any non-200, including every 3xx, waits. A redirect is not success.
+# The Plugin Portal serves a marker POM itself (200) but redirects (303) the main artifact POM to
+# plugins-artifacts.gradle.org. For a POM it does not have, it redirects to Central instead, and that
+# answers 200 when Central has the POM. So a redirect is followed, and a 200 counts only when the final
+# URL is on a host of ALLOWED_HOSTS. Central returns 404 for a missing POM.
+ALLOWED_HOSTS = {
+    "publish": {"repo1.maven.org"},
+    "portal": {"plugins.gradle.org", "plugins-artifacts.gradle.org"},
+}
+
 CURL_FLAGS = [
     "--silent",
     "--show-error",
     "--output",
     "/dev/null",
     "--write-out",
-    "%{http_code}",
+    "%{http_code} %{url_effective}",
+    "--location",
     "--max-redirs",
-    "0",
+    "2",
 ]
 
 FORBIDDEN_TASKS = {
@@ -95,12 +105,25 @@ def curl_command(url: str) -> list[str]:
     return ["curl", *CURL_FLAGS, url]
 
 
-def curl_status(url: str) -> str:
+def classify(action: str, output: str) -> str:
+    parts = output.strip().split(None, 1)
+    if not parts:
+        return "000"
+    code = parts[0]
+    if code != "200":
+        return code
+    host = urlsplit(parts[1]).hostname if len(parts) > 1 else None
+    if host in ALLOWED_HOSTS[action]:
+        return "200"
+    return f"200@{host or 'unknown'}"
+
+
+def curl_status(action: str, url: str) -> str:
     try:
         result = subprocess.run(curl_command(url), check=False, capture_output=True, text=True)
     except OSError:
         return "000"
-    return (result.stdout or "").strip() or "000"
+    return classify(action, result.stdout or "")
 
 
 def _under_publications(path: Path, root: Path) -> bool:
@@ -229,7 +252,7 @@ def run(root: Path, action: str, tag: str) -> None:
     if action not in HOSTS:
         raise PollFailure(f"action {action} does not poll")
     generate_poms(root)
-    poll_publications(root, action, tag, curl_status, time.sleep)
+    poll_publications(root, action, tag, partial(curl_status, action), time.sleep)
 
 
 def main(argv: list[str] | None = None) -> int:

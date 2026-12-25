@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+- `publish_poll.py` follows up to two redirects and counts a `200` only from the expected host.
+  Plugin Portal main-artifact POMs, which redirect to `plugins-artifacts.gradle.org`, no longer poll for two hours.
+  A Portal POM that redirects to Maven Central and answers `200` there is still not found on the Portal.
 - `ConventionsExtension.NATIVE_ACCESS`, `UNSAFE_ACCESS`, and `restrictedAccessJvmArgs()` are public.
   `allowJdkRestrictedAccess()` still adds those two flags.
 - The weekly dependency-updates hook runs when the Gradle report is clean.

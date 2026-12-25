@@ -1,6 +1,8 @@
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import publish_poll as poll
 
@@ -282,19 +284,84 @@ class TaskListTest(unittest.TestCase):
         with self.assertRaises(poll.PollFailure):
             poll.pom_gradle_args(["publisher:publish"])
 
-    def test_curl_does_not_follow_redirects(self):
+    def test_curl_follows_a_bounded_number_of_redirects(self):
         command = poll.curl_command(
             "https://plugins.gradle.org/m2/org/podval/tools/org.podval.tools.scala/2.5.0/"
             "org.podval.tools.scala-2.5.0.pom"
         )
         self.assertEqual(command[0], "curl")
-        self.assertNotIn("-L", command)
-        self.assertNotIn("--location", command)
-        self.assertEqual(command[command.index("--max-redirs") + 1], "0")
-        self.assertEqual(command[command.index("--write-out") + 1], "%{http_code}")
+        self.assertIn("--location", command)
+        self.assertEqual(command[command.index("--max-redirs") + 1], "2")
+        self.assertEqual(command[command.index("--write-out") + 1], "%{http_code} %{url_effective}")
         self.assertEqual(command[command.index("--output") + 1], "/dev/null")
         self.assertIn("--silent", command)
         self.assertIn("--show-error", command)
+
+
+PORTAL_MARKER = (
+    "https://plugins.gradle.org/m2/com/gradle/plugin-publish/com.gradle.plugin-publish.gradle.plugin/"
+    "1.3.1/com.gradle.plugin-publish.gradle.plugin-1.3.1.pom"
+)
+PORTAL_MAIN = (
+    "https://plugins-artifacts.gradle.org/com.gradle.publish/plugin-publish-plugin/1.3.1/"
+    "74c7b6436d4dafed9b41bcffdc73922bc1ae5b2d4b1a73ca9135cdc0ce61af05/plugin-publish-plugin-1.3.1.pom"
+)
+CENTRAL_FALLTHROUGH = (
+    "https://repo.maven.apache.org/maven2/org/podval/conventions/org.podval.conventions/"
+    "0.6.0/org.podval.conventions-0.6.0.pom"
+)
+CENTRAL = (
+    "https://repo1.maven.org/maven2/org/podval/conventions/org.podval.conventions/"
+    "0.6.0/org.podval.conventions-0.6.0.pom"
+)
+
+
+class ClassifyTest(unittest.TestCase):
+    def test_every_polled_host_is_allowed(self):
+        self.assertEqual(set(poll.ALLOWED_HOSTS), set(poll.HOSTS))
+        for action, base in poll.HOSTS.items():
+            self.assertIn(base.split("/")[2], poll.ALLOWED_HOSTS[action])
+
+    def test_portal_marker_served_directly(self):
+        self.assertEqual(poll.classify("portal", f"200 {PORTAL_MARKER}"), "200")
+
+    def test_portal_main_artifact_redirected_to_the_artifacts_host(self):
+        self.assertEqual(poll.classify("portal", f"200 {PORTAL_MAIN}"), "200")
+
+    def test_portal_missing_pom_ends_at_central_404(self):
+        self.assertEqual(poll.classify("portal", f"404 {CENTRAL_FALLTHROUGH}"), "404")
+
+    def test_portal_fallthrough_to_central_200_is_not_success(self):
+        # The Portal redirects a POM it lacks to Central, which has it.
+        self.assertEqual(
+            poll.classify("portal", f"200 {CENTRAL_FALLTHROUGH}"),
+            "200@repo.maven.apache.org",
+        )
+
+    def test_portal_redirect_left_unfollowed_keeps_the_3xx_code(self):
+        self.assertEqual(poll.classify("portal", f"303 {PORTAL_MARKER}"), "303")
+
+    def test_central_200_and_404(self):
+        self.assertEqual(poll.classify("publish", f"200 {CENTRAL}"), "200")
+        self.assertEqual(poll.classify("publish", f"404 {CENTRAL}"), "404")
+
+    def test_central_200_from_another_host_is_not_success(self):
+        self.assertEqual(poll.classify("publish", f"200 {PORTAL_MARKER}"), "200@plugins.gradle.org")
+
+    def test_empty_output_and_missing_url(self):
+        self.assertEqual(poll.classify("portal", ""), "000")
+        self.assertEqual(poll.classify("portal", "  \n"), "000")
+        self.assertEqual(poll.classify("portal", "200"), "200@unknown")
+
+    def test_curl_status_classifies_curl_output(self):
+        completed = subprocess.CompletedProcess([], 0, stdout=f"200 {PORTAL_MAIN}", stderr="")
+        with mock.patch.object(poll.subprocess, "run", return_value=completed) as run:
+            self.assertEqual(poll.curl_status("portal", PORTAL_MARKER), "200")
+        self.assertEqual(run.call_args.args[0], poll.curl_command(PORTAL_MARKER))
+
+    def test_curl_status_is_000_when_curl_cannot_run(self):
+        with mock.patch.object(poll.subprocess, "run", side_effect=OSError):
+            self.assertEqual(poll.curl_status("portal", PORTAL_MARKER), "000")
 
 
 class WorkflowTest(unittest.TestCase):
