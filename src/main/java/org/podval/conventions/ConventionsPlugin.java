@@ -184,10 +184,15 @@ public final class ConventionsPlugin implements Plugin<Project> {
     List<String> current = scalaCompile.getScalaCompileOptions().getAdditionalParameters();
     List<String> merged = new ArrayList<>();
     if (current != null) {
-      for (String flag : current) {
-        if (flag.startsWith("-release")
-          || flag.startsWith("-java-output-version")
-          || flag.startsWith("--release")) {
+      for (int i = 0; i < current.size(); i++) {
+        String flag = current.get(i);
+        if (ConventionsExtension.isExactJavaOutputFlag(flag)) {
+          if (i + 1 < current.size() && !current.get(i + 1).startsWith("-")) {
+            i++;
+          }
+          continue;
+        }
+        if (ConventionsExtension.isJavaOutputFlag(flag)) {
           continue;
         }
         merged.add(flag);
