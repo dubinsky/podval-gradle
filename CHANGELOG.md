@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+- `dependency_updates.py` unquotes renamed paths after splitting on ` -> `, rejects caller-hook file edits on
+  `none-applied` reports as well as `clean` reports, and updates `current.count` when restoring an up-to-date
+  settings plugin marker.
+- `ci.yml` strips trailing CR characters from `gradle-environment` lines.
+- `composite_drift_test.py` checks that `composite-integration.yml` pins `actions/checkout` to a 40-character SHA
+  instead of hard-coding the `v6.1.0` commit.
 - `publish_poll.py` follows up to two redirects and counts a `200` only from the expected host.
   Plugin Portal main-artifact POMs, which redirect to `plugins-artifacts.gradle.org`, no longer poll for two hours.
   A Portal POM that redirects to Maven Central and answers `200` there is still not found on the Portal.
