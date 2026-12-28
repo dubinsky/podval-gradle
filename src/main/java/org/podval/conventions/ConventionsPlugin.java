@@ -7,15 +7,19 @@ import org.gradle.api.file.FilePermissions;
 import org.gradle.api.file.FileTreeElement;
 import org.gradle.api.file.RelativePath;
 import org.gradle.api.file.SourceDirectorySet;
+import org.gradle.api.plugins.JavaApplication;
 import org.gradle.api.plugins.JavaPlugin;
 import org.gradle.api.plugins.JavaPluginExtension;
 import org.gradle.api.plugins.scala.ScalaPluginExtension;
 import org.gradle.api.specs.Spec;
+import org.gradle.api.tasks.JavaExec;
 import org.gradle.api.tasks.SourceSet;
 import org.gradle.api.tasks.compile.JavaCompile;
 import org.gradle.api.tasks.scala.ScalaCompile;
+import org.gradle.api.tasks.testing.Test;
 import org.gradle.api.tasks.util.PatternSet;
 import org.gradle.jvm.toolchain.JavaLanguageVersion;
+import org.gradle.process.JavaForkOptions;
 import java.io.File;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -55,6 +59,7 @@ public final class ConventionsPlugin implements Plugin<Project> {
       () -> compileJavaEnabledByConvention(project)
     ));
     podval.getFormatScala().convention(false);
+    podval.onAllowJdkRestrictedAccess(() -> configureJdkRestrictedAccess(project));
 
     project.getPluginManager().withPlugin("java", unused -> {
       JavaPluginExtension java = project.getExtensions().getByType(JavaPluginExtension.class);
@@ -92,6 +97,48 @@ public final class ConventionsPlugin implements Plugin<Project> {
     project.afterEvaluate(ignored -> project.getTasks().withType(ScalaCompile.class).configureEach(
       scalaCompile -> applyScalaFlags(scalaCompile, podval)
     ));
+  }
+
+  private static void configureJdkRestrictedAccess(Project project) {
+    project.getTasks().withType(JavaExec.class).configureEach(task -> {
+      // jvmArgs replaces run's convention from applicationDefaultJvmArgs.
+      if ("run".equals(task.getName())) {
+        return;
+      }
+      addRestrictedAccessArgs(task);
+    });
+    project.getTasks().withType(Test.class).configureEach(ConventionsPlugin::addRestrictedAccessArgs);
+    // After the build script assigns applicationDefaultJvmArgs. run and the start script read that list.
+    project.getPluginManager().withPlugin("application", unused ->
+      project.afterEvaluate(ignored -> mergeRestrictedAccessIntoApplicationDefaults(project))
+    );
+  }
+
+  private static void mergeRestrictedAccessIntoApplicationDefaults(Project project) {
+    JavaApplication application = project.getExtensions().getByType(JavaApplication.class);
+    List<String> merged = new ArrayList<>();
+    Iterable<String> current = application.getApplicationDefaultJvmArgs();
+    if (current != null) {
+      for (String arg : current) {
+        merged.add(arg);
+      }
+    }
+    for (String arg : ConventionsExtension.restrictedAccessJvmArgs()) {
+      if (!merged.contains(arg)) {
+        merged.add(arg);
+      }
+    }
+    application.setApplicationDefaultJvmArgs(merged);
+  }
+
+  private static void addRestrictedAccessArgs(JavaForkOptions fork) {
+    List<String> current = fork.getJvmArgs();
+    List<String> have = current == null ? List.of() : current;
+    for (String arg : ConventionsExtension.restrictedAccessJvmArgs()) {
+      if (!have.contains(arg)) {
+        fork.jvmArgs(arg);
+      }
+    }
   }
 
   private static boolean compileJavaEnabledByConvention(Project project) {

@@ -33,15 +33,14 @@ import java.util.Set;
  */
 public final class ConventionsPublishPlugin implements Plugin<Project> {
   public static final String PLUGIN_ID = "org.podval.conventions.publish";
-  public static final String EXTENSION_NAME = "podvalPublish";
+  public static final String EXTENSION_NAME = PublishExtension.NAME;
   public static final String LIBRARY_PUBLICATION = "library";
   public static final String JAVA_GRADLE_PLUGIN_ID = "java-gradle-plugin";
 
-  private boolean createdLibrary;
-
   @Override
   public void apply(Project project) {
-    PublishExtension extension = project.getExtensions().create(EXTENSION_NAME, PublishExtension.class);
+    boolean[] createdLibrary = { false };
+    PublishExtension extension = project.getExtensions().create(PublishExtension.NAME, PublishExtension.class);
     // Realized when the POM or the jar manifest is written, after base.archivesName is set.
     // The default archivesName is the project name.
     extension.getName().convention(project.provider(() -> {
@@ -78,7 +77,7 @@ public final class ConventionsPublishPlugin implements Plugin<Project> {
 
     project.getPluginManager().withPlugin(JAVA_GRADLE_PLUGIN_ID, unused -> {
       configureGradlePluginMetadata(project, gitHubRepository);
-      rejectLateGradlePlugin(project);
+      rejectLateGradlePlugin(createdLibrary[0]);
     });
 
     project.afterEvaluate(ignored -> {
@@ -89,7 +88,9 @@ public final class ConventionsPublishPlugin implements Plugin<Project> {
         project.getExtensions().getByType(JavaPluginExtension.class).withJavadocJar();
       }
       if (project.getPluginManager().hasPlugin("java")) {
-        maybeCreateLibraryPublication(project);
+        if (maybeCreateLibraryPublication(project)) {
+          createdLibrary[0] = true;
+        }
       }
     });
   }
@@ -239,25 +240,25 @@ public final class ConventionsPublishPlugin implements Plugin<Project> {
     );
   }
 
-  private void maybeCreateLibraryPublication(Project project) {
+  private static boolean maybeCreateLibraryPublication(Project project) {
     if (project.getPluginManager().hasPlugin(JAVA_GRADLE_PLUGIN_ID)) {
-      return;
+      return false;
     }
     PublishingExtension publishing = project.getExtensions().getByType(PublishingExtension.class);
     if (publishing.getPublications().findByName(LIBRARY_PUBLICATION) != null) {
-      return;
+      return false;
     }
     SoftwareComponent component = project.getComponents().findByName("java");
     if (component == null) {
-      return;
+      return false;
     }
     publishing.getPublications().create(LIBRARY_PUBLICATION, MavenPublication.class, publication ->
       publication.from(component)
     );
-    createdLibrary = true;
+    return true;
   }
 
-  private void rejectLateGradlePlugin(Project project) {
+  private static void rejectLateGradlePlugin(boolean createdLibrary) {
     if (createdLibrary) {
       throw new GradleException(
         "Apply java-gradle-plugin or com.gradle.plugin-publish before org.podval.conventions.publish"

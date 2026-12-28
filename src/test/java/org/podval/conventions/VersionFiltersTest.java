@@ -58,28 +58,13 @@ final class VersionFiltersTest {
 
   @Test
   void besomCorePatternKeepsTheStableLineOnly() {
-    assertTrue(ConventionsSettingsExtension.BESOM_CORE_VERSION.matcher("9.0.0-core.0.5").matches());
-    assertTrue(ConventionsSettingsExtension.BESOM_CORE_VERSION.matcher("6.20.0-core.0.5").matches());
-    assertFalse(ConventionsSettingsExtension.BESOM_CORE_VERSION.matcher("1.0.0-legacy").matches());
-    assertFalse(ConventionsSettingsExtension.BESOM_CORE_VERSION.matcher("0.017").matches());
-    assertFalse(ConventionsSettingsExtension.BESOM_CORE_VERSION.matcher("widget-core.1").matches());
-    assertFalse(
-      VersionFilters.reject(
-        "9.0.0-core.0.5",
-        version -> ConventionsSettingsExtension.BESOM_CORE_VERSION.matcher(version).matches()
-      )
-    );
-    assertTrue(
-      VersionFilters.reject(
-        "1.0.0-legacy",
-        version -> ConventionsSettingsExtension.BESOM_CORE_VERSION.matcher(version).matches()
-      )
-    );
-    assertTrue(
-      VersionFilters.reject(
-        "0.017",
-        version -> ConventionsSettingsExtension.BESOM_CORE_VERSION.matcher(version).matches()
-      )
-    );
+    assertTrue(VersionFilters.isBesomCore("9.0.0-core.0.5"));
+    assertTrue(VersionFilters.isBesomCore("6.20.0-core.0.5"));
+    assertFalse(VersionFilters.isBesomCore("1.0.0-legacy"));
+    assertFalse(VersionFilters.isBesomCore("0.017"));
+    assertFalse(VersionFilters.isBesomCore("widget-core.1"));
+    assertFalse(VersionFilters.reject("9.0.0-core.0.5", VersionFilters::isBesomCore));
+    assertTrue(VersionFilters.reject("1.0.0-legacy", VersionFilters::isBesomCore));
+    assertTrue(VersionFilters.reject("0.017", VersionFilters::isBesomCore));
   }
 }

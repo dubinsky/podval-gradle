@@ -90,7 +90,8 @@ def scriptTests = [
       '.github/workflows/dependency_updates.py',
       '.github/workflows/dependency_updates_test.py',
       '.github/workflows/dependency-updates.yml',
-      '.github/workflows/dependency-updates-check.yml'
+      '.github/workflows/dependency-updates-check.yml',
+      '.github/actions/checkout-workflow-tools/action.yml'
     ]
   ],
   [
@@ -101,6 +102,7 @@ def scriptTests = [
       '.github/workflows/publish_poll.py',
       '.github/workflows/publish_poll_test.py',
       '.github/workflows/publish-library.yaml',
+      '.github/actions/checkout-workflow-tools/action.yml',
       '.github/workflows/CI.yaml',
       'build.gradle'
     ]
@@ -113,6 +115,7 @@ def scriptTests = [
       '.github/workflows/publish_guard.sh',
       '.github/workflows/publish_guard_test.py',
       '.github/workflows/publish-library.yaml',
+      '.github/actions/checkout-workflow-tools/action.yml',
       '.github/workflows/publish.yaml',
       '.github/workflows/CI.yaml',
       'build.gradle'
@@ -124,7 +127,8 @@ def scriptTests = [
     command: ['python3', '.github/workflows/uses_pins_test.py'],
     inputs: [
       '.github/workflows/uses_pins.py',
-      '.github/workflows/uses_pins_test.py'
+      '.github/workflows/uses_pins_test.py',
+      '.github'
     ]
   ],
   [
@@ -144,7 +148,8 @@ def scriptTests = [
       '.github/workflows/composite_drift.py',
       '.github/workflows/composite_drift_test.py',
       '.github/workflows/composite-integration.yml',
-      '.github/workflows/composite-integration-report.yml'
+      '.github/workflows/composite-integration-report.yml',
+      '.github/actions/checkout-workflow-tools/action.yml'
     ]
   ],
   [
@@ -154,7 +159,8 @@ def scriptTests = [
     inputs: [
       'bin/layout-composites',
       'bin/layout-composites_test.sh',
-      'bin/cloud-install'
+      'bin/cloud-install',
+      '.github/actions/composite-checkout/composites.py'
     ]
   ]
 ]
@@ -172,7 +178,6 @@ def scriptTestTasks = scriptTests.collect { spec ->
         inputs.file(file)
       }
     }
-    inputs.dir(layout.projectDirectory.dir('.github'))
   }
 }
 tasks.named('check') {

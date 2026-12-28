@@ -1,14 +1,8 @@
 package org.podval.conventions;
 
 import org.gradle.api.GradleException;
-import org.gradle.api.Project;
-import org.gradle.api.plugins.JavaApplication;
 import org.gradle.api.provider.Property;
-import org.gradle.api.tasks.JavaExec;
-import org.gradle.api.tasks.testing.Test;
 import org.gradle.jvm.toolchain.JavaLanguageVersion;
-import org.gradle.process.JavaForkOptions;
-import javax.inject.Inject;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -31,9 +25,8 @@ public abstract class ConventionsExtension {
     "-source:future"
   ));
 
-  /** Task container only. The fork action must not capture this project. */
-  @Inject
-  protected abstract Project getProject();
+  private boolean jdkRestrictedAccess;
+  private Runnable onAllowJdkRestrictedAccess;
 
   public abstract Property<JavaLanguageVersion> getJvmLanguageVersion();
 
@@ -144,48 +137,20 @@ public abstract class ConventionsExtension {
     }
   }
 
+  void onAllowJdkRestrictedAccess(Runnable action) {
+    this.onAllowJdkRestrictedAccess = action;
+    if (jdkRestrictedAccess) {
+      action.run();
+    }
+  }
+
   public void allowJdkRestrictedAccess() {
-    Project project = getProject();
-    project.getTasks().withType(JavaExec.class).configureEach(task -> {
-      // jvmArgs replaces run's convention from applicationDefaultJvmArgs.
-      if ("run".equals(task.getName())) {
-        return;
-      }
-      addRestrictedAccessArgs(task);
-    });
-    project.getTasks().withType(Test.class).configureEach(ConventionsExtension::addRestrictedAccessArgs);
-    // After the build script assigns applicationDefaultJvmArgs. run and the start script read that list.
-    project.getPluginManager().withPlugin("application", unused ->
-      project.afterEvaluate(ignored -> mergeRestrictedAccessIntoApplicationDefaults(project))
-    );
-  }
-
-  private static void mergeRestrictedAccessIntoApplicationDefaults(Project project) {
-    JavaApplication application = project.getExtensions().getByType(JavaApplication.class);
-    List<String> merged = new ArrayList<>();
-    Iterable<String> current = application.getApplicationDefaultJvmArgs();
-    if (current != null) {
-      for (String arg : current) {
-        merged.add(arg);
-      }
+    if (jdkRestrictedAccess) {
+      return;
     }
-    if (!merged.contains(NATIVE_ACCESS)) {
-      merged.add(NATIVE_ACCESS);
-    }
-    if (!merged.contains(UNSAFE_ACCESS)) {
-      merged.add(UNSAFE_ACCESS);
-    }
-    application.setApplicationDefaultJvmArgs(merged);
-  }
-
-  private static void addRestrictedAccessArgs(JavaForkOptions fork) {
-    List<String> current = fork.getJvmArgs();
-    List<String> have = current == null ? List.of() : current;
-    if (!have.contains(NATIVE_ACCESS)) {
-      fork.jvmArgs(NATIVE_ACCESS);
-    }
-    if (!have.contains(UNSAFE_ACCESS)) {
-      fork.jvmArgs(UNSAFE_ACCESS);
+    jdkRestrictedAccess = true;
+    if (onAllowJdkRestrictedAccess != null) {
+      onAllowJdkRestrictedAccess.run();
     }
   }
 }
