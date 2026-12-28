@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+- `org.podval.conventions.publish` tracks `Implementation-Title`, `Implementation-Version`, and
+  `Implementation-Vendor` as `jar` task inputs so changing `podvalPublish.name` or `podvalPublish.orgName`
+  invalidates `jar`, rejects blank required `podvalPublish` fields, and uses `.convention(...)` across POM fields.
+- `org.podval.conventions` strips the value argument of two-token `-release`, `--release`, and `-java-output-version`
+  Scala compiler flags when merging `additionalParameters`, and `podval.scalaCompilerParameters` rejects `--release`.
+- `org.podval.conventions.settings` logs a warning and skips `includeBuild` when a `*Dir` override property is blank.
 - `dependency_updates.py` unquotes renamed paths after splitting on ` -> `, rejects caller-hook file edits on
   `none-applied` reports as well as `clean` reports, and updates `current.count` when restoring an up-to-date
   settings plugin marker.
