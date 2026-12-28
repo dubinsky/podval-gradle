@@ -2896,6 +2896,89 @@ final class ConventionsPluginTest {
   }
 
   @Test
+  void subprojectInheritsGitHubRepositoryFromRootPodvalPublish() throws IOException {
+    Files.writeString(
+      projectDir.resolve("gradle.properties"),
+      """
+      podvalPublish.orgName=Podval Group
+      podvalPublish.orgUrl=https://www.podval.org
+      podvalPublish.developerId=dub
+      podvalPublish.developerName=Leonid Dubinsky
+      podvalPublish.developerEmail=dub@podval.org
+      podvalPublish.developerUrl=https://dub.podval.org
+      """,
+      StandardCharsets.UTF_8
+    );
+    writeSettings(
+      """
+      plugins {
+        id 'org.podval.conventions.settings'
+      }
+      include 'sub'
+      rootProject.name = 'repo-inherit'
+      """
+    );
+    writeBuild(
+      """
+      plugins {
+        id 'org.podval.conventions.publish'
+      }
+      podvalPublish {
+        gitHubRepository = 'dubinsky/from-root'
+      }
+      """
+    );
+    Files.createDirectories(projectDir.resolve("sub"));
+    Files.writeString(
+      projectDir.resolve("sub/build.gradle"),
+      """
+      plugins {
+        id 'java-library'
+        id 'org.podval.conventions.publish'
+      }
+      group = 'org.example'
+      version = '1.0.0'
+      """,
+      StandardCharsets.UTF_8
+    );
+    BuildResult first = runner(":sub:check", ":sub:generatePomFileForLibraryPublication", "--configuration-cache").build();
+    assertEquals(TaskOutcome.SUCCESS, first.task(":sub:validatePodvalPublish").getOutcome());
+    BuildResult second = runner(":sub:check", ":sub:generatePomFileForLibraryPublication", "--configuration-cache").build();
+    assertTrue(second.getOutput().contains("Reusing configuration cache."), second.getOutput());
+    String pom = Files.readString(
+      projectDir.resolve("sub/build/publications/library/pom-default.xml"),
+      StandardCharsets.UTF_8
+    );
+    assertTrue(pom.contains("<url>https://github.com/dubinsky/from-root</url>"), pom);
+  }
+
+  @Test
+  void gradlePluginExplicitWebsiteAndVcsUrlWinOverConvention() throws IOException {
+    writeSettingsWithConventions();
+    writeBuild(
+      """
+      plugins {
+        id 'java-gradle-plugin'
+      }
+      gradlePlugin {
+        website = 'https://docs.example.org'
+        vcsUrl = 'https://vcs.example.org/repo.git'
+      }
+      apply plugin: 'org.podval.conventions.publish'
+      podvalPublish {
+        gitHubRepository = 'dubinsky/xml'
+      }
+      gradle.projectsEvaluated {
+        assert gradlePlugin.website.get() == 'https://docs.example.org'
+        assert gradlePlugin.vcsUrl.get() == 'https://vcs.example.org/repo.git'
+      }
+      """
+    );
+    BuildResult result = runner("help").build();
+    assertTrue(result.getOutput().contains("BUILD SUCCESSFUL"), result.getOutput());
+  }
+
+  @Test
   void checkFailsWhenPodvalPublishIdentityIsMissing() throws IOException {
     writeSettingsWithConventions();
     writeBuild(
