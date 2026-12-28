@@ -930,7 +930,19 @@ def _issue_body(result: dict, report_text: str, pr_number: int | None, job_error
 
 def _open_issue_number(root: Path) -> int | None:
     completed = _run(
-        ["gh", "issue", "list", "--state", "open", "--limit", "50", "--json", "number,title"],
+        [
+            "gh",
+            "issue",
+            "list",
+            "--state",
+            "open",
+            "--search",
+            f'in:title "{ISSUE_TITLE}"',
+            "--limit",
+            "50",
+            "--json",
+            "number,title",
+        ],
         root,
     )
     if completed.returncode != 0:
