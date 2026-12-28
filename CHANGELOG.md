@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+- `org.podval.conventions.publish` uses `.convention(...)` for `gradlePlugin` `website`/`vcsUrl` and inherits
+  `podvalPublish.gitHubRepository` from root `podvalPublish` in multi-project builds.
+- `ConventionsExtension` matches exact or separator-delimited Java-output flags and validates
+  `scalaCompilerParameters` atomically (rejecting `null` elements); `ConventionsSettingsExtension.acceptVersionIf`
+  validates arguments eagerly; `CompositesManifest` uses `HashSet`s and a shared `Segments` helper.
 - `org.podval.conventions` defers the `compileJavaEnabled` check to `afterEvaluate`, `ScalafmtConf` treats a
   blank `podvalGradleDir` as unset, and `MainJavaSources` tracks real paths to stop on symlink cycles.
 - `composites.py` enforces workspace symlink-escape containment when reading the primary scratch manifest, and
