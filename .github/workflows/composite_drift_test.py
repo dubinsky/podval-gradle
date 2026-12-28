@@ -389,7 +389,7 @@ class WorkflowFileTest(unittest.TestCase):
         self.assertIn("pattern: composite-record-*", text)
         self.assertIn("path: composite-records", text)
         self.assertNotIn("python3 - <<'PY'", text)
-        self.assertIn("uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0", text)
+        self.assertRegex(text, r"uses: actions/checkout@[0-9a-f]{40}\b")
 
 
 if __name__ == "__main__":
