@@ -118,7 +118,15 @@ public final class ConventionsSettingsPlugin implements Plugin<Settings> {
         continue;
       }
       String relative = CompositesManifest.relativePath(manifest.selfPath(), include.path());
-      String configured = settings.getProviders().gradleProperty(include.property()).getOrElse(relative);
+      String override = settings.getProviders().gradleProperty(include.property()).getOrNull();
+      if (override != null && override.isBlank()) {
+        LOGGER.warn(
+          "org.podval.conventions.settings: skip includeBuild of {} because the property is blank",
+          include.property()
+        );
+        continue;
+      }
+      String configured = override != null ? override : relative;
       File dir = CompositesManifest.configuredFile(settingsDir, configured);
       if (canonical(dir, manifestPath).equals(settingsCanonical)) {
         continue;
@@ -126,11 +134,10 @@ public final class ConventionsSettingsPlugin implements Plugin<Settings> {
       if (dir.isDirectory() && new File(dir, "settings.gradle").isFile()) {
         settings.includeBuild(dir);
       } else {
-        boolean explicit = settings.getProviders().gradleProperty(include.property()).getOrNull() != null;
         String message = "org.podval.conventions.settings: skip includeBuild of "
           + include.property() + " at " + dir.getAbsolutePath()
           + " because the directory is missing or has no settings.gradle";
-        if (explicit) {
+        if (override != null) {
           LOGGER.warn(message);
         } else {
           LOGGER.info(message);
