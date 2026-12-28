@@ -584,13 +584,15 @@ podval.jvmLanguageVersion.get()
 podval {
   jvmLanguageVersion(21)
   javaOutputVersion = 17
-  scalaCompilerParameters.add('-Xfatal-warnings')
-  scalaCompilerParameters.remove('-source:future')
+  addScalaCompilerParameters('-Xfatal-warnings')
+  removeScalaCompilerParameters('-source:future')
   allowJdkRestrictedAccess()
 }
 ----
 
 `scalaCompilerParameters` starts as `-new-syntax`, `-feature`, `-language:strictEquality`, and `-source:future`.
+Edit it directly (`scalaCompilerParameters.add(...)` / `.remove(...)`) or with the varargs helpers
+`addScalaCompilerParameters(String...)` / `removeScalaCompilerParameters(String...)`.
 `javaOutputVersion` follows `jvmLanguageVersion` until set.
 Scala 3 is passed `-java-output-version:N` plus that list.
 Scala 2 is passed `-release:N` and `-feature`.
