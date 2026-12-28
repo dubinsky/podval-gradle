@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+- Shared workflow tool checkout lives in `.github/actions/checkout-workflow-tools` (invoked via
+  `$/.github/actions/checkout-workflow-tools`), `publish-library.yaml` reuses that checkout for POM polling,
+  and `composite-integration.yml` pins `actions/checkout` to `v7.0.1`.
+- `composite_drift.py` formats markers through a typed `Marker` dataclass and removes redundant comment fetches.
+- `dependency_updates.py` and `composites.py` use typed `HookResult` and `PreflightState` dataclasses internally.
 - `org.podval.conventions.publish` tracks `Implementation-Title`, `Implementation-Version`, and
   `Implementation-Vendor` as `jar` task inputs so changing `podvalPublish.name` or `podvalPublish.orgName`
   invalidates `jar`, rejects blank required `podvalPublish` fields, and uses `.convention(...)` across POM fields.
