@@ -2580,6 +2580,7 @@ final class ConventionsPluginTest {
   @Test
   void acceptBesomCoreVersionsOnSubprojectReport() throws IOException {
     writeFakeWidgetRepo();
+    writeFakeCoreModule("org.virtuslab", "besom-gcp_3");
     Files.createDirectories(projectDir.resolve("lib"));
     writeBuild("");
     Files.writeString(
@@ -2589,6 +2590,7 @@ final class ConventionsPluginTest {
         id 'java-library'
       }
       dependencies {
+        implementation 'org.virtuslab:besom-gcp_3:9.0.0-core.0.4'
         implementation 'com.example.fake:widget:9.0.0-core.0.4'
       }
       """,
@@ -2610,6 +2612,7 @@ final class ConventionsPluginTest {
               maven { url = widgetRepo }
             }
             filter {
+              includeModule('org.virtuslab', 'besom-gcp_3')
               includeModule('com.example.fake', 'widget')
             }
           }
@@ -2625,9 +2628,183 @@ final class ConventionsPluginTest {
     assertTrue(Files.isRegularFile(report), withHook.getOutput());
     assertEquals(
       "9.0.0-core.0.5",
+      availableRelease(report, "org.virtuslab", "besom-gcp_3"),
+      Files.readString(report)
+    );
+    assertNull(
       availableRelease(report, "com.example.fake", "widget"),
       Files.readString(report)
     );
+  }
+
+  @Test
+  void acceptVersionIfCoordinateScoped() throws IOException {
+    writeFakeWidgetRepo();
+    writeFakeCoreModule("org.virtuslab", "besom-gcp_3");
+    Files.createDirectories(projectDir.resolve("lib"));
+    writeBuild("");
+    Files.writeString(
+      projectDir.resolve("lib/build.gradle"),
+      """
+      plugins {
+        id 'java-library'
+      }
+      dependencies {
+        implementation 'org.virtuslab:besom-gcp_3:9.0.0-core.0.4'
+        implementation 'com.example.fake:widget:9.0.0-core.0.4'
+      }
+      """,
+      StandardCharsets.UTF_8
+    );
+    writeSettings(
+      """
+      plugins {
+        id 'org.podval.conventions.settings'
+      }
+      podvalSettings {
+        acceptVersionIf('com.example.fake', 'wid') { it.contains('-core.') }
+      }
+      def widgetRepo = uri('repo')
+      dependencyResolutionManagement {
+        repositories {
+          exclusiveContent {
+            forRepository {
+              maven { url = widgetRepo }
+            }
+            filter {
+              includeModule('org.virtuslab', 'besom-gcp_3')
+              includeModule('com.example.fake', 'widget')
+            }
+          }
+        }
+      }
+      include 'lib'
+      rootProject.name = 'scoped-hook'
+      """
+    );
+    BuildResult withHook = dependencyUpdates();
+    assertTrue(withHook.getOutput().contains("BUILD SUCCESSFUL"), withHook.getOutput());
+    Path report = projectDir.resolve("build/dependencyUpdates/report.json");
+    assertEquals(
+      "9.0.0-core.0.5",
+      availableRelease(report, "com.example.fake", "widget"),
+      Files.readString(report)
+    );
+    assertNull(
+      availableRelease(report, "org.virtuslab", "besom-gcp_3"),
+      Files.readString(report)
+    );
+  }
+
+  @Test
+  void jvmLanguageVersionIntOverloadSetsToolchainAndOutputVersion() throws IOException {
+    writeSettingsWithConventions();
+    writeBuild(
+      """
+      plugins {
+        id 'java-library'
+        id 'org.podval.conventions'
+      }
+      podval {
+        jvmLanguageVersion(21)
+      }
+      tasks.register('assertJvm') {
+        doLast {
+          assert java.toolchain.languageVersion.get() == JavaLanguageVersion.of(21)
+          assert podval.javaOutputVersion.get() == 21
+        }
+      }
+      """
+    );
+    BuildResult result = runner("assertJvm").build();
+    assertEquals(TaskOutcome.SUCCESS, result.task(":assertJvm").getOutcome());
+  }
+
+  @Test
+  void podvalPublishFallsBackToGradlePropertiesAndRootExtension() throws IOException {
+    Files.writeString(
+      projectDir.resolve("gradle.properties"),
+      """
+      gitHubRepository=dubinsky/example
+      podvalPublish.inceptionYear=2025
+      podvalPublish.orgName=Podval Group
+      podvalPublish.orgUrl=https://www.podval.org
+      podvalPublish.developerId=dub
+      podvalPublish.developerName=Leonid Dubinsky
+      podvalPublish.developerEmail=dub@podval.org
+      podvalPublish.developerUrl=https://dub.podval.org
+      podvalPublish.developerTimezone=-5
+      """,
+      StandardCharsets.UTF_8
+    );
+    writeSettings(
+      """
+      plugins {
+        id 'org.podval.conventions.settings'
+      }
+      include 'sub'
+      rootProject.name = 'publish-fallback'
+      """
+    );
+    writeBuild(
+      """
+      plugins {
+        id 'java-library'
+        id 'org.podval.conventions.publish'
+      }
+      podvalPublish {
+        orgName = 'Root Org Override'
+      }
+      """
+    );
+    Files.createDirectories(projectDir.resolve("sub"));
+    Files.writeString(
+      projectDir.resolve("sub/build.gradle"),
+      """
+      plugins {
+        id 'java-library'
+        id 'org.podval.conventions.publish'
+      }
+      group = 'org.example'
+      version = '1.0.0'
+      podvalPublish {
+        name = 'Sub Module'
+      }
+      """,
+      StandardCharsets.UTF_8
+    );
+    BuildResult first = runner(":sub:check", ":sub:generatePomFileForLibraryPublication", "--configuration-cache").build();
+    assertEquals(TaskOutcome.SUCCESS, first.task(":sub:validatePodvalPublish").getOutcome());
+    BuildResult second = runner(":sub:check", ":sub:generatePomFileForLibraryPublication", "--configuration-cache").build();
+    assertTrue(second.getOutput().contains("Reusing configuration cache."), second.getOutput());
+    String pom = Files.readString(
+      projectDir.resolve("sub/build/publications/library/pom-default.xml"),
+      StandardCharsets.UTF_8
+    );
+    assertTrue(pom.contains("<name>Sub Module</name>"), pom);
+    assertTrue(pom.contains("<inceptionYear>2025</inceptionYear>"), pom);
+    assertTrue(pom.contains("<name>Root Org Override</name>"), pom);
+    assertTrue(pom.contains("<id>dub</id>"), pom);
+    assertTrue(pom.contains("<timezone>-5</timezone>"), pom);
+  }
+
+  @Test
+  void checkFailsWhenPodvalPublishIdentityIsMissing() throws IOException {
+    writeSettingsWithConventions();
+    writeBuild(
+      """
+      plugins {
+        id 'java-library'
+        id 'org.podval.conventions.publish'
+      }
+      podvalPublish {
+        gitHubRepository = 'dubinsky/xml'
+        orgName = 'Podval Group'
+      }
+      """
+    );
+    BuildResult result = runner("check").buildAndFail();
+    assertTrue(result.getOutput().contains("podvalPublish.orgUrl is required"), result.getOutput());
   }
 
   @Test
@@ -3156,26 +3333,27 @@ final class ConventionsPluginTest {
   @Test
   void acceptVersionIfAnySpecKeepsTheVersion() {
     ConventionsSettingsExtension extension = new ConventionsSettingsExtension();
-    assertFalse(extension.accepted("1.0.0-RC1"));
+    assertFalse(extension.accepted("com.example", "widget", "1.0.0-RC1"));
     extension.acceptVersionIf(version -> version.contains("-core."));
     extension.acceptVersionIf(version -> version.contains("RC"));
-    assertTrue(extension.accepted("9.0.0-core.0.5"));
-    assertTrue(extension.accepted("1.0.0-RC1"));
-    assertFalse(extension.accepted("1.0.0-legacy"));
+    assertTrue(extension.accepted("com.example", "widget", "9.0.0-core.0.5"));
+    assertTrue(extension.accepted("com.example", "widget", "1.0.0-RC1"));
+    assertFalse(extension.accepted("com.example", "widget", "1.0.0-legacy"));
   }
 
   @Test
   void acceptBesomCoreVersionsKeepsTheBesomLineOnly() {
     ConventionsSettingsExtension extension = new ConventionsSettingsExtension();
     extension.acceptBesomCoreVersions();
-    assertTrue(extension.accepted("9.0.0-core.0.5"));
-    assertTrue(extension.accepted("6.20.0-core.0.5"));
-    assertTrue(extension.accepted("4.18.2-core.0.5"));
-    assertFalse(extension.accepted("1.0.0-legacy"));
-    assertFalse(extension.accepted("0.017"));
-    assertFalse(extension.accepted("widget-core.1"));
-    assertFalse(extension.accepted("9.0.0-core."));
-    assertFalse(extension.accepted("9.0.0-core.0.5-SNAPSHOT"));
+    assertTrue(extension.accepted("org.virtuslab", "besom-gcp_3", "9.0.0-core.0.5"));
+    assertTrue(extension.accepted("org.virtuslab", "besom-cloudflare_3", "6.20.0-core.0.5"));
+    assertTrue(extension.accepted("org.virtuslab", "besom-random_3", "4.18.2-core.0.5"));
+    assertFalse(extension.accepted("com.example", "widget", "9.0.0-core.0.5"));
+    assertFalse(extension.accepted("org.virtuslab", "besom-gcp_3", "1.0.0-legacy"));
+    assertFalse(extension.accepted("org.virtuslab", "besom-gcp_3", "0.017"));
+    assertFalse(extension.accepted("org.virtuslab", "besom-gcp_3", "widget-core.1"));
+    assertFalse(extension.accepted("org.virtuslab", "besom-gcp_3", "9.0.0-core."));
+    assertFalse(extension.accepted("org.virtuslab", "besom-gcp_3", "9.0.0-core.0.5-SNAPSHOT"));
   }
 
   @Test
@@ -3207,25 +3385,29 @@ final class ConventionsPluginTest {
   }
 
   private void writeFakeWidgetRepo() throws IOException {
-    Path module = projectDir.resolve("repo/com/example/fake/widget");
+    writeFakeCoreModule("com.example.fake", "widget");
+  }
+
+  private void writeFakeCoreModule(String group, String artifact) throws IOException {
+    Path module = projectDir.resolve("repo/" + group.replace('.', '/') + "/" + artifact);
     for (String version : new String[] {"9.0.0-core.0.4", "9.0.0-core.0.5"}) {
       Path versionDir = module.resolve(version);
       Files.createDirectories(versionDir);
       Files.writeString(
-        versionDir.resolve("widget-" + version + ".pom"),
+        versionDir.resolve(artifact + "-" + version + ".pom"),
         """
         <?xml version="1.0" encoding="UTF-8"?>
         <project>
           <modelVersion>4.0.0</modelVersion>
-          <groupId>com.example.fake</groupId>
-          <artifactId>widget</artifactId>
+          <groupId>%s</groupId>
+          <artifactId>%s</artifactId>
           <version>%s</version>
         </project>
-        """.formatted(version),
+        """.formatted(group, artifact, version),
         StandardCharsets.UTF_8
       );
       try (JarOutputStream ignored = new JarOutputStream(
-        Files.newOutputStream(versionDir.resolve("widget-" + version + ".jar"))
+        Files.newOutputStream(versionDir.resolve(artifact + "-" + version + ".jar"))
       )) {
         // Manifest only. The versions plugin resolves the jar.
       }
@@ -3235,8 +3417,8 @@ final class ConventionsPluginTest {
       """
       <?xml version="1.0" encoding="UTF-8"?>
       <metadata>
-        <groupId>com.example.fake</groupId>
-        <artifactId>widget</artifactId>
+        <groupId>%s</groupId>
+        <artifactId>%s</artifactId>
         <versioning>
           <latest>9.0.0-core.0.5</latest>
           <release>9.0.0-core.0.5</release>
@@ -3247,7 +3429,7 @@ final class ConventionsPluginTest {
           <lastUpdated>20261109000000</lastUpdated>
         </versioning>
       </metadata>
-      """,
+      """.formatted(group, artifact),
       StandardCharsets.UTF_8
     );
   }

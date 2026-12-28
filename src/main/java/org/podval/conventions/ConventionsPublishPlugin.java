@@ -8,14 +8,18 @@ import org.gradle.api.file.DuplicatesStrategy;
 import org.gradle.api.plugins.BasePluginExtension;
 import org.gradle.api.plugins.JavaPlugin;
 import org.gradle.api.plugins.JavaPluginExtension;
+import org.gradle.api.provider.Property;
 import org.gradle.api.provider.Provider;
 import org.gradle.api.publish.PublishingExtension;
 import org.gradle.api.publish.maven.MavenPublication;
+import org.gradle.api.tasks.TaskProvider;
 import org.gradle.api.tasks.bundling.Jar;
+import org.gradle.language.base.plugins.LifecycleBasePlugin;
 import org.gradle.plugin.devel.GradlePluginDevelopmentExtension;
 import org.gradle.plugins.signing.SigningExtension;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.function.Function;
 
 /**
  * Publishing: sources jar, jar duplicates/manifest, Maven publication POM, in-memory signing.
@@ -61,6 +65,8 @@ public final class ConventionsPublishPlugin implements Plugin<Project> {
       )
     );
     Provider<GitHubRepository> gitHubRepository = extension.getGitHubRepository().map(GitHubRepository::parse);
+    configureIdentityConventions(project, extension);
+    registerPublishValidation(project, extension, gitHubRepository);
 
     project.getPluginManager().withPlugin("java", unused -> configureJava(project, extension));
     project.getPluginManager().withPlugin("maven-publish", unused -> configurePublishing(project, extension, gitHubRepository));
@@ -226,6 +232,63 @@ public final class ConventionsPublishPlugin implements Plugin<Project> {
     }));
   }
 
+  private static void configureIdentityConventions(Project project, PublishExtension extension) {
+    configureIdentityConvention(project, extension.getInceptionYear(), PublishExtension::getInceptionYear, "inceptionYear");
+    configureIdentityConvention(project, extension.getOrgName(), PublishExtension::getOrgName, "orgName");
+    configureIdentityConvention(project, extension.getOrgUrl(), PublishExtension::getOrgUrl, "orgUrl");
+    configureIdentityConvention(project, extension.getDeveloperId(), PublishExtension::getDeveloperId, "developerId");
+    configureIdentityConvention(project, extension.getDeveloperName(), PublishExtension::getDeveloperName, "developerName");
+    configureIdentityConvention(project, extension.getDeveloperEmail(), PublishExtension::getDeveloperEmail, "developerEmail");
+    configureIdentityConvention(project, extension.getDeveloperUrl(), PublishExtension::getDeveloperUrl, "developerUrl");
+    configureIdentityConvention(project, extension.getDeveloperTimezone(), PublishExtension::getDeveloperTimezone, "developerTimezone");
+  }
+
+  private static void configureIdentityConvention(
+    Project project,
+    Property<String> property,
+    Function<PublishExtension, Property<String>> getter,
+    String field
+  ) {
+    Provider<String> fromProperty = project.getProviders().gradleProperty("podvalPublish." + field);
+    property.convention(fromProperty);
+    if (project != project.getRootProject()) {
+      project.getRootProject().getPluginManager().withPlugin(PLUGIN_ID, unused -> {
+        PublishExtension rootPublish =
+          project.getRootProject().getExtensions().getByType(PublishExtension.class);
+        property.convention(getter.apply(rootPublish).orElse(fromProperty));
+      });
+    }
+  }
+
+  private static void registerPublishValidation(
+    Project project,
+    PublishExtension extension,
+    Provider<GitHubRepository> gitHubRepository
+  ) {
+    Provider<String> orgName = required(project, extension.getOrgName(), "orgName");
+    Provider<String> orgUrl = required(project, extension.getOrgUrl(), "orgUrl");
+    Provider<String> developerId = required(project, extension.getDeveloperId(), "developerId");
+    Provider<String> developerName = required(project, extension.getDeveloperName(), "developerName");
+    Provider<String> developerEmail = required(project, extension.getDeveloperEmail(), "developerEmail");
+    Provider<String> developerUrl = required(project, extension.getDeveloperUrl(), "developerUrl");
+    TaskProvider<?> validate = project.getTasks().register("validatePodvalPublish", task -> {
+      task.setGroup(LifecycleBasePlugin.VERIFICATION_GROUP);
+      task.setDescription("Validates required podvalPublish coordinates and identity fields.");
+      task.doLast(ignored -> {
+        gitHubRepository.get();
+        orgName.get();
+        orgUrl.get();
+        developerId.get();
+        developerName.get();
+        developerEmail.get();
+        developerUrl.get();
+      });
+    });
+    project.getPluginManager().withPlugin("base", unused ->
+      project.getTasks().named(LifecycleBasePlugin.CHECK_TASK_NAME, task -> task.dependsOn(validate))
+    );
+  }
+
   private static Provider<String> required(Project project, Provider<String> value, String field) {
     return value.map(v -> {
       if (v.isBlank()) {
@@ -233,6 +296,12 @@ public final class ConventionsPublishPlugin implements Plugin<Project> {
       }
       return v;
     }).orElse(project.getProviders().provider(() -> {
+      // gradleProperty stays changing, so configuration cache probes the orElse fallback
+      // even when the property is present. Return it again instead of throwing.
+      String present = value.getOrNull();
+      if (present != null && !present.isBlank()) {
+        return present;
+      }
       throw new GradleException("podvalPublish." + field + " is required");
     }));
   }
