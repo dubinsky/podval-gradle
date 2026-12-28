@@ -1,12 +1,21 @@
 package org.podval.conventions;
 
 import java.io.File;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CharsetDecoder;
+import java.nio.charset.CodingErrorAction;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
+import org.gradle.api.GradleException;
+import org.gradle.api.file.Directory;
+import org.gradle.api.file.RegularFile;
+import org.gradle.api.provider.ProviderFactory;
 
 /**
  * Line parser for {@code .podval/composites.yml}.
@@ -15,9 +24,22 @@ import java.util.regex.Pattern;
  * {@code _SHA} is not part of that grammar. Checkout SHA checks stay in the Action.
  */
 final class CompositesManifest {
-  record Include(String repo, String path, String property) {}
+  record ManifestPath(String group, String name) {
+    String format() {
+      return group + "/" + name;
+    }
 
-  record Manifest(String repo, String selfPath, List<Include> includes) {}
+    String relativeTo(ManifestPath target) {
+      if (group.equals(target.group)) {
+        return "../" + target.name;
+      }
+      return "../../" + target.format();
+    }
+  }
+
+  record Include(GitHubRepository repo, ManifestPath path, String property) {}
+
+  record Manifest(GitHubRepository repo, ManifestPath selfPath, List<Include> includes) {}
 
   static final class ParseException extends RuntimeException {
     ParseException(String message) {
@@ -27,10 +49,10 @@ final class CompositesManifest {
 
   private static final Set<String> TOP_KEYS = Set.of("repo", "self", "includes");
   private static final Set<String> INCLUDE_KEYS = Set.of("repo", "path", "property");
-  private static final Pattern NAME = Pattern.compile("[A-Za-z0-9._-]+");
   private static final Pattern KEY = Pattern.compile("[A-Za-z][A-Za-z0-9_-]*");
   private static final Pattern PROPERTY = Pattern.compile("[A-Za-z][A-Za-z0-9]*Dir");
   private static final String PLAIN_SCALAR_PREFIX = "|>!&*'\"@%`";
+  static final String RELATIVE_PATH = ".podval/composites.yml";
 
   private final Map<String, String> scalars = new LinkedHashMap<>();
   private final List<Map<String, String>> includes = new ArrayList<>();
@@ -45,13 +67,33 @@ final class CompositesManifest {
     return new CompositesManifest().parseText(text);
   }
 
-  static String relativePath(String selfPath, String includePath) {
-    String selfRoot = segmentBeforeSlash(selfPath);
-    String includeRoot = segmentBeforeSlash(includePath);
-    if (selfRoot.equals(includeRoot)) {
-      return "../" + segmentAfterSlash(includePath);
+  static Manifest load(Directory settingsDirectory, ProviderFactory providers) {
+    RegularFile manifestFile = settingsDirectory.file(RELATIVE_PATH);
+    byte[] bytes = providers.fileContents(manifestFile).getAsBytes().getOrNull();
+    if (bytes == null) {
+      return null;
     }
-    return "../../" + includePath;
+    String manifestPath = manifestFile.getAsFile().getAbsolutePath();
+    try {
+      return parse(decodeUtf8(bytes, manifestPath));
+    } catch (ParseException failure) {
+      throw new GradleException(manifestPath + ": " + failure.getMessage());
+    }
+  }
+
+  static String decodeUtf8(byte[] bytes, String manifestPath) {
+    try {
+      CharsetDecoder decoder = StandardCharsets.UTF_8.newDecoder()
+        .onMalformedInput(CodingErrorAction.REPORT)
+        .onUnmappableCharacter(CodingErrorAction.REPORT);
+      return decoder.decode(ByteBuffer.wrap(bytes)).toString();
+    } catch (CharacterCodingException failure) {
+      throw new GradleException(manifestPath + ": " + failure.getMessage());
+    }
+  }
+
+  static boolean isGradleCheckout(File dir) {
+    return dir.isDirectory() && new File(dir, "settings.gradle").isFile();
   }
 
   static File configuredFile(File settingsDir, String configured) {
@@ -60,16 +102,6 @@ final class CompositesManifest {
       return file;
     }
     return new File(settingsDir, configured);
-  }
-
-  private static String segmentBeforeSlash(String path) {
-    int slash = path.indexOf('/');
-    return slash < 0 ? path : path.substring(0, slash);
-  }
-
-  private static String segmentAfterSlash(String path) {
-    int slash = path.indexOf('/');
-    return slash < 0 ? path : path.substring(slash + 1);
   }
 
   private Manifest parseText(String text) {
@@ -206,33 +238,31 @@ final class CompositesManifest {
     current = null;
   }
 
-  private static Manifest validate(String repo, String selfPath, List<Map<String, String>> items) {
-    validateRepo(repo);
-    validatePath(selfPath);
-    List<String> seenRepos = new ArrayList<>();
-    List<String> seenPaths = new ArrayList<>();
+  private static Manifest validate(String repoRaw, String selfPathRaw, List<Map<String, String>> items) {
+    GitHubRepository repo = parseRepo(repoRaw);
+    ManifestPath selfPath = parsePath(selfPathRaw);
+    List<GitHubRepository> seenRepos = new ArrayList<>();
+    List<ManifestPath> seenPaths = new ArrayList<>();
     List<String> seenProperties = new ArrayList<>();
     List<Include> parsed = new ArrayList<>();
     for (Map<String, String> item : items) {
-      String includeRepo = item.get("repo");
-      String includePath = item.get("path");
+      GitHubRepository includeRepo = parseRepo(item.get("repo"));
+      ManifestPath includePath = parsePath(item.get("path"));
       String includeProperty = item.get("property");
-      validateRepo(includeRepo);
-      validatePath(includePath);
       if (includeProperty.length() > 64 || !PROPERTY.matcher(includeProperty).matches()) {
         throw new ParseException("invalid property: " + includeProperty);
       }
       if (includeRepo.equals(repo)) {
-        throw new ParseException("includes repo equals repo: " + includeRepo);
+        throw new ParseException("includes repo equals repo: " + includeRepo.fullName());
       }
       if (includePath.equals(selfPath)) {
-        throw new ParseException("includes path equals self: " + includePath);
+        throw new ParseException("includes path equals self: " + includePath.format());
       }
       if (seenRepos.contains(includeRepo)) {
-        throw new ParseException("duplicate repo: " + includeRepo);
+        throw new ParseException("duplicate repo: " + includeRepo.fullName());
       }
       if (seenPaths.contains(includePath)) {
-        throw new ParseException("duplicate path: " + includePath);
+        throw new ParseException("duplicate path: " + includePath.format());
       }
       if (seenProperties.contains(includeProperty)) {
         throw new ParseException("duplicate property: " + includeProperty);
@@ -245,59 +275,20 @@ final class CompositesManifest {
     return new Manifest(repo, selfPath, List.copyOf(parsed));
   }
 
-  private static void validateRepo(String repo) {
-    int slash = repo.indexOf('/');
-    if (slash <= 0 || slash != repo.lastIndexOf('/')) {
+  private static GitHubRepository parseRepo(String repo) {
+    GitHubRepository parsed = GitHubRepository.parseOrNull(repo);
+    if (parsed == null) {
       throw new ParseException("invalid repo: " + repo);
     }
-    if (!segmentName(repo.substring(0, slash)) || !segmentName(repo.substring(slash + 1))) {
-      throw new ParseException("invalid repo: " + repo);
-    }
+    return parsed;
   }
 
-  private static boolean segmentName(String segment) {
-    return !segment.isEmpty()
-      && !segment.equals(".")
-      && !segment.equals("..")
-      && NAME.matcher(segment).matches();
-  }
-
-  private static void validatePath(String path) {
-    if (path.indexOf('\\') >= 0
-      || path.startsWith("/")
-      || path.endsWith("/")
-      || !twoSegments(path)
-      || !normPath(path).equals(path)
-      || path.equals(".podval-scratch")) {
+  private static ManifestPath parsePath(String path) {
+    String[] parts = GitHubRepository.splitTwoSegments(path);
+    if (parts == null) {
       throw new ParseException("invalid path: " + path);
     }
-  }
-
-  private static boolean twoSegments(String path) {
-    int slash = path.indexOf('/');
-    if (slash <= 0 || slash != path.lastIndexOf('/')) {
-      return false;
-    }
-    return segmentName(path.substring(0, slash)) && segmentName(path.substring(slash + 1));
-  }
-
-  private static String normPath(String path) {
-    List<String> out = new ArrayList<>();
-    for (String part : path.split("/", -1)) {
-      if (part.isEmpty() || part.equals(".")) {
-        continue;
-      }
-      if (part.equals("..")) {
-        if (!out.isEmpty() && !out.get(out.size() - 1).equals("..")) {
-          out.remove(out.size() - 1);
-        } else {
-          out.add("..");
-        }
-      } else {
-        out.add(part);
-      }
-    }
-    return String.join("/", out);
+    return new ManifestPath(parts[0], parts[1]);
   }
 
   private static KeyValue splitKey(String content, int lineno) {

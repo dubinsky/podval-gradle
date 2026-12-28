@@ -8,26 +8,44 @@ record GitHubRepository(String owner, String name) {
   private static final Pattern SEGMENT = Pattern.compile("[A-Za-z0-9._-]+");
 
   static GitHubRepository parse(String value) {
+    GitHubRepository parsed = parseOrNull(value);
+    if (parsed == null) {
+      throw invalid(value);
+    }
+    return parsed;
+  }
+
+  static GitHubRepository parseOrNull(String value) {
+    String[] parts = splitTwoSegments(value);
+    return parts == null ? null : new GitHubRepository(parts[0], parts[1]);
+  }
+
+  static String[] splitTwoSegments(String value) {
     int slash = value.indexOf('/');
     if (slash <= 0 || slash != value.lastIndexOf('/') || slash == value.length() - 1) {
-      throw invalid(value);
+      return null;
     }
-    String owner = value.substring(0, slash);
-    String name = value.substring(slash + 1);
-    if (!segment(owner) || !segment(name)) {
-      throw invalid(value);
+    String first = value.substring(0, slash);
+    String second = value.substring(slash + 1);
+    if (!isSegment(first) || !isSegment(second)) {
+      return null;
     }
-    return new GitHubRepository(owner, name);
+    return new String[] { first, second };
+  }
+
+  static boolean isSegment(String segment) {
+    return !segment.isEmpty()
+      && !segment.equals(".")
+      && !segment.equals("..")
+      && SEGMENT.matcher(segment).matches();
+  }
+
+  String fullName() {
+    return owner + "/" + name;
   }
 
   String httpsUrl() {
     return "https://github.com/" + owner + "/" + name;
-  }
-
-  private static boolean segment(String segment) {
-    return !segment.equals(".")
-      && !segment.equals("..")
-      && SEGMENT.matcher(segment).matches();
   }
 
   private static GradleException invalid(String value) {

@@ -4,7 +4,7 @@ import com.diffplug.gradle.spotless.SpotlessExtension;
 import org.gradle.api.GradleException;
 import org.gradle.api.Project;
 import org.gradle.api.file.Directory;
-import org.gradle.api.file.RegularFile;
+import org.gradle.api.plugins.ExtraPropertiesExtension;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -19,6 +19,7 @@ final class ScalafmtConf {
   static final String CONF_NAME = ".scalafmt.conf";
   static final String DIR_PROPERTY = "podvalGradleDir";
   static final String URL_PROPERTY = "podvalScalafmtConfUrl";
+  private static final String SYNCED_EXTRA = "org.podval.conventions.scalafmtConfSynced";
 
   private ScalafmtConf() {
   }
@@ -30,25 +31,32 @@ final class ScalafmtConf {
         URL_PROPERTY + " is no longer supported; the plugin packages " + CONF_NAME
       );
     }
-    File dest = new File(root.getRootDir(), CONF_NAME);
-    File local = localConf(root);
-    if (local == null || !sameFile(local, dest)) {
-      String localPath = local == null ? "" : local.getAbsolutePath();
-      String content = root.getProviders().of(ScalafmtConfSource.class, spec ->
-        spec.getParameters().getLocalPath().set(localPath)
-      ).get();
-      writeIfChanged(dest, content);
-      ensureGitignore(new File(root.getRootDir(), ".gitignore"));
+    Directory settingsDirectory = root.getLayout().getSettingsDirectory();
+    File settingsDir = settingsDirectory.getAsFile();
+    File dest = new File(settingsDir, CONF_NAME);
+    ExtraPropertiesExtension extra = root.getExtensions().getExtraProperties();
+    if (!extra.has(SYNCED_EXTRA)) {
+      File local = localConf(root, settingsDirectory);
+      if (local == null || !sameFile(local, dest)) {
+        String localPath = local == null ? "" : local.getAbsolutePath();
+        String content = root.getProviders().of(ScalafmtConfSource.class, spec ->
+          spec.getParameters().getLocalPath().set(localPath)
+        ).get();
+        writeIfChanged(dest, content);
+        ensureGitignore(new File(settingsDir, ".gitignore"));
+      }
+      extra.set(SYNCED_EXTRA, Boolean.TRUE);
     }
     project.getPluginManager().apply(SPOTLESS_ID);
     SpotlessExtension spotless = project.getExtensions().getByType(SpotlessExtension.class);
     spotless.scala(scala -> scala.scalafmt().configFile(dest));
   }
 
-  private static File localConf(Project root) {
+  private static File localConf(Project root, Directory settingsDirectory) {
+    File settingsDir = settingsDirectory.getAsFile();
     String configured = root.getProviders().gradleProperty(DIR_PROPERTY).getOrNull();
     if (configured != null) {
-      File checkout = root.file(configured);
+      File checkout = CompositesManifest.configuredFile(settingsDir, configured);
       File conf = confIn(checkout);
       if (conf == null) {
         throw new GradleException(
@@ -58,22 +66,12 @@ final class ScalafmtConf {
       }
       return conf;
     }
-    Directory settingsDirectory = root.getLayout().getSettingsDirectory();
-    File settingsDir = settingsDirectory.getAsFile();
-    RegularFile manifestFile = settingsDirectory.file(".podval/composites.yml");
-    byte[] bytes = root.getProviders().fileContents(manifestFile).getAsBytes().getOrNull();
-    if (bytes != null) {
-      String manifestPath = manifestFile.getAsFile().getAbsolutePath();
-      String text = ConventionsSettingsPlugin.decodeUtf8(bytes, manifestPath);
-      CompositesManifest.Manifest manifest;
-      try {
-        manifest = CompositesManifest.parse(text);
-      } catch (CompositesManifest.ParseException failure) {
-        throw new GradleException(manifestPath + ": " + failure.getMessage());
-      }
+    CompositesManifest.Manifest manifest =
+      CompositesManifest.load(settingsDirectory, root.getProviders());
+    if (manifest != null) {
       for (CompositesManifest.Include include : manifest.includes()) {
         if (DIR_PROPERTY.equals(include.property())) {
-          String relative = CompositesManifest.relativePath(manifest.selfPath(), include.path());
+          String relative = manifest.selfPath().relativeTo(include.path());
           return confIn(CompositesManifest.configuredFile(settingsDir, relative));
         }
       }
@@ -82,7 +80,7 @@ final class ScalafmtConf {
   }
 
   private static File confIn(File checkout) {
-    if (!checkout.isDirectory() || !new File(checkout, "settings.gradle").isFile()) {
+    if (!CompositesManifest.isGradleCheckout(checkout)) {
       return null;
     }
     File conf = new File(checkout, CONF_NAME);

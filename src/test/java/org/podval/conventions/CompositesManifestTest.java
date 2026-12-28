@@ -46,8 +46,8 @@ final class CompositesManifestTest {
           path: Podval/podval-gradle
           property: podvalGradleDir
       """);
-    assertEquals(PG, manifest.includes().get(0).repo());
-    assertEquals("Podval/podval-gradle", manifest.includes().get(0).path());
+    assertEquals(PG, manifest.includes().get(0).repo().fullName());
+    assertEquals("Podval/podval-gradle", manifest.includes().get(0).path().format());
     assertEquals("podvalGradleDir", manifest.includes().get(0).property());
   }
 
@@ -111,8 +111,8 @@ final class CompositesManifestTest {
     CompositesManifest.Manifest manifest = CompositesManifest.parse(
       "repo: evil/xml\nself: Widgets/xml\nincludes: []\n"
     );
-    assertEquals("evil/xml", manifest.repo());
-    assertEquals("Widgets/xml", manifest.selfPath());
+    assertEquals("evil/xml", manifest.repo().fullName());
+    assertEquals("Widgets/xml", manifest.selfPath().format());
   }
 
   @Test
@@ -129,8 +129,8 @@ final class CompositesManifestTest {
     CompositesManifest.Manifest manifest = CompositesManifest.parse(
       "repo: a1._-b/c2._-d\nself: e3._-f/g4._-h\nincludes: []\n"
     );
-    assertEquals("a1._-b/c2._-d", manifest.repo());
-    assertEquals("e3._-f/g4._-h", manifest.selfPath());
+    assertEquals("a1._-b/c2._-d", manifest.repo().fullName());
+    assertEquals("e3._-f/g4._-h", manifest.selfPath().format());
   }
 
   @Test
@@ -221,7 +221,10 @@ final class CompositesManifestTest {
           property: xmlDir
       """
     );
-    assertEquals(List.of(PG, SP, XML), manifest.includes().stream().map(CompositesManifest.Include::repo).toList());
+    assertEquals(
+      List.of(PG, SP, XML),
+      manifest.includes().stream().map(include -> include.repo().fullName()).toList()
+    );
     assertEquals(
       List.of("podvalGradleDir", "sitePublisherDir", "xmlDir"),
       manifest.includes().stream().map(CompositesManifest.Include::property).toList()
@@ -302,36 +305,41 @@ final class CompositesManifestTest {
 
   @Test
   void relativePathMatchesTheLayoutScript() {
-    assertEquals("../xml", CompositesManifest.relativePath("Podval/site-publisher", "Podval/xml"));
+    assertEquals("../xml", path("Podval/site-publisher").relativeTo(path("Podval/xml")));
     assertEquals(
       "../site-publisher",
-      CompositesManifest.relativePath("Podval/www.podval.org", "Podval/site-publisher")
+      path("Podval/www.podval.org").relativeTo(path("Podval/site-publisher"))
     );
-    assertEquals("../pulumi", CompositesManifest.relativePath("Podval/infra", "Podval/pulumi"));
+    assertEquals("../pulumi", path("Podval/infra").relativeTo(path("Podval/pulumi")));
     assertEquals(
       "../scalajs-gradle",
-      CompositesManifest.relativePath("Podval/cross-compile-example", "Podval/scalajs-gradle")
+      path("Podval/cross-compile-example").relativeTo(path("Podval/scalajs-gradle"))
     );
     assertEquals(
       "../../Podval/xml",
-      CompositesManifest.relativePath("OpenTorah/opentorah.org", "Podval/xml")
+      path("OpenTorah/opentorah.org").relativeTo(path("Podval/xml"))
     );
     assertEquals(
       "../../Podval/site-publisher",
-      CompositesManifest.relativePath("OpenTorah/opentorah.org", "Podval/site-publisher")
+      path("OpenTorah/opentorah.org").relativeTo(path("Podval/site-publisher"))
     );
     assertEquals(
       "../../Podval/pulumi",
-      CompositesManifest.relativePath("OpenTorah/infra", "Podval/pulumi")
+      path("OpenTorah/infra").relativeTo(path("Podval/pulumi"))
     );
     assertEquals(
       "../../Podval/pulumi",
-      CompositesManifest.relativePath("CognoMath/infra", "Podval/pulumi")
+      path("CognoMath/infra").relativeTo(path("Podval/pulumi"))
     );
     assertEquals(
       "../../Podval/site-publisher",
-      CompositesManifest.relativePath("CognoMath/mathworlds-site", "Podval/site-publisher")
+      path("CognoMath/mathworlds-site").relativeTo(path("Podval/site-publisher"))
     );
+  }
+
+  private static CompositesManifest.ManifestPath path(String raw) {
+    String[] parts = raw.split("/", 2);
+    return new CompositesManifest.ManifestPath(parts[0], parts[1]);
   }
 
   @Test
@@ -362,8 +370,8 @@ final class CompositesManifestTest {
       assertFalse(lines.isEmpty(), expect.toString());
       if (lines.get(0).equals("ok")) {
         CompositesManifest.Manifest parsed = CompositesManifest.parse(text);
-        assertEquals(expectedRepo(lines), parsed.repo(), name);
-        assertEquals(expectedSelf(lines), parsed.selfPath(), name);
+        assertEquals(expectedRepo(lines), parsed.repo().fullName(), name);
+        assertEquals(expectedSelf(lines), parsed.selfPath().format(), name);
         assertEquals(expectedIncludes(lines), parsed.includes(), name);
       } else {
         assertEquals("err", lines.get(0), expect.toString());
@@ -404,7 +412,11 @@ final class CompositesManifestTest {
       }
       String[] parts = line.substring("include: ".length()).split("\t", -1);
       assertEquals(3, parts.length, line);
-      includes.add(new CompositesManifest.Include(parts[0], parts[1], parts[2]));
+      includes.add(new CompositesManifest.Include(
+        GitHubRepository.parse(parts[0]),
+        path(parts[1]),
+        parts[2]
+      ));
     }
     return includes;
   }
