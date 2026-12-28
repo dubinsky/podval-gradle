@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+- `composites.py` enforces workspace symlink-escape containment when reading the primary scratch manifest, and
+  `composite_drift.py` / `dependency_updates.py` filter open tracking issues by title via `gh issue list --search`.
 - `podvalPublish` identity fields fall back to the root project's `podvalPublish` extension and then to
   `podvalPublish.<field>` Gradle properties; `validatePodvalPublish` runs as part of `check`.
 - `podval.jvmLanguageVersion(int)` and `addScalaCompilerParameters(String...)` /
