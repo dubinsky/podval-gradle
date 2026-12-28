@@ -631,9 +631,9 @@ class CallerHookTest(unittest.TestCase):
             generic,
             report,
         )
-        self.assertEqual(merged["applied"][0]["chosen"], "1.0.1")
-        self.assertEqual(merged["extra_applied"][0]["name"], "tool")
-        self.assertEqual(merged["not_applied"], [])
+        self.assertEqual(merged.applied[0]["chosen"], "1.0.1")
+        self.assertEqual(merged.extra_applied[0]["name"], "tool")
+        self.assertEqual(merged.not_applied, [])
         with self.assertRaises(RuntimeError):
             du.validate_hook_output(
                 {

@@ -83,6 +83,16 @@ class Pending:
     declared_by: str
 
 
+@dataclass(frozen=True)
+class PreflightState:
+    mode: str
+    join_key: str
+    primary_repo: str
+    primary_sha: str
+    primary_ref: str
+    canonical_repo: str
+
+
 @dataclass
 class State:
     mode: str
@@ -634,7 +644,7 @@ def _join_key(mode_input: str, event: str, branch_input: str, head_ref: str, ref
     return branch_input or event_key or ""
 
 
-def preflight(env: dict[str, str], ls_remote=git_ls_remote) -> dict[str, str]:
+def preflight(env: dict[str, str], ls_remote=git_ls_remote) -> PreflightState:
     workspace = env.get("GITHUB_WORKSPACE") or ""
     if not workspace:
         raise WalkError("GITHUB_WORKSPACE is missing")
@@ -690,14 +700,14 @@ def preflight(env: dict[str, str], ls_remote=git_ls_remote) -> dict[str, str]:
         ls_remote=ls_remote,
     )
     shown_join = "master" if resolved == "weekly" else join_key
-    return {
-        "mode": resolved,
-        "join_key": shown_join,
-        "primary_repo": primary_repo,
-        "primary_sha": sha,
-        "primary_ref": primary_ref_label(resolved, ref, primary_repo, github_repository),
-        "canonical_repo": canonical_repo,
-    }
+    return PreflightState(
+        mode=resolved,
+        join_key=shown_join,
+        primary_repo=primary_repo,
+        primary_sha=sha,
+        primary_ref=primary_ref_label(resolved, ref, primary_repo, github_repository),
+        canonical_repo=canonical_repo,
+    )
 
 
 def _state_file() -> str:
@@ -719,6 +729,25 @@ def _read_state() -> dict:
         raise WalkError("walk state is missing")
     with open(path, encoding="utf-8") as handle:
         return json.load(handle)
+
+
+def _dump_preflight_state(state: PreflightState) -> dict:
+    payload = asdict(state)
+    payload["phase"] = "preflight"
+    return payload
+
+
+def _load_preflight_state(payload: dict) -> PreflightState:
+    if payload.get("phase") != "preflight":
+        raise WalkError("walk state is missing")
+    return PreflightState(
+        mode=payload["mode"],
+        join_key=payload["join_key"],
+        primary_repo=payload["primary_repo"],
+        primary_sha=payload["primary_sha"],
+        primary_ref=payload["primary_ref"],
+        canonical_repo=(payload.get("canonical_repo") or "").strip(),
+    )
 
 
 def _dump_state(state: State) -> dict:
@@ -807,37 +836,35 @@ def _workspace_manifest(_repo: str, repo_path: str) -> str | None:
 
 def _cmd_preflight() -> None:
     partial = preflight(dict(os.environ))
-    _write_state({"phase": "preflight", **partial})
-    _output("primary-repository", partial["primary_repo"])
-    _output("primary-sha", partial["primary_sha"])
+    _write_state(_dump_preflight_state(partial))
+    _output("primary-repository", partial.primary_repo)
+    _output("primary-sha", partial.primary_sha)
 
 
 def _cmd_read_primary() -> None:
-    payload = _read_state()
-    if payload.get("phase") != "preflight":
-        raise WalkError("walk state is missing")
+    partial = _load_preflight_state(_read_state())
     workspace = os.environ["GITHUB_WORKSPACE"]
     scratch = os.path.join(workspace, ".podval-scratch", ".podval", "composites.yml")
     if not os.path.isfile(scratch):
         raise WalkError(
-            _missing(payload["primary_repo"], payload["join_key"] or "primary", payload["primary_sha"])
+            _missing(partial.primary_repo, partial.join_key or "primary", partial.primary_sha)
         )
     with open(scratch, encoding="utf-8") as handle:
         manifest = parse_manifest(handle.read())
     check_primary_manifest(
         manifest.repo,
-        payload["primary_repo"],
-        (payload.get("canonical_repo") or "").strip(),
+        partial.primary_repo,
+        partial.canonical_repo,
     )
     assert_within_workspace(workspace, manifest.self_path)
     if manifest.self_path == ".podval-scratch":
         raise WalkError("self cannot be .podval-scratch")
     state = init_state(
         manifest,
-        payload["primary_sha"],
-        payload["mode"],
-        payload["join_key"],
-        payload["primary_ref"],
+        partial.primary_sha,
+        partial.mode,
+        partial.join_key,
+        partial.primary_ref,
     )
     _write_state(_dump_state(state))
     _output("self", manifest.self_path)
