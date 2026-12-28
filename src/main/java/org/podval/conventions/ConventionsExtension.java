@@ -50,15 +50,23 @@ public abstract class ConventionsExtension {
     if (parameters == null) {
       throw new GradleException("podval.scalaCompilerParameters must not be null");
     }
+    List<String> copy = new ArrayList<>(parameters);
+    for (String flag : copy) {
+      validateScalaCompilerParameter(flag);
+    }
     scalaCompilerParameters.clear();
-    scalaCompilerParameters.addAll(parameters);
+    scalaCompilerParameters.addAll(copy);
   }
 
   public void addScalaCompilerParameters(String... parameters) {
     if (parameters == null) {
       throw new GradleException("podval.scalaCompilerParameters must not be null");
     }
-    scalaCompilerParameters.addAll(Arrays.asList(parameters));
+    List<String> copy = Arrays.asList(parameters);
+    for (String flag : copy) {
+      validateScalaCompilerParameter(flag);
+    }
+    scalaCompilerParameters.addAll(copy);
   }
 
   public void removeScalaCompilerParameters(String... parameters) {
@@ -83,14 +91,17 @@ public abstract class ConventionsExtension {
       return false;
     }
     for (String prefix : JAVA_OUTPUT_FLAGS) {
-      if (flag.startsWith(prefix)) {
+      if (flag.equals(prefix) || flag.startsWith(prefix + ":") || flag.startsWith(prefix + "=")) {
         return true;
       }
     }
     return false;
   }
 
-  static void rejectJavaOutputFlag(String flag) {
+  static void validateScalaCompilerParameter(String flag) {
+    if (flag == null) {
+      throw new GradleException("podval.scalaCompilerParameters must not contain null");
+    }
     if (isJavaOutputFlag(flag)) {
       throw new GradleException(
         "podval.scalaCompilerParameters contains '" + flag + "'; set podval.javaOutputVersion instead"
@@ -102,14 +113,14 @@ public abstract class ConventionsExtension {
    * Live list so build scripts can {@code add} and {@code remove}.
    * Extends {@link AbstractList} so every mutation path ({@code add}, {@code addAll}, {@code set},
    * {@code replaceAll}, {@code listIterator}, {@code subList}) passes through {@link #add(int, String)}
-   * or {@link #set(int, String)} and rejects Java-output flags immediately.
+   * or {@link #set(int, String)} and rejects null and Java-output flags immediately.
    */
   static final class ScalaCompilerParameters extends AbstractList<String> {
     private final List<String> delegate = new ArrayList<>();
 
     ScalaCompilerParameters(List<String> initial) {
       for (String flag : initial) {
-        rejectJavaOutputFlag(flag);
+        validateScalaCompilerParameter(flag);
         delegate.add(flag);
       }
     }
@@ -126,14 +137,14 @@ public abstract class ConventionsExtension {
 
     @Override
     public void add(int index, String flag) {
-      rejectJavaOutputFlag(flag);
+      validateScalaCompilerParameter(flag);
       delegate.add(index, flag);
       modCount++;
     }
 
     @Override
     public String set(int index, String flag) {
-      rejectJavaOutputFlag(flag);
+      validateScalaCompilerParameter(flag);
       return delegate.set(index, flag);
     }
 
