@@ -48,17 +48,12 @@ public final class ConventionsPublishPlugin implements Plugin<Project> {
       }
       return base.getArchivesName().get();
     }));
-    Provider<String> gitHubRepositoryProperty = project.getProviders().gradleProperty("gitHubRepository");
-    extension.getGitHubRepository().convention(gitHubRepositoryProperty);
-    if (project != project.getRootProject()) {
-      project.getRootProject().getPluginManager().withPlugin(PLUGIN_ID, unused -> {
-        PublishExtension rootPublish =
-          project.getRootProject().getExtensions().getByType(PublishExtension.class);
-        extension.getGitHubRepository().convention(
-          rootPublish.getGitHubRepository().orElse(gitHubRepositoryProperty)
-        );
-      });
-    }
+    configureRootFallback(
+      project,
+      extension.getGitHubRepository(),
+      PublishExtension::getGitHubRepository,
+      "gitHubRepository"
+    );
     Provider<GitHubRepository> gitHubRepository = extension.getGitHubRepository()
       .orElse(project.getProviders().provider(() -> {
         // gradleProperty stays changing, so configuration cache probes the orElse fallback
@@ -240,23 +235,32 @@ public final class ConventionsPublishPlugin implements Plugin<Project> {
   }
 
   private static void configureIdentityConventions(Project project, PublishExtension extension) {
-    configureIdentityConvention(project, extension.getInceptionYear(), PublishExtension::getInceptionYear, "inceptionYear");
-    configureIdentityConvention(project, extension.getOrgName(), PublishExtension::getOrgName, "orgName");
-    configureIdentityConvention(project, extension.getOrgUrl(), PublishExtension::getOrgUrl, "orgUrl");
-    configureIdentityConvention(project, extension.getDeveloperId(), PublishExtension::getDeveloperId, "developerId");
-    configureIdentityConvention(project, extension.getDeveloperName(), PublishExtension::getDeveloperName, "developerName");
-    configureIdentityConvention(project, extension.getDeveloperEmail(), PublishExtension::getDeveloperEmail, "developerEmail");
-    configureIdentityConvention(project, extension.getDeveloperUrl(), PublishExtension::getDeveloperUrl, "developerUrl");
-    configureIdentityConvention(project, extension.getDeveloperTimezone(), PublishExtension::getDeveloperTimezone, "developerTimezone");
+    configureIdentityConvention(project, extension, PublishExtension::getInceptionYear, "inceptionYear");
+    configureIdentityConvention(project, extension, PublishExtension::getOrgName, "orgName");
+    configureIdentityConvention(project, extension, PublishExtension::getOrgUrl, "orgUrl");
+    configureIdentityConvention(project, extension, PublishExtension::getDeveloperId, "developerId");
+    configureIdentityConvention(project, extension, PublishExtension::getDeveloperName, "developerName");
+    configureIdentityConvention(project, extension, PublishExtension::getDeveloperEmail, "developerEmail");
+    configureIdentityConvention(project, extension, PublishExtension::getDeveloperUrl, "developerUrl");
+    configureIdentityConvention(project, extension, PublishExtension::getDeveloperTimezone, "developerTimezone");
   }
 
   private static void configureIdentityConvention(
     Project project,
-    Property<String> property,
+    PublishExtension extension,
     Function<PublishExtension, Property<String>> getter,
     String field
   ) {
-    Provider<String> fromProperty = project.getProviders().gradleProperty("podvalPublish." + field);
+    configureRootFallback(project, getter.apply(extension), getter, "podvalPublish." + field);
+  }
+
+  private static void configureRootFallback(
+    Project project,
+    Property<String> property,
+    Function<PublishExtension, Property<String>> getter,
+    String gradlePropertyName
+  ) {
+    Provider<String> fromProperty = project.getProviders().gradleProperty(gradlePropertyName);
     property.convention(fromProperty);
     if (project != project.getRootProject()) {
       project.getRootProject().getPluginManager().withPlugin(PLUGIN_ID, unused -> {

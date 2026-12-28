@@ -21,7 +21,8 @@ import java.util.List;
  * is present. Does not apply {@code java} or {@code scala}. Presence is a {@code File.listFiles}
  * walk of {@code sourceSets.main.java} that requires both the source set's string
  * includes/excludes and {@code getFilter()} (including {@code **}{@code /}{@code *.java}), read
- * when {@code compileJava} is configured, not {@code SourceDirectorySet.isEmpty()}.
+ * in {@code afterEvaluate} when {@code compileJava} is configured, not
+ * {@code SourceDirectorySet.isEmpty()}.
  * When {@code java-gradle-plugin} is applied and {@code podval.compileJavaEnabled} is unset,
  * {@code compileJava} stays enabled. An explicit true or false still wins. Only the task
  * named {@code compileJava} changes. Does not call {@code allowJdkRestrictedAccess}.
@@ -59,18 +60,18 @@ public final class ConventionsPlugin implements Plugin<Project> {
       // zincVersion stays on ScalaBasePlugin.DEFAULT_ZINC_VERSION.
       // ConventionsSettingsPlugin.rejectNewerZinc keeps newer org.scala-sbt:zinc_*
       // candidates out of dependencyUpdates.
-      // plugins {} returns before the build script assigns formatScala.
-      project.afterEvaluate(ignored -> {
-        if (podval.getFormatScala().get()) {
-          ScalafmtConf.install(project);
-        }
-      });
     });
 
-    // After the build script edits compileJavaEnabled and scalaCompilerParameters,
-    // including when compileJava or compileScala is already realized.
-    // A later afterEvaluate may still append on the task.
+    // After the build script edits formatScala, allowJdkRestrictedAccess/applicationDefaultJvmArgs,
+    // compileJavaEnabled, and scalaCompilerParameters, including when compileJava or compileScala
+    // is already realized. A later afterEvaluate may still append on the task.
     project.afterEvaluate(ignored -> {
+      if (project.getPluginManager().hasPlugin("scala") && podval.getFormatScala().get()) {
+        ScalafmtConf.install(project);
+      }
+      if (podval.isJdkRestrictedAccess() && project.getPluginManager().hasPlugin("application")) {
+        mergeRestrictedAccessIntoApplicationDefaults(project);
+      }
       if (project.getPluginManager().hasPlugin("java")) {
         project.getTasks().withType(JavaCompile.class).configureEach(task -> {
           if (!JavaPlugin.COMPILE_JAVA_TASK_NAME.equals(task.getName())) {
@@ -100,10 +101,11 @@ public final class ConventionsPlugin implements Plugin<Project> {
       addRestrictedAccessArgs(task);
     });
     project.getTasks().withType(Test.class).configureEach(ConventionsPlugin::addRestrictedAccessArgs);
-    // After the build script assigns applicationDefaultJvmArgs. run and the start script read that list.
-    project.getPluginManager().withPlugin("application", unused ->
-      project.afterEvaluate(ignored -> mergeRestrictedAccessIntoApplicationDefaults(project))
-    );
+    if (project.getState().getExecuted()) {
+      project.getPluginManager().withPlugin("application", unused ->
+        mergeRestrictedAccessIntoApplicationDefaults(project)
+      );
+    }
   }
 
   private static void mergeRestrictedAccessIntoApplicationDefaults(Project project) {
