@@ -386,6 +386,27 @@ final class ConventionsPluginTest {
   }
 
   @Test
+  void compileJavaHandlesSymlinkCycleInMainJavaSources() throws IOException {
+    Path sub = projectDir.resolve("src/main/java/a");
+    Files.createDirectories(sub);
+    Files.createSymbolicLink(sub.resolve("loop"), sub.getParent());
+    writeSettingsWithConventions();
+    writeBuild(
+      """
+      plugins {
+        id 'java-library'
+        id 'org.podval.conventions'
+      }
+      gradle.projectsEvaluated {
+        assert !tasks.named('compileJava').get().enabled
+      }
+      """
+    );
+    BuildResult result = runner("help").build();
+    assertTrue(result.getOutput().contains("BUILD SUCCESSFUL"), result.getOutput());
+  }
+
+  @Test
   void compileJavaStaysEnabledWhenMainSourceHasFiles() throws IOException {
     writeSettingsWithConventions();
     writeJavaSource("src/main/java/Hello.java");
