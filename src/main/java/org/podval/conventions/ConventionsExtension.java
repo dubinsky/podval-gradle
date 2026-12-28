@@ -3,7 +3,9 @@ package org.podval.conventions;
 import org.gradle.api.GradleException;
 import org.gradle.api.provider.Property;
 import org.gradle.jvm.toolchain.JavaLanguageVersion;
+import java.util.AbstractList;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /** {@code podval { }} block on {@code org.podval.conventions}. */
@@ -48,6 +50,20 @@ public abstract class ConventionsExtension {
     scalaCompilerParameters.addAll(parameters);
   }
 
+  public void addScalaCompilerParameters(String... parameters) {
+    if (parameters == null) {
+      throw new GradleException("podval.scalaCompilerParameters must not be null");
+    }
+    scalaCompilerParameters.addAll(Arrays.asList(parameters));
+  }
+
+  public void removeScalaCompilerParameters(String... parameters) {
+    if (parameters == null) {
+      return;
+    }
+    scalaCompilerParameters.removeAll(Arrays.asList(parameters));
+  }
+
   private static final List<String> JAVA_OUTPUT_FLAGS = List.of(
     "-release",
     "--release",
@@ -80,60 +96,47 @@ public abstract class ConventionsExtension {
 
   /**
    * Live list so build scripts can {@code add} and {@code remove}.
-   * A {@code -release} or {@code -java-output-version} entry fails on mutation.
+   * Extends {@link AbstractList} so every mutation path ({@code add}, {@code addAll}, {@code set},
+   * {@code replaceAll}, {@code listIterator}, {@code subList}) passes through {@link #add(int, String)}
+   * or {@link #set(int, String)} and rejects Java-output flags immediately.
    */
-  static final class ScalaCompilerParameters extends ArrayList<String> {
+  static final class ScalaCompilerParameters extends AbstractList<String> {
+    private final List<String> delegate = new ArrayList<>();
+
     ScalaCompilerParameters(List<String> initial) {
-      super();
       for (String flag : initial) {
-        super.add(flag);
+        rejectJavaOutputFlag(flag);
+        delegate.add(flag);
       }
     }
 
     @Override
-    public boolean add(String flag) {
-      rejectJavaOutputFlag(flag);
-      return super.add(flag);
+    public String get(int index) {
+      return delegate.get(index);
+    }
+
+    @Override
+    public int size() {
+      return delegate.size();
     }
 
     @Override
     public void add(int index, String flag) {
       rejectJavaOutputFlag(flag);
-      super.add(index, flag);
-    }
-
-    @Override
-    public boolean addAll(java.util.Collection<? extends String> flags) {
-      for (String flag : flags) {
-        rejectJavaOutputFlag(flag);
-      }
-      return super.addAll(flags);
-    }
-
-    @Override
-    public boolean addAll(int index, java.util.Collection<? extends String> flags) {
-      for (String flag : flags) {
-        rejectJavaOutputFlag(flag);
-      }
-      return super.addAll(index, flags);
+      delegate.add(index, flag);
+      modCount++;
     }
 
     @Override
     public String set(int index, String flag) {
       rejectJavaOutputFlag(flag);
-      return super.set(index, flag);
+      return delegate.set(index, flag);
     }
 
     @Override
-    public void replaceAll(java.util.function.UnaryOperator<String> operator) {
-      List<String> next = new ArrayList<>(size());
-      for (String flag : this) {
-        String replaced = operator.apply(flag);
-        rejectJavaOutputFlag(replaced);
-        next.add(replaced);
-      }
-      super.clear();
-      super.addAll(next);
+    public String remove(int index) {
+      modCount++;
+      return delegate.remove(index);
     }
   }
 
