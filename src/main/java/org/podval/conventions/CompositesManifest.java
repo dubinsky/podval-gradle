@@ -7,6 +7,7 @@ import java.nio.charset.CharsetDecoder;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -241,9 +242,9 @@ final class CompositesManifest {
   private static Manifest validate(String repoRaw, String selfPathRaw, List<Map<String, String>> items) {
     GitHubRepository repo = parseRepo(repoRaw);
     ManifestPath selfPath = parsePath(selfPathRaw);
-    List<GitHubRepository> seenRepos = new ArrayList<>();
-    List<ManifestPath> seenPaths = new ArrayList<>();
-    List<String> seenProperties = new ArrayList<>();
+    Set<GitHubRepository> seenRepos = new HashSet<>();
+    Set<ManifestPath> seenPaths = new HashSet<>();
+    Set<String> seenProperties = new HashSet<>();
     List<Include> parsed = new ArrayList<>();
     for (Map<String, String> item : items) {
       GitHubRepository includeRepo = parseRepo(item.get("repo"));
@@ -258,18 +259,15 @@ final class CompositesManifest {
       if (includePath.equals(selfPath)) {
         throw new ParseException("includes path equals self: " + includePath.format());
       }
-      if (seenRepos.contains(includeRepo)) {
+      if (!seenRepos.add(includeRepo)) {
         throw new ParseException("duplicate repo: " + includeRepo.fullName());
       }
-      if (seenPaths.contains(includePath)) {
+      if (!seenPaths.add(includePath)) {
         throw new ParseException("duplicate path: " + includePath.format());
       }
-      if (seenProperties.contains(includeProperty)) {
+      if (!seenProperties.add(includeProperty)) {
         throw new ParseException("duplicate property: " + includeProperty);
       }
-      seenRepos.add(includeRepo);
-      seenPaths.add(includePath);
-      seenProperties.add(includeProperty);
       parsed.add(new Include(includeRepo, includePath, includeProperty));
     }
     return new Manifest(repo, selfPath, List.copyOf(parsed));
@@ -284,7 +282,7 @@ final class CompositesManifest {
   }
 
   private static ManifestPath parsePath(String path) {
-    String[] parts = GitHubRepository.splitTwoSegments(path);
+    String[] parts = Segments.splitTwo(path);
     if (parts == null) {
       throw new ParseException("invalid path: " + path);
     }
