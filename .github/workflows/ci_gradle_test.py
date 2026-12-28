@@ -80,6 +80,24 @@ class CiGradleTest(unittest.TestCase):
                 "SITE_PUBLISHER_PRODUCTION=true\nFOO_BAR=1\n",
             )
 
+    def test_environment_strips_cr_from_crlf_lines(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            github_env = Path(tmp) / "github.env"
+            github_env.write_text("", encoding="utf-8")
+            result = self.run_script(
+                self.env_script,
+                {
+                    "GITHUB_ENV": str(github_env),
+                    "GRADLE_ENVIRONMENT": "SITE_PUBLISHER_PRODUCTION=true\r\n\r\nFOO_BAR=1\r\n",
+                },
+                Path(tmp),
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(
+                github_env.read_text(encoding="utf-8"),
+                "SITE_PUBLISHER_PRODUCTION=true\nFOO_BAR=1\n",
+            )
+
     def test_environment_rejects_heredoc_injection(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             github_env = Path(tmp) / "github.env"
