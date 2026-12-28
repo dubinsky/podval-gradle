@@ -3162,6 +3162,34 @@ final class ConventionsPluginTest {
   }
 
   @Test
+  void blankConfiguredCheckoutFallsBackToPackagedConf() throws IOException {
+    writeSettingsWithConventions();
+    writeBuild(
+      """
+      plugins {
+        id 'scala'
+        id 'org.podval.conventions'
+      }
+      podval {
+        formatScala = true
+      }
+      """
+    );
+    Files.writeString(projectDir.resolve(".scalafmt.conf"), "version = 0\n", StandardCharsets.UTF_8);
+    BuildResult result = GradleRunner.create()
+      .withProjectDir(projectDir.toFile())
+      .withPluginClasspath()
+      .withArguments("help", "-PpodvalGradleDir=   ")
+      .forwardOutput()
+      .build();
+    assertTrue(result.getOutput().contains("BUILD SUCCESSFUL"), result.getOutput());
+    assertEquals(
+      Files.readString(repoRoot().resolve(".scalafmt.conf")),
+      Files.readString(projectDir.resolve(".scalafmt.conf"))
+    );
+  }
+
+  @Test
   void manifestRelativeSuppliesScalafmtConf() throws IOException {
     Path root = projectDir.resolve("OpenTorah/app");
     Files.createDirectories(root);
