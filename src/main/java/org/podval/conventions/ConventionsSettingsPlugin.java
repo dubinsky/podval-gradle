@@ -2,17 +2,12 @@ package org.podval.conventions;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.ByteBuffer;
-import java.nio.charset.CharacterCodingException;
-import java.nio.charset.CharsetDecoder;
-import java.nio.charset.CodingErrorAction;
-import java.nio.charset.StandardCharsets;
 import com.github.benmanes.gradle.versions.updates.DependencyUpdatesTask;
 import nmcp.NmcpSettings;
 import org.gradle.api.GradleException;
 import org.gradle.api.Plugin;
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier;
-import org.gradle.api.file.RegularFile;
+import org.gradle.api.file.Directory;
 import org.gradle.api.initialization.Settings;
 import org.gradle.api.logging.Logger;
 import org.gradle.api.logging.Logging;
@@ -99,25 +94,20 @@ public final class ConventionsSettingsPlugin implements Plugin<Settings> {
   }
 
   private static void includeLibraries(Settings settings) {
-    RegularFile manifestFile = settings.getLayout().getSettingsDirectory().file(".podval/composites.yml");
-    byte[] bytes = settings.getProviders().fileContents(manifestFile).getAsBytes().getOrNull();
-    if (bytes == null) {
+    Directory settingsDirectory = settings.getLayout().getSettingsDirectory();
+    CompositesManifest.Manifest manifest =
+      CompositesManifest.load(settingsDirectory, settings.getProviders());
+    if (manifest == null) {
       return;
     }
-    String manifestPath = manifestFile.getAsFile().getAbsolutePath();
-    CompositesManifest.Manifest manifest;
-    try {
-      manifest = CompositesManifest.parse(decodeUtf8(bytes, manifestPath));
-    } catch (CompositesManifest.ParseException failure) {
-      throw new GradleException(manifestPath + ": " + failure.getMessage());
-    }
+    String manifestPath = settingsDirectory.file(CompositesManifest.RELATIVE_PATH).getAsFile().getAbsolutePath();
     File settingsDir = settings.getSettingsDir();
     File settingsCanonical = canonical(settingsDir, manifestPath);
     for (CompositesManifest.Include include : manifest.includes()) {
       if (skipped(include)) {
         continue;
       }
-      String relative = CompositesManifest.relativePath(manifest.selfPath(), include.path());
+      String relative = manifest.selfPath().relativeTo(include.path());
       String override = settings.getProviders().gradleProperty(include.property()).getOrNull();
       if (override != null && override.isBlank()) {
         LOGGER.warn(
@@ -131,7 +121,7 @@ public final class ConventionsSettingsPlugin implements Plugin<Settings> {
       if (canonical(dir, manifestPath).equals(settingsCanonical)) {
         continue;
       }
-      if (dir.isDirectory() && new File(dir, "settings.gradle").isFile()) {
+      if (CompositesManifest.isGradleCheckout(dir)) {
         settings.includeBuild(dir);
       } else {
         String message = "org.podval.conventions.settings: skip includeBuild of "
@@ -148,17 +138,6 @@ public final class ConventionsSettingsPlugin implements Plugin<Settings> {
 
   private static boolean skipped(CompositesManifest.Include include) {
     return "podvalGradleDir".equals(include.property());
-  }
-
-  static String decodeUtf8(byte[] bytes, String manifestPath) {
-    try {
-      CharsetDecoder decoder = StandardCharsets.UTF_8.newDecoder()
-        .onMalformedInput(CodingErrorAction.REPORT)
-        .onUnmappableCharacter(CodingErrorAction.REPORT);
-      return decoder.decode(ByteBuffer.wrap(bytes)).toString();
-    } catch (CharacterCodingException failure) {
-      throw new GradleException(manifestPath + ": " + failure.getMessage());
-    }
   }
 
   private static File canonical(File file, String manifestPath) {

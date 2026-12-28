@@ -916,9 +916,9 @@ includes:
             [
                 f"M\t{empty}\t{PG}\t{PATH[PG]}",
                 f"M\t{opentorah}\t{OP}\t{PATH[OP]}",
-                f"E\t{opentorah}\t{PG}\t{PATH[PG]}\tpodvalGradleDir",
-                f"E\t{opentorah}\t{SP}\t{PATH[SP]}\tsitePublisherDir",
-                f"E\t{opentorah}\t{XML}\t{PATH[XML]}\txmlDir",
+                f"E\t{opentorah}\t{PG}\t{PATH[PG]}\tpodvalGradleDir\t../../{PATH[PG]}",
+                f"E\t{opentorah}\t{SP}\t{PATH[SP]}\tsitePublisherDir\t../../{PATH[SP]}",
+                f"E\t{opentorah}\t{XML}\t{PATH[XML]}\txmlDir\t../../{PATH[XML]}",
             ],
         )
 

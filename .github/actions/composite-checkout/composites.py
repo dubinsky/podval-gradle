@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import json
 import os
-import posixpath
 import re
 import subprocess
 import sys
@@ -326,17 +325,16 @@ def _validate_repo(repo: str) -> None:
 
 def _validate_path(path: str) -> None:
     parts = path.split("/")
-    if (
-        "\\" in path
-        or path.startswith("/")
-        or path.endswith("/")
-        or len(parts) != 2
-        or not _segment(parts[0])
-        or not _segment(parts[1])
-        or posixpath.normpath(path) != path
-        or path == ".podval-scratch"
-    ):
+    if len(parts) != 2 or not _segment(parts[0]) or not _segment(parts[1]):
         raise ParseError(f"invalid path: {path}")
+
+
+def relative_path(self_path: str, include_path: str) -> str:
+    self_group, _ = self_path.split("/", 1)
+    include_group, include_name = include_path.split("/", 1)
+    if self_group == include_group:
+        return f"../{include_name}"
+    return f"../../{include_path}"
 
 
 def remote_failure(repo: str, branch: str, code: int) -> str:
@@ -857,8 +855,6 @@ def _cmd_read_primary() -> None:
         partial.canonical_repo,
     )
     assert_within_workspace(workspace, manifest.self_path)
-    if manifest.self_path == ".podval-scratch":
-        raise WalkError("self cannot be .podval-scratch")
     state = init_state(
         manifest,
         partial.primary_sha,
@@ -917,7 +913,8 @@ def _cmd_edges(paths: list[str]) -> None:
     for path, manifest in parsed:
         print(f"M\t{path}\t{manifest.repo}\t{manifest.self_path}")
         for include in manifest.includes:
-            print(f"E\t{path}\t{include.repo}\t{include.path}\t{include.property}")
+            rel = relative_path(manifest.self_path, include.path)
+            print(f"E\t{path}\t{include.repo}\t{include.path}\t{include.property}\t{rel}")
 
 
 def _fail(message: str) -> None:
