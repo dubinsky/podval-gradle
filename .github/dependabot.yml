@@ -8,7 +8,12 @@ updates:
       interval: weekly
       day: monday
     groups:
+      podval-gradle:
+        patterns:
+          - "dubinsky/podval-gradle/*"
       github-actions:
         patterns:
           - "*"
+        exclude-patterns:
+          - "dubinsky/podval-gradle/*"
         group-by: dependency-name

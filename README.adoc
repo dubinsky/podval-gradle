@@ -550,15 +550,22 @@ updates:
       interval: weekly
       day: monday
     groups:
+      podval-gradle:
+        patterns:
+          - "dubinsky/podval-gradle/*"
       github-actions:
         patterns:
           - "*"
+        exclude-patterns:
+          - "dubinsky/podval-gradle/*"
         group-by: dependency-name
 ----
 
 `directories` with `/` searches `.github/workflows` and a root `action.yml` or `action.yaml`.
 `/.github/actions/*` searches composite actions such as `composite-checkout/action.yml`.
-`group-by: dependency-name` keeps a matching update in workflows and composite actions in one pull request.
+`podval-gradle` groups every `dubinsky/podval-gradle/*` workflow and action pin in that repository into one pull request instead of one per path.
+`github-actions` with `group-by: dependency-name` keeps each third-party action update across workflows and composite actions in one pull request, separate from `podval-gradle` pins.
+A repository with only `directory: /` only needs the `podval-gradle` group.
 The same file also opens pull requests when a SHA-pinned `uses:` line, with its `# vX.Y.Z` comment, has a newer release.
 Merging those is separate from merging a `podval-gradle` pin.
 A caller that pins this repository's workflows still updates those pins through its own Dependabot file.
