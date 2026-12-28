@@ -155,6 +155,10 @@ public abstract class ConventionsExtension {
     }
   }
 
+  boolean isJdkRestrictedAccess() {
+    return jdkRestrictedAccess;
+  }
+
   void onAllowJdkRestrictedAccess(Runnable action) {
     this.onAllowJdkRestrictedAccess = action;
     if (jdkRestrictedAccess) {
