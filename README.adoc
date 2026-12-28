@@ -693,9 +693,10 @@ podvalPublish {
 }
 ----
 
-`gitHubRepository` may be the Gradle property of the same name.
+`gitHubRepository` falls back to the root project's `podvalPublish` extension (in multi-project builds) and then to
+the `gitHubRepository` Gradle property.
 The extension assignment wins.
-When both are absent, configuration throws `podvalPublish.gitHubRepository is required (e.g. 'dubinsky/xml')`.
+When all are absent, configuration throws `podvalPublish.gitHubRepository is required (e.g. 'dubinsky/xml')`.
 The value must be exact `owner/name`.
 Each segment matches `[A-Za-z0-9._-]+` and is not `.` or `..`.
 URLs, extra slashes, empty segments, and surrounding whitespace fail.
@@ -706,7 +707,7 @@ extension (in multi-project builds) and then to the `podvalPublish.<field>` Grad
 `podvalPublish.orgName` in `gradle.properties`).
 `validatePodvalPublish` runs as part of `check` and fails when `gitHubRepository` or any required identity field is
 missing or blank.
-The jar `doFirst` throws `podvalPublish.orgName is required` when `orgName` is unset.
+`jar` fails with `podvalPublish.orgName is required` when `orgName` is unset.
 POM generation throws `podvalPublish.<field> is required` for each unset required developer or organization field.
 Developer `organization` and `organizationUrl` are copied from `orgName` and `orgUrl`.
 

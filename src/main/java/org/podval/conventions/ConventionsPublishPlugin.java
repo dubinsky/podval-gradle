@@ -48,23 +48,30 @@ public final class ConventionsPublishPlugin implements Plugin<Project> {
       }
       return base.getArchivesName().get();
     }));
-    // gradleProperty stays changing, so configuration cache probes the orElse fallback
-    // even when the property is present. Return it again instead of throwing.
     Provider<String> gitHubRepositoryProperty = project.getProviders().gradleProperty("gitHubRepository");
-    extension.getGitHubRepository().convention(
-      gitHubRepositoryProperty.orElse(
-        project.getProviders().provider(() -> {
-          String value = gitHubRepositoryProperty.getOrNull();
-          if (value != null) {
-            return value;
-          }
-          throw new GradleException(
-            "podvalPublish.gitHubRepository is required (e.g. 'dubinsky/xml')"
-          );
-        })
-      )
-    );
-    Provider<GitHubRepository> gitHubRepository = extension.getGitHubRepository().map(GitHubRepository::parse);
+    extension.getGitHubRepository().convention(gitHubRepositoryProperty);
+    if (project != project.getRootProject()) {
+      project.getRootProject().getPluginManager().withPlugin(PLUGIN_ID, unused -> {
+        PublishExtension rootPublish =
+          project.getRootProject().getExtensions().getByType(PublishExtension.class);
+        extension.getGitHubRepository().convention(
+          rootPublish.getGitHubRepository().orElse(gitHubRepositoryProperty)
+        );
+      });
+    }
+    Provider<GitHubRepository> gitHubRepository = extension.getGitHubRepository()
+      .orElse(project.getProviders().provider(() -> {
+        // gradleProperty stays changing, so configuration cache probes the orElse fallback
+        // even when the property is present. Return it again instead of throwing.
+        String value = extension.getGitHubRepository().getOrNull();
+        if (value != null) {
+          return value;
+        }
+        throw new GradleException(
+          "podvalPublish.gitHubRepository is required (e.g. 'dubinsky/xml')"
+        );
+      }))
+      .map(GitHubRepository::parse);
     configureIdentityConventions(project, extension);
     registerPublishValidation(project, extension, gitHubRepository);
 
@@ -313,8 +320,8 @@ public final class ConventionsPublishPlugin implements Plugin<Project> {
     GradlePluginDevelopmentExtension gradlePlugin =
       project.getExtensions().getByType(GradlePluginDevelopmentExtension.class);
     Provider<String> gitHubRepositoryUrl = gitHubRepository.map(GitHubRepository::httpsUrl);
-    gradlePlugin.getWebsite().set(gitHubRepositoryUrl);
-    gradlePlugin.getVcsUrl().set(gitHubRepositoryUrl.map(url -> url + ".git"));
+    gradlePlugin.getWebsite().convention(gitHubRepositoryUrl);
+    gradlePlugin.getVcsUrl().convention(gitHubRepositoryUrl.map(url -> url + ".git"));
   }
 
   private static void configureSigning(Project project) {
