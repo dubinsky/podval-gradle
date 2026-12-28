@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-28
+
+- Git-only tag. Maven Central remains at 0.6.0.
 - `org.podval.conventions.publish` uses `.convention(...)` for `gradlePlugin` `website`/`vcsUrl` and inherits
   `podvalPublish.gitHubRepository` from root `podvalPublish` in multi-project builds.
 - `ConventionsExtension` matches exact or separator-delimited Java-output flags and validates
