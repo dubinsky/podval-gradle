@@ -55,7 +55,7 @@ final class ScalafmtConf {
   private static File localConf(Project root, Directory settingsDirectory) {
     File settingsDir = settingsDirectory.getAsFile();
     String configured = root.getProviders().gradleProperty(DIR_PROPERTY).getOrNull();
-    if (configured != null) {
+    if (configured != null && !configured.isBlank()) {
       File checkout = CompositesManifest.configuredFile(settingsDir, configured);
       File conf = confIn(checkout);
       if (conf == null) {
