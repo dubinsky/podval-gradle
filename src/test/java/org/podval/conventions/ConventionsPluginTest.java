@@ -1207,6 +1207,67 @@ final class ConventionsPluginTest {
   }
 
   @Test
+  void jarRejectsBlankOrgName() throws IOException {
+    writeSettingsWithConventions();
+    writeBuild(
+      """
+      plugins {
+        id 'java-library'
+        id 'org.podval.conventions.publish'
+      }
+      podvalPublish {
+        gitHubRepository = 'dubinsky/xml'
+        orgName = '   '
+      }
+      """
+    );
+    BuildResult result = runner("jar").buildAndFail();
+    assertTrue(result.getOutput().contains("podvalPublish.orgName is required"), result.getOutput());
+  }
+
+  @Test
+  void jarRerunsWhenManifestIdentityChanges() throws IOException {
+    writeSettingsWithConventions();
+    writeBuild(
+      """
+      plugins {
+        id 'java-library'
+        id 'org.podval.conventions.publish'
+      }
+      version = '1.0.0'
+      podvalPublish {
+        gitHubRepository = 'dubinsky/xml'
+        name = 'Initial Name'
+        orgName = 'Initial Org'
+      }
+      """
+    );
+    BuildResult first = runner("jar").build();
+    assertEquals(TaskOutcome.SUCCESS, first.task(":jar").getOutcome());
+    writeBuild(
+      """
+      plugins {
+        id 'java-library'
+        id 'org.podval.conventions.publish'
+      }
+      version = '1.0.0'
+      podvalPublish {
+        gitHubRepository = 'dubinsky/xml'
+        name = 'Updated Name'
+        orgName = 'Updated Org'
+      }
+      """
+    );
+    BuildResult second = runner("jar").build();
+    assertEquals(TaskOutcome.SUCCESS, second.task(":jar").getOutcome());
+    Path jar = projectDir.resolve("build/libs/conventions-test-1.0.0.jar");
+    try (JarFile jarFile = new JarFile(jar.toFile())) {
+      assertEquals("Updated Name", jarFile.getManifest().getMainAttributes().getValue("Implementation-Title"));
+      assertEquals("Updated Org", jarFile.getManifest().getMainAttributes().getValue("Implementation-Vendor"));
+    }
+  }
+
+  @Test
   void pomRequiresOrgName() throws IOException {
     assertPomRequires("orgName", identityWithout("orgName"));
   }

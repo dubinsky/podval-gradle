@@ -212,18 +212,17 @@ public final class ConventionsPublishPlugin implements Plugin<Project> {
     java.withSourcesJar();
     project.getTasks().named(JavaPlugin.JAR_TASK_NAME, Jar.class, jar -> {
       jar.setDuplicatesStrategy(DuplicatesStrategy.EXCLUDE);
-      Provider<String> vendor = extension.getOrgName();
+      Provider<String> vendor = required(project, extension.getOrgName(), "orgName");
       Provider<String> implVersion = jar.getArchiveVersion();
       Provider<String> title = extension.getName();
+      jar.getInputs().property("podvalPublish.implementationTitle", title);
+      jar.getInputs().property("podvalPublish.implementationVersion", implVersion);
+      jar.getInputs().property("podvalPublish.implementationVendor", vendor);
       jar.doFirst(task -> {
-        String orgName = vendor.getOrNull();
-        if (orgName == null) {
-          throw new GradleException("podvalPublish.orgName is required");
-        }
         Map<String, Object> attributes = new LinkedHashMap<>();
         attributes.put("Implementation-Title", title.get());
         attributes.put("Implementation-Version", implVersion.get());
-        attributes.put("Implementation-Vendor", orgName);
+        attributes.put("Implementation-Vendor", vendor.get());
         ((Jar) task).getManifest().attributes(attributes);
       });
     });
@@ -275,48 +274,53 @@ public final class ConventionsPublishPlugin implements Plugin<Project> {
     Provider<String> gitHubRepositoryUrl = gitHubRepository.map(GitHubRepository::httpsUrl);
     Provider<String> orgName = required(project, extension.getOrgName(), "orgName");
     Provider<String> orgUrl = required(project, extension.getOrgUrl(), "orgUrl");
-    publication.getPom().getName().set(extension.getName());
-    publication.getPom().getDescription().set(project.provider(project::getDescription));
-    publication.getPom().getUrl().set(gitHubRepositoryUrl);
+    publication.getPom().getName().convention(extension.getName());
+    publication.getPom().getDescription().convention(project.provider(project::getDescription));
+    publication.getPom().getUrl().convention(gitHubRepositoryUrl);
     publication.getPom().getInceptionYear().convention(extension.getInceptionYear());
     publication.getPom().scm(scm -> {
-      scm.getUrl().set(gitHubRepositoryUrl);
-      scm.getConnection().set(gitHubRepository.map(repo ->
+      scm.getUrl().convention(gitHubRepositoryUrl);
+      scm.getConnection().convention(gitHubRepository.map(repo ->
         "scm:git:" + repo.httpsUrl() + ".git"
       ));
-      scm.getDeveloperConnection().set(gitHubRepository.map(repo ->
+      scm.getDeveloperConnection().convention(gitHubRepository.map(repo ->
         "scm:git:ssh://git@github.com/" + repo.owner() + "/" + repo.name() + ".git"
       ));
     });
     publication.getPom().issueManagement(issues -> {
-      issues.getSystem().set("GitHub");
-      issues.getUrl().set(gitHubRepositoryUrl.map(url -> url + "/issues"));
+      issues.getSystem().convention("GitHub");
+      issues.getUrl().convention(gitHubRepositoryUrl.map(url -> url + "/issues"));
     });
     publication.getPom().ciManagement(ci -> {
-      ci.getSystem().set("GitHub Actions");
-      ci.getUrl().set(gitHubRepositoryUrl.map(url -> url + "/actions"));
+      ci.getSystem().convention("GitHub Actions");
+      ci.getUrl().convention(gitHubRepositoryUrl.map(url -> url + "/actions"));
     });
     publication.getPom().licenses(licenses -> licenses.license(license -> {
-      license.getName().set("Apache-2.0");
-      license.getUrl().set("https://www.apache.org/licenses/LICENSE-2.0.txt");
+      license.getName().convention("Apache-2.0");
+      license.getUrl().convention("https://www.apache.org/licenses/LICENSE-2.0.txt");
     }));
     publication.getPom().organization(organization -> {
-      organization.getName().set(orgName);
-      organization.getUrl().set(orgUrl);
+      organization.getName().convention(orgName);
+      organization.getUrl().convention(orgUrl);
     });
     publication.getPom().developers(developers -> developers.developer(developer -> {
-      developer.getId().set(required(project, extension.getDeveloperId(), "developerId"));
-      developer.getName().set(required(project, extension.getDeveloperName(), "developerName"));
-      developer.getEmail().set(required(project, extension.getDeveloperEmail(), "developerEmail"));
-      developer.getUrl().set(required(project, extension.getDeveloperUrl(), "developerUrl"));
-      developer.getOrganization().set(orgName);
-      developer.getOrganizationUrl().set(orgUrl);
-      developer.getTimezone().set(extension.getDeveloperTimezone());
+      developer.getId().convention(required(project, extension.getDeveloperId(), "developerId"));
+      developer.getName().convention(required(project, extension.getDeveloperName(), "developerName"));
+      developer.getEmail().convention(required(project, extension.getDeveloperEmail(), "developerEmail"));
+      developer.getUrl().convention(required(project, extension.getDeveloperUrl(), "developerUrl"));
+      developer.getOrganization().convention(orgName);
+      developer.getOrganizationUrl().convention(orgUrl);
+      developer.getTimezone().convention(extension.getDeveloperTimezone());
     }));
   }
 
   private static Provider<String> required(Project project, Provider<String> value, String field) {
-    return value.orElse(project.getProviders().provider(() -> {
+    return value.map(v -> {
+      if (v.isBlank()) {
+        throw new GradleException("podvalPublish." + field + " is required");
+      }
+      return v;
+    }).orElse(project.getProviders().provider(() -> {
       throw new GradleException("podvalPublish." + field + " is required");
     }));
   }
