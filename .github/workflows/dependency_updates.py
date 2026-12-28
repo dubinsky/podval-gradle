@@ -106,6 +106,15 @@ class Pending:
     variables: list
 
 
+@dataclass(frozen=True)
+class HookResult:
+    applied: list
+    not_applied: list
+    allowed_paths: list[str]
+    pr_notes: list[str]
+    extra_applied: list
+
+
 @dataclass
 class EditResult:
     outcome: str
@@ -1051,11 +1060,13 @@ def _chosen_for(report: dict, group: str, name: str, current: str) -> str | None
     return None
 
 
-def validate_hook_output(payload: dict, generic: dict, report: dict) -> dict:
+def validate_hook_output(payload: dict, generic: EditResult | dict, report: dict) -> HookResult:
     if not isinstance(payload, dict):
         raise RuntimeError("caller hook output is not an object")
-    leftovers = {_row_key(row): row for row in generic.get("not_applied") or []}
-    applied_keys = {_row_key(row) for row in generic.get("applied") or []}
+    generic_not_applied = generic.not_applied if isinstance(generic, EditResult) else (generic.get("not_applied") or [])
+    generic_applied = generic.applied if isinstance(generic, EditResult) else (generic.get("applied") or [])
+    leftovers = {_row_key(row): row for row in generic_not_applied}
+    applied_keys = {_row_key(row) for row in generic_applied}
     report_coordinates = {
         (_text(row.get("group")), _text(row.get("name")))
         for row in (report.get("outdated") or {}).get("dependencies") or []
@@ -1110,7 +1121,7 @@ def validate_hook_output(payload: dict, generic: dict, report: dict) -> dict:
         updated = dict(remaining[key])
         updated["reason"] = reason
         remaining[key] = updated
-    for row in generic.get("not_applied") or []:
+    for row in generic_not_applied:
         key = _row_key(row)
         if key in remaining:
             not_applied.append(remaining[key])
@@ -1128,26 +1139,26 @@ def validate_hook_output(payload: dict, generic: dict, report: dict) -> dict:
         if not isinstance(note, str) or not note.strip():
             raise RuntimeError("caller hook pull request note is empty")
         notes.append(note)
-    return {
-        "applied": applied,
-        "not_applied": not_applied,
-        "allowed_paths": allowed,
-        "pr_notes": notes,
-        "extra_applied": extra_applied,
-    }
+    return HookResult(
+        applied=applied,
+        not_applied=not_applied,
+        allowed_paths=allowed,
+        pr_notes=notes,
+        extra_applied=extra_applied,
+    )
 
 
 def merge_hook_result(generic: EditResult, hook: dict, report: dict) -> EditResult:
-    merged = validate_hook_output(hook, generic.as_json(), report)
-    applied = list(generic.applied) + merged["applied"]
+    merged = validate_hook_output(hook, generic, report)
+    applied = list(generic.applied) + merged.applied
     order = []
     for row in (report.get("outdated") or {}).get("dependencies") or []:
         order.append((_text(row.get("group")), _text(row.get("name")), _text(row.get("version"))))
     rank = {key: index for index, key in enumerate(order)}
     applied.sort(key=lambda row: rank.get(_row_key(row), len(rank)))
-    not_applied = merged["not_applied"]
+    not_applied = list(merged.not_applied)
     not_applied.sort(key=lambda row: rank.get(_row_key(row), len(rank)))
-    extra_count = len(merged.get("extra_applied") or [])
+    extra_count = len(merged.extra_applied)
     if generic.outcome == "clean" and not applied and not generic.gradle_to:
         outcome = "clean"
     else:
@@ -1165,8 +1176,8 @@ def merge_hook_result(generic: EditResult, hook: dict, report: dict) -> EditResu
         repository=generic.repository,
         applied=applied,
         not_applied=not_applied,
-        allowed_paths=merged["allowed_paths"],
-        pr_notes=merged["pr_notes"],
+        allowed_paths=merged.allowed_paths,
+        pr_notes=merged.pr_notes,
     )
 
 

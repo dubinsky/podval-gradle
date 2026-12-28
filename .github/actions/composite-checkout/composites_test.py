@@ -1273,11 +1273,11 @@ class ActionHelperTest(unittest.TestCase):
                 _env(workspace, mode="weekly", repository=XML, ref="master", sha=hx(9)),
                 ls_remote,
             )
-        self.assertEqual(result["primary_sha"], hx(4))
-        self.assertEqual(result["primary_ref"], "master")
-        self.assertEqual(result["primary_repo"], XML)
-        self.assertEqual(result["mode"], "weekly")
-        self.assertNotEqual(result["primary_sha"], hx(9))
+        self.assertEqual(result.primary_sha, hx(4))
+        self.assertEqual(result.primary_ref, "master")
+        self.assertEqual(result.primary_repo, XML)
+        self.assertEqual(result.mode, "weekly")
+        self.assertNotEqual(result.primary_sha, hx(9))
 
     def test_preflight_pull_request_uses_the_head_and_ignores_repository_input(self):
         calls = []
@@ -1301,11 +1301,11 @@ class ActionHelperTest(unittest.TestCase):
                 ),
                 ls_remote,
             )
-        self.assertEqual(result["primary_repo"], OP)
-        self.assertEqual(result["primary_sha"], hx(5))
-        self.assertEqual(result["mode"], "branch")
-        self.assertEqual(result["join_key"], "feature-x")
-        self.assertEqual(result["canonical_repo"], "")
+        self.assertEqual(result.primary_repo, OP)
+        self.assertEqual(result.primary_sha, hx(5))
+        self.assertEqual(result.mode, "branch")
+        self.assertEqual(result.join_key, "feature-x")
+        self.assertEqual(result.canonical_repo, "")
         self.assertEqual(calls, [])
 
     def test_preflight_fork_pull_request_records_canonical_repo_and_keeps_the_head(self):
@@ -1330,13 +1330,13 @@ class ActionHelperTest(unittest.TestCase):
                 ),
                 ls_remote,
             )
-        self.assertEqual(result["primary_repo"], "lolgab/scalajs-gradle")
-        self.assertNotEqual(result["primary_repo"], XML)
-        self.assertNotEqual(result["primary_repo"], SJ)
-        self.assertEqual(result["primary_sha"], hx(5))
-        self.assertNotEqual(result["primary_sha"], hx(9))
-        self.assertEqual(result["canonical_repo"], SJ)
-        self.assertNotEqual(result["canonical_repo"], XML)
+        self.assertEqual(result.primary_repo, "lolgab/scalajs-gradle")
+        self.assertNotEqual(result.primary_repo, XML)
+        self.assertNotEqual(result.primary_repo, SJ)
+        self.assertEqual(result.primary_sha, hx(5))
+        self.assertNotEqual(result.primary_sha, hx(9))
+        self.assertEqual(result.canonical_repo, SJ)
+        self.assertNotEqual(result.canonical_repo, XML)
         self.assertEqual(calls, [])
 
     def test_preflight_same_repository_pull_request_leaves_canonical_repo_empty(self):
@@ -1354,8 +1354,8 @@ class ActionHelperTest(unittest.TestCase):
                     ),
                     Fake(),
                 )
-                self.assertEqual(result["canonical_repo"], "", pr_fork)
-                self.assertEqual(result["primary_repo"], SJ, pr_fork)
+                self.assertEqual(result.canonical_repo, "", pr_fork)
+                self.assertEqual(result.primary_repo, SJ, pr_fork)
 
     def test_preflight_fork_flag_other_than_true_leaves_canonical_repo_empty(self):
         with tempfile.TemporaryDirectory() as workspace:
@@ -1372,8 +1372,8 @@ class ActionHelperTest(unittest.TestCase):
                     ),
                     Fake(),
                 )
-                self.assertEqual(result["canonical_repo"], "", pr_fork)
-                self.assertEqual(result["primary_repo"], "lolgab/scalajs-gradle", pr_fork)
+                self.assertEqual(result.canonical_repo, "", pr_fork)
+                self.assertEqual(result.primary_repo, "lolgab/scalajs-gradle", pr_fork)
 
     def test_preflight_push_ignores_a_fork_flag(self):
         with tempfile.TemporaryDirectory() as workspace:
@@ -1388,9 +1388,9 @@ class ActionHelperTest(unittest.TestCase):
                 ),
                 Fake(),
             )
-        self.assertEqual(result["primary_repo"], SJ)
-        self.assertNotEqual(result["primary_repo"], "lolgab/scalajs-gradle")
-        self.assertEqual(result["canonical_repo"], "")
+        self.assertEqual(result.primary_repo, SJ)
+        self.assertNotEqual(result.primary_repo, "lolgab/scalajs-gradle")
+        self.assertEqual(result.canonical_repo, "")
 
     def test_preflight_push_of_default_branch_is_source(self):
         calls = []
@@ -1408,12 +1408,12 @@ class ActionHelperTest(unittest.TestCase):
                 _env(workspace, event="push", mode="auto", repository=PG, sha=hx(7), ref_name="feature-x"),
                 ls_remote,
             )
-        self.assertEqual(master["mode"], "source")
-        self.assertEqual(master["primary_sha"], hx(7))
-        self.assertEqual(master["primary_ref"], "event")
-        self.assertEqual(feature["mode"], "branch")
-        self.assertEqual(feature["join_key"], "feature-x")
-        self.assertEqual(feature["primary_ref"], "event")
+        self.assertEqual(master.mode, "source")
+        self.assertEqual(master.primary_sha, hx(7))
+        self.assertEqual(master.primary_ref, "event")
+        self.assertEqual(feature.mode, "branch")
+        self.assertEqual(feature.join_key, "feature-x")
+        self.assertEqual(feature.primary_ref, "event")
         self.assertEqual(calls, [])
 
     def test_preflight_empty_join_key_is_not_pins(self):
