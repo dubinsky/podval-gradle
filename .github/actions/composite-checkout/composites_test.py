@@ -1233,6 +1233,40 @@ class ActionHelperTest(unittest.TestCase):
             with self.assertRaises(composites.WalkError):
                 composites.assert_within_workspace(workspace, "/etc/passwd")
 
+    def test_read_primary_rejects_symlink_escaping_workspace(self):
+        with tempfile.TemporaryDirectory() as outer:
+            outside = os.path.join(outer, "outside.yml")
+            with open(outside, "w", encoding="utf-8") as handle:
+                handle.write(f"repo: {XML}\nself: Podval/xml\nincludes: []\n")
+            workspace = os.path.join(outer, "workspace")
+            runner_temp = os.path.join(outer, "temp")
+            os.makedirs(os.path.join(workspace, ".podval-scratch", ".podval"))
+            os.makedirs(runner_temp)
+            os.symlink(
+                outside,
+                os.path.join(workspace, ".podval-scratch", ".podval", "composites.yml"),
+            )
+            env = {
+                "GITHUB_WORKSPACE": workspace,
+                "RUNNER_TEMP": runner_temp,
+            }
+            with mock.patch.dict(os.environ, env, clear=False):
+                composites._write_state(
+                    composites._dump_preflight_state(
+                        composites.PreflightState(
+                            mode="pins",
+                            join_key="master",
+                            primary_repo=XML,
+                            primary_sha=hx(1),
+                            primary_ref="event",
+                            canonical_repo="",
+                        )
+                    )
+                )
+                with self.assertRaises(composites.WalkError) as caught:
+                    composites._cmd_read_primary()
+            self.assertIn("path escapes the workspace", str(caught.exception))
+
     def test_preflight_rejects_an_existing_git_dir_before_ls_remote(self):
         calls = []
 

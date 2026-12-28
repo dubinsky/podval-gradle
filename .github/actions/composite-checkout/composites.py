@@ -842,13 +842,12 @@ def _cmd_preflight() -> None:
 def _cmd_read_primary() -> None:
     partial = _load_preflight_state(_read_state())
     workspace = os.environ["GITHUB_WORKSPACE"]
-    scratch = os.path.join(workspace, ".podval-scratch", ".podval", "composites.yml")
-    if not os.path.isfile(scratch):
+    text = _workspace_manifest(partial.primary_repo, ".podval-scratch")
+    if text is None:
         raise WalkError(
             _missing(partial.primary_repo, partial.join_key or "primary", partial.primary_sha)
         )
-    with open(scratch, encoding="utf-8") as handle:
-        manifest = parse_manifest(handle.read())
+    manifest = parse_manifest(text)
     check_primary_manifest(
         manifest.repo,
         partial.primary_repo,
