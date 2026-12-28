@@ -15,8 +15,15 @@ public final class VersionFilters {
   private static final List<String> STABLE_KEYWORDS = List.of("RELEASE", "FINAL", "GA");
   private static final Pattern NUMERIC = Pattern.compile("^[0-9,.v-]+(-r)?$");
   private static final Pattern PADDED_NUMERIC = Pattern.compile("0\\d+");
+  // Besom stable line: 9.0.0-core.0.5, 6.20.0-core.0.5. Not 1.0.0-legacy, not 0.017.
+  static final Pattern BESOM_CORE_VERSION =
+    Pattern.compile("[0-9]+(\\.[0-9]+)*-core\\.[0-9]+(\\.[0-9]+)*");
 
   private VersionFilters() {}
+
+  public static boolean isBesomCore(String version) {
+    return version != null && BESOM_CORE_VERSION.matcher(version).matches();
+  }
 
   public static boolean reject(String version) {
     return reject(version, ignored -> false);
