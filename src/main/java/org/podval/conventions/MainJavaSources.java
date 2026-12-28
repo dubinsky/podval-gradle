@@ -11,6 +11,7 @@ import org.gradle.api.specs.Spec;
 import org.gradle.api.tasks.SourceSet;
 import org.gradle.api.tasks.util.PatternSet;
 import java.io.File;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.HashSet;
@@ -64,7 +65,7 @@ final class MainJavaSources {
     if (!dir.isDirectory()) {
       return false;
     }
-    if (!visiting.add(dir.getAbsolutePath())) {
+    if (!visiting.add(realPath(dir))) {
       return false;
     }
     File[] children = dir.listFiles();
@@ -89,6 +90,14 @@ final class MainJavaSources {
       }
     }
     return false;
+  }
+
+  private static String realPath(File dir) {
+    try {
+      return dir.toPath().toRealPath().toString();
+    } catch (IOException e) {
+      return dir.getAbsolutePath();
+    }
   }
 
   private static final class ListedFile implements FileTreeElement {
