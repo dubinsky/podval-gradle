@@ -2080,6 +2080,57 @@ final class ConventionsPluginTest {
       ),
       assigned.getOutput()
     );
+
+    writeBuild(
+      """
+      plugins {
+        id 'scala'
+        id 'org.podval.conventions'
+      }
+      scala.scalaVersion = '3.9.0'
+      podval.scalaCompilerParameters.add('--release')
+      """
+    );
+    BuildResult doubleDashRelease = runner("help").buildAndFail();
+    assertTrue(
+      doubleDashRelease.getOutput().contains(
+        "podval.scalaCompilerParameters contains '--release'; set podval.javaOutputVersion instead"
+      ),
+      doubleDashRelease.getOutput()
+    );
+  }
+
+  @Test
+  void twoTokenJavaOutputFlagValueIsStrippedOnMerge() throws IOException {
+    writeSettingsWithConventions();
+    writeBuild(
+      """
+      plugins {
+        id 'scala'
+      }
+      scala.scalaVersion = '3.9.0'
+      def compileScala = tasks.named('compileScala').get()
+      compileScala.scalaCompileOptions.additionalParameters = [
+        '-release', '17',
+        '-java-output-version', '21',
+        '--release', '11',
+        '-scalajs'
+      ]
+      pluginManager.apply 'org.podval.conventions'
+      tasks.register('assertFlags') {
+        doLast {
+          def params = tasks.named('compileScala').get().scalaCompileOptions.additionalParameters
+          assert params.contains('-scalajs')
+          assert params.contains('-java-output-version:25')
+          assert !params.contains('17')
+          assert !params.contains('21')
+          assert !params.contains('11')
+        }
+      }
+      """
+    );
+    BuildResult result = runner("assertFlags").build();
+    assertEquals(TaskOutcome.SUCCESS, result.task(":assertFlags").getOutcome());
   }
 
   @Test

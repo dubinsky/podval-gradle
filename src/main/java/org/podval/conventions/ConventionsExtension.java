@@ -55,8 +55,30 @@ public abstract class ConventionsExtension {
     scalaCompilerParameters.addAll(parameters);
   }
 
+  private static final List<String> JAVA_OUTPUT_FLAGS = List.of(
+    "-release",
+    "--release",
+    "-java-output-version"
+  );
+
+  static boolean isExactJavaOutputFlag(String flag) {
+    return flag != null && JAVA_OUTPUT_FLAGS.contains(flag);
+  }
+
+  static boolean isJavaOutputFlag(String flag) {
+    if (flag == null) {
+      return false;
+    }
+    for (String prefix : JAVA_OUTPUT_FLAGS) {
+      if (flag.startsWith(prefix)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   static void rejectJavaOutputFlag(String flag) {
-    if (flag != null && (flag.startsWith("-release") || flag.startsWith("-java-output-version"))) {
+    if (isJavaOutputFlag(flag)) {
       throw new GradleException(
         "podval.scalaCompilerParameters contains '" + flag + "'; set podval.javaOutputVersion instead"
       );
