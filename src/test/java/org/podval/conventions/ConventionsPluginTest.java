@@ -424,6 +424,28 @@ final class ConventionsPluginTest {
   }
 
   @Test
+  void compileJavaExplicitTrueWinsEvenWhenCompileJavaRealizedEarlier() throws IOException {
+    writeSettingsWithConventions();
+    writeBuild(
+      """
+      plugins {
+        id 'java-library'
+        id 'org.podval.conventions'
+      }
+      tasks.named('compileJava').get()
+      podval {
+        compileJavaEnabled = true
+      }
+      gradle.projectsEvaluated {
+        assert tasks.named('compileJava').get().enabled
+      }
+      """
+    );
+    BuildResult result = runner("help").build();
+    assertTrue(result.getOutput().contains("BUILD SUCCESSFUL"), result.getOutput());
+  }
+
+  @Test
   void compileJavaExplicitFalseOverridesPresentSources() throws IOException {
     writeSettingsWithConventions();
     writeJavaSource("src/main/java/Hello.java");

@@ -51,18 +51,6 @@ public final class ConventionsPlugin implements Plugin<Project> {
     project.getPluginManager().withPlugin("java", unused -> {
       JavaPluginExtension java = project.getExtensions().getByType(JavaPluginExtension.class);
       java.getToolchain().getLanguageVersion().convention(podval.getJvmLanguageVersion());
-      project.getTasks().withType(JavaCompile.class).configureEach(task -> {
-        if (!JavaPlugin.COMPILE_JAVA_TASK_NAME.equals(task.getName())) {
-          return;
-        }
-        if (!podval.getCompileJavaEnabled().get()) {
-          task.setEnabled(false);
-          project.getLogger().info(
-            "podval: disabled compileJava on {} because podval.compileJavaEnabled is false",
-            project.getPath()
-          );
-        }
-      });
     });
 
     project.getPluginManager().withPlugin("scala", unused -> {
@@ -79,11 +67,28 @@ public final class ConventionsPlugin implements Plugin<Project> {
       });
     });
 
-    // After the build script edits the list, including when compileScala is already realized.
+    // After the build script edits compileJavaEnabled and scalaCompilerParameters,
+    // including when compileJava or compileScala is already realized.
     // A later afterEvaluate may still append on the task.
-    project.afterEvaluate(ignored -> project.getTasks().withType(ScalaCompile.class).configureEach(
-      scalaCompile -> applyScalaFlags(scalaCompile, podval)
-    ));
+    project.afterEvaluate(ignored -> {
+      if (project.getPluginManager().hasPlugin("java")) {
+        project.getTasks().withType(JavaCompile.class).configureEach(task -> {
+          if (!JavaPlugin.COMPILE_JAVA_TASK_NAME.equals(task.getName())) {
+            return;
+          }
+          if (!podval.getCompileJavaEnabled().get()) {
+            task.setEnabled(false);
+            project.getLogger().info(
+              "podval: disabled compileJava on {} because podval.compileJavaEnabled is false",
+              project.getPath()
+            );
+          }
+        });
+      }
+      project.getTasks().withType(ScalaCompile.class).configureEach(
+        scalaCompile -> applyScalaFlags(scalaCompile, podval)
+      );
+    });
   }
 
   private static void configureJdkRestrictedAccess(Project project) {
