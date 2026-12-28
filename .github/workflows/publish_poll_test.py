@@ -381,24 +381,31 @@ class WorkflowTest(unittest.TestCase):
         self.assertLess(text.index("publishPlugins"), text.index("publish_poll.py"))
         self.assertIn("if: inputs.action == 'publish' || inputs.action == 'portal'", text)
         self.assertNotIn("${{ github.workflow_sha }}", text)
-        self.assertIn("SHA: ${{ job.workflow_sha }}", text)
+        self.assertIn("uses: $/.github/actions/checkout-workflow-tools", text)
+        self.assertIn("sha: ${{ job.workflow_sha }}", text)
         poll_step = text.split("- name: Poll published POMs", 1)[1]
         self.assertNotIn("secrets", poll_step)
         self.assertNotIn("ORG_GRADLE_PROJECT", poll_step)
         self.assertNotIn("GRADLE_PUBLISH", poll_step)
         self.assertNotIn("nmcpPublishDeployment", poll_step)
         self.assertNotIn("-PnmcpDeploymentId", poll_step)
+        self.assertIn(
+            'python3 "$RUNNER_TEMP/podval-gradle-workflow/.github/workflows/publish_poll.py"',
+            poll_step,
+        )
+        self.assertIn('--root "$GITHUB_WORKSPACE"', poll_step)
+        action = (
+            Path(__file__).resolve().parents[1] / "actions" / "checkout-workflow-tools" / "action.yml"
+        ).read_text(encoding="utf-8")
         for line in (
             'tool="$RUNNER_TEMP/podval-gradle-workflow"',
             'git init "$tool"',
-            "git -C \"$tool\" remote add origin https://github.com/dubinsky/podval-gradle.git",
+            'git -C "$tool" remote add origin https://github.com/dubinsky/podval-gradle.git',
             'git -C "$tool" fetch --depth 1 origin "$SHA"',
             'git -C "$tool" checkout --detach FETCH_HEAD',
             'tool checkout is not job.workflow_sha',
-            'python3 "$tool/.github/workflows/publish_poll.py"',
-            '--root "$GITHUB_WORKSPACE"',
         ):
-            self.assertIn(line, poll_step)
+            self.assertIn(line, action)
         self.assertNotIn("python3 .github/workflows/publish_poll.py", text)
 
     def test_check_runs_the_unit_test_next_to_dependency_updates(self):

@@ -86,26 +86,9 @@ jobs:
           git config --local http.https://github.com/.extraheader "$header"
 
       - name: Check out the called workflow
-        env:
-          SHA: ${{ job.workflow_sha }}
-        run: |
-          set -euo pipefail
-          tool="$RUNNER_TEMP/podval-gradle-workflow"
-          rm -rf "$tool"
-          git init "$tool"
-          git -C "$tool" remote add origin https://github.com/dubinsky/podval-gradle.git
-          if ! git -C "$tool" fetch --depth 1 origin "$SHA"; then
-            echo "::error::tool checkout fetch failed"
-            exit 1
-          fi
-          if ! git -C "$tool" checkout --detach FETCH_HEAD; then
-            echo "::error::tool checkout failed"
-            exit 1
-          fi
-          if [[ "$(git -C "$tool" rev-parse HEAD)" != "$SHA" ]]; then
-            echo "::error::tool checkout is not job.workflow_sha"
-            exit 1
-          fi
+        uses: $/.github/actions/checkout-workflow-tools
+        with:
+          sha: ${{ job.workflow_sha }}
 
       - name: Set up Java
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0

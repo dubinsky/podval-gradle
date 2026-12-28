@@ -82,26 +82,9 @@ jobs:
       # The caller checkout is the tag being published. It does not contain this script.
       # job.workflow_sha is the reusable workflow. github.workflow_sha is the caller.
       - name: Check out the called workflow
-        env:
-          SHA: ${{ job.workflow_sha }}
-        run: |
-          set -euo pipefail
-          tool="$RUNNER_TEMP/podval-gradle-workflow"
-          rm -rf "$tool"
-          git init "$tool"
-          git -C "$tool" remote add origin https://github.com/dubinsky/podval-gradle.git
-          if ! git -C "$tool" fetch --depth 1 origin "$SHA"; then
-            echo "::error::tool checkout fetch failed"
-            exit 1
-          fi
-          if ! git -C "$tool" checkout --detach FETCH_HEAD; then
-            echo "::error::tool checkout failed"
-            exit 1
-          fi
-          if [[ "$(git -C "$tool" rev-parse HEAD)" != "$SHA" ]]; then
-            echo "::error::tool checkout is not job.workflow_sha"
-            exit 1
-          fi
+        uses: $/.github/actions/checkout-workflow-tools
+        with:
+          sha: ${{ job.workflow_sha }}
 
       - name: Check dispatch inputs
         env:
@@ -142,26 +125,9 @@ jobs:
       # The caller checkout is the tag being published. It does not contain this script.
       # job.workflow_sha is the reusable workflow. github.workflow_sha is the caller.
       - name: Check out the called workflow
-        env:
-          SHA: ${{ job.workflow_sha }}
-        run: |
-          set -euo pipefail
-          tool="$RUNNER_TEMP/podval-gradle-workflow"
-          rm -rf "$tool"
-          git init "$tool"
-          git -C "$tool" remote add origin https://github.com/dubinsky/podval-gradle.git
-          if ! git -C "$tool" fetch --depth 1 origin "$SHA"; then
-            echo "::error::tool checkout fetch failed"
-            exit 1
-          fi
-          if ! git -C "$tool" checkout --detach FETCH_HEAD; then
-            echo "::error::tool checkout failed"
-            exit 1
-          fi
-          if [[ "$(git -C "$tool" rev-parse HEAD)" != "$SHA" ]]; then
-            echo "::error::tool checkout is not job.workflow_sha"
-            exit 1
-          fi
+        uses: $/.github/actions/checkout-workflow-tools
+        with:
+          sha: ${{ job.workflow_sha }}
 
       - name: Check dispatch inputs
         env:
@@ -271,10 +237,6 @@ jobs:
           }
           require ORG_GRADLE_PROJECT_mavenCentralUsername
           require ORG_GRADLE_PROJECT_mavenCentralPassword
-          if [[ ! "$NMCP_DEPLOYMENT_ID" =~ ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ ]]; then
-            echo "::error::publish requires a Central deployment id"
-            exit 1
-          fi
           log="${RUNNER_TEMP}/nmcp-publish.log"
           set +e
           set +o pipefail
@@ -323,26 +285,9 @@ jobs:
         env:
           TAG: ${{ inputs.tag }}
           ACTION: ${{ inputs.action }}
-          SHA: ${{ job.workflow_sha }}
         run: |
           set -euo pipefail
-          tool="$RUNNER_TEMP/podval-gradle-workflow"
-          rm -rf "$tool"
-          git init "$tool"
-          git -C "$tool" remote add origin https://github.com/dubinsky/podval-gradle.git
-          if ! git -C "$tool" fetch --depth 1 origin "$SHA"; then
-            echo "::error::tool checkout fetch failed"
-            exit 1
-          fi
-          if ! git -C "$tool" checkout --detach FETCH_HEAD; then
-            echo "::error::tool checkout failed"
-            exit 1
-          fi
-          if [[ "$(git -C "$tool" rev-parse HEAD)" != "$SHA" ]]; then
-            echo "::error::tool checkout is not job.workflow_sha"
-            exit 1
-          fi
-          python3 "$tool/.github/workflows/publish_poll.py" \
+          python3 "$RUNNER_TEMP/podval-gradle-workflow/.github/workflows/publish_poll.py" \
             --root "$GITHUB_WORKSPACE" \
             --action "$ACTION" \
             --tag "$TAG"

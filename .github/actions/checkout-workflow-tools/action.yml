@@ -1,0 +1,33 @@
+name: Check out called workflow tools
+description: Check out dubinsky/podval-gradle at job.workflow_sha into $RUNNER_TEMP/podval-gradle-workflow.
+
+inputs:
+  sha:
+    description: Commit SHA from job.workflow_sha.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Check out the called workflow
+      shell: bash
+      env:
+        SHA: ${{ inputs.sha }}
+      run: |
+        set -euo pipefail
+        tool="$RUNNER_TEMP/podval-gradle-workflow"
+        rm -rf "$tool"
+        git init "$tool"
+        git -C "$tool" remote add origin https://github.com/dubinsky/podval-gradle.git
+        if ! git -C "$tool" fetch --depth 1 origin "$SHA"; then
+          echo "::error::tool checkout fetch failed"
+          exit 1
+        fi
+        if ! git -C "$tool" checkout --detach FETCH_HEAD; then
+          echo "::error::tool checkout failed"
+          exit 1
+        fi
+        if [[ "$(git -C "$tool" rev-parse HEAD)" != "$SHA" ]]; then
+          echo "::error::tool checkout is not job.workflow_sha"
+          exit 1
+        fi
