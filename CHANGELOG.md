@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+- `podvalPublish` identity fields fall back to the root project's `podvalPublish` extension and then to
+  `podvalPublish.<field>` Gradle properties; `validatePodvalPublish` runs as part of `check`.
+- `podval.jvmLanguageVersion(int)` and `addScalaCompilerParameters(String...)` /
+  `removeScalaCompilerParameters(String...)` are added; `ScalaCompilerParameters` enforces Java-output flag
+  rejection across all `List` mutation paths via `AbstractList`.
+- `podvalSettings.acceptVersionIf` adds group- and module-prefix-scoped overloads, and `acceptBesomCoreVersions()`
+  scopes to `org.virtuslab`.
 - `ScalafmtConf` anchors on `settingsDirectory` and syncs `.scalafmt.conf` / `.gitignore` once per root project,
   `CompositesManifest` parses `repo` and `path` into typed records, `composites.py edges` emits derived relative
   paths for `bin/layout-composites`, `allowJdkRestrictedAccess()` is wired once from `ConventionsPlugin`, and
