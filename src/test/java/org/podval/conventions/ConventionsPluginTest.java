@@ -2159,6 +2159,70 @@ final class ConventionsPluginTest {
       ),
       doubleDashRelease.getOutput()
     );
+
+    writeBuild(
+      """
+      plugins {
+        id 'scala'
+        id 'org.podval.conventions'
+      }
+      def it = podval.scalaCompilerParameters.listIterator()
+      it.next()
+      it.set('-release:17')
+      """
+    );
+    BuildResult viaIterator = runner("help").buildAndFail();
+    assertTrue(
+      viaIterator.getOutput().contains(
+        "podval.scalaCompilerParameters contains '-release:17'; set podval.javaOutputVersion instead"
+      ),
+      viaIterator.getOutput()
+    );
+
+    writeBuild(
+      """
+      plugins {
+        id 'scala'
+        id 'org.podval.conventions'
+      }
+      podval.scalaCompilerParameters.subList(0, 1).set(0, '--release')
+      """
+    );
+    BuildResult viaSubList = runner("help").buildAndFail();
+    assertTrue(
+      viaSubList.getOutput().contains(
+        "podval.scalaCompilerParameters contains '--release'; set podval.javaOutputVersion instead"
+      ),
+      viaSubList.getOutput()
+    );
+  }
+
+  @Test
+  void scalaCompilerParametersVarargsHelpersAddAndRemove() throws IOException {
+    writeSettingsWithConventions();
+    writeBuild(
+      """
+      plugins {
+        id 'scala'
+        id 'org.podval.conventions'
+      }
+      scala.scalaVersion = '3.9.0'
+      podval {
+        addScalaCompilerParameters('-Xfatal-warnings', '-Wunused:all')
+        removeScalaCompilerParameters('-source:future')
+      }
+      tasks.register('assertFlags') {
+        doLast {
+          def params = tasks.named('compileScala').get().scalaCompileOptions.additionalParameters
+          assert params.contains('-Xfatal-warnings')
+          assert params.contains('-Wunused:all')
+          assert !params.contains('-source:future')
+        }
+      }
+      """
+    );
+    BuildResult result = runner("assertFlags").build();
+    assertEquals(TaskOutcome.SUCCESS, result.task(":assertFlags").getOutcome());
   }
 
   @Test

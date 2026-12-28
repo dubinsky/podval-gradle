@@ -139,9 +139,6 @@ public final class ConventionsPlugin implements Plugin<Project> {
 
   private static void applyScalaFlags(ScalaCompile scalaCompile, ConventionsExtension podval) {
     List<String> extensionFlags = podval.getScalaCompilerParameters();
-    for (String flag : extensionFlags) {
-      ConventionsExtension.rejectJavaOutputFlag(flag);
-    }
 
     // Scala 2 rejects -new-syntax, -language:strictEquality, -source:future, and -java-output-version.
     boolean scala2 = scala2(scalaCompile);
