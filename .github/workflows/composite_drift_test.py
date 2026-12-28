@@ -142,6 +142,18 @@ class MarkerParseTest(unittest.TestCase):
         latest = drift.latest_today([comment("not a marker")], TODAY)
         self.assertEqual(latest, {})
 
+    def test_marker_dataclass_validates_inputs(self):
+        line = drift.Marker("public", TODAY, "ok", RUN_URL).format()
+        self.assertIsNotNone(drift.MARKER_RE.match(line))
+        with self.assertRaises(ValueError):
+            drift.Marker("other", TODAY, "ok", RUN_URL)
+        with self.assertRaises(ValueError):
+            drift.Marker("public", "today", "ok", RUN_URL)
+        with self.assertRaises(ValueError):
+            drift.Marker("public", TODAY, "maybe", RUN_URL)
+        with self.assertRaises(ValueError):
+            drift.Marker("public", TODAY, "ok", "https://example.com/a b")
+
 
 class PublicBodyTest(unittest.TestCase):
     def setUp(self):

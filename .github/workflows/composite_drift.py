@@ -9,6 +9,7 @@ The marker names and the public job IDs are this board's protocol.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 import argparse
 import json
 import os
@@ -51,6 +52,27 @@ RECORD_DIR = "composite-records"
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
+@dataclass(frozen=True)
+class Marker:
+    name: str
+    date: str
+    status: str
+    run_url: str
+
+    def __post_init__(self):
+        if self.name not in MARKERS:
+            raise ValueError(f"invalid marker name: {self.name}")
+        if DATE_RE.fullmatch(self.date) is None:
+            raise ValueError(f"invalid marker date: {self.date}")
+        if self.status not in ("ok", "fail"):
+            raise ValueError(f"invalid marker status: {self.status}")
+        if not self.run_url or any(ch.isspace() for ch in self.run_url):
+            raise ValueError(f"invalid marker run URL: {self.run_url}")
+
+    def format(self) -> str:
+        return f"<!-- marker {self.name} date={self.date} status={self.status} run={self.run_url} -->"
+
+
 def run(args, check=True, token=None):
     env = os.environ.copy()
     if token is not None:
@@ -81,9 +103,6 @@ def actions_token():
 def require_token():
     if not issues_token():
         sys.stderr.write("GH_TOKEN is not set\n")
-        raise SystemExit(1)
-    if not actions_token():
-        sys.stderr.write("GITHUB_TOKEN is not set\n")
         raise SystemExit(1)
 
 
@@ -229,7 +248,7 @@ def public_status(found):
 def public_section(status, date, run_url, found, record_dir=RECORD_DIR):
     # Checkout lines come from composite-record artifacts. The jobs API has no SHAs.
     lines = [
-        f"<!-- marker public date={date} status={status} run={run_url} -->",
+        Marker("public", date, status, run_url).format(),
         "",
         "## public",
         "",
@@ -259,10 +278,7 @@ def infra_checkout(checked_out):
 
 def infra_section(marker, status, date, run_url, job_name, checked_out):
     conclusion = "success" if status == "ok" else "failure"
-    line = f"<!-- marker {marker} date={date} status={status} run={run_url} -->"
-    if MARKER_RE.match(line) is None:
-        sys.stderr.write("marker line is not parseable\n")
-        raise SystemExit(1)
+    line = Marker(marker, date, status, run_url).format()
     return (
         f"{line}\n"
         f"\n"
@@ -317,6 +333,7 @@ def publish_marker(status, today, marker, body, green_message):
             raise SystemExit(1)
 
     posted = False
+    comments = []
     for _ in range(5):
         post_comment(number, body)
         comments = fetch_comments(number)
@@ -327,12 +344,9 @@ def publish_marker(status, today, marker, body, green_message):
         sys.stderr.write("status comment is absent after five posts\n")
         raise SystemExit(1)
 
-    comments = fetch_comments(number)
     latest = latest_today(comments, today)
     if all_ok(latest):
-        comments = fetch_comments(number)
-        latest = latest_today(comments, today)
-        if all_ok(latest) and issue_state(number) == "OPEN":
+        if issue_state(number) == "OPEN":
             run([
                 "gh", "issue", "close", str(number),
                 "--repo", REPO,
@@ -357,7 +371,7 @@ def report_public(record_dir=RECORD_DIR):
     ], token=actions_token())
     found = job_map(flatten_jobs(pages))
     status = public_status(found)
-    marker = f"<!-- marker public date={today} status={status} run={run_url} -->"
+    marker = Marker("public", today, status, run_url).format()
     body = public_section(status, today, run_url, found, record_dir)
     publish_marker(
         status,
@@ -375,7 +389,7 @@ def report_infra(marker, build_result, checked_out, job_name):
         raise SystemExit(1)
     _, _, run_url, today = run_context()
     status = infra_status(build_result)
-    line = f"<!-- marker {marker} date={today} status={status} run={run_url} -->"
+    line = Marker(marker, today, status, run_url).format()
     body = infra_section(marker, status, today, run_url, job_name or "build", checked_out)
     publish_marker(status, today, line, body, None)
 
