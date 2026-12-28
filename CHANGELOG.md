@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+- `ScalafmtConf` anchors on `settingsDirectory` and syncs `.scalafmt.conf` / `.gitignore` once per root project,
+  `CompositesManifest` parses `repo` and `path` into typed records, `composites.py edges` emits derived relative
+  paths for `bin/layout-composites`, `allowJdkRestrictedAccess()` is wired once from `ConventionsPlugin`, and
+  `MainJavaSources` / `JavadocJarCopySpec` are extracted into package-private classes.
 - Shared workflow tool checkout lives in `.github/actions/checkout-workflow-tools` (invoked via
   `$/.github/actions/checkout-workflow-tools`), `publish-library.yaml` reuses that checkout for POM polling,
   and `composite-integration.yml` pins `actions/checkout` to `v7.0.1`.
