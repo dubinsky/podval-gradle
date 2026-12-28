@@ -136,6 +136,21 @@ final class ConventionsSettingsIncludesTest {
   }
 
   @Test
+  void blankPropertyOverrideLogsWarningAndSkipsInclude() throws IOException {
+    Path consumer = consumer("site");
+    checkout("xml");
+    writeManifest(consumer, libraryManifest("xmlDir", "dubinsky/xml", "Podval/xml"));
+    writeSettings(consumer, settings("", ""));
+    BuildResult result = run(consumer, "help", "-PxmlDir=");
+    assertTrue(result.getOutput().contains("INCLUDED_COUNT 0"), result.getOutput());
+    assertTrue(result.getOutput().contains("BUILD SUCCESSFUL"), result.getOutput());
+    assertTrue(
+      result.getOutput().contains("skip includeBuild of xmlDir because the property is blank"),
+      result.getOutput()
+    );
+  }
+
+  @Test
   void podvalGradleDirIsNotIncluded() throws IOException {
     Path consumer = consumer("site");
     checkout("podval-gradle");
