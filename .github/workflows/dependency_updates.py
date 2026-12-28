@@ -227,6 +227,7 @@ def restore_settings_plugin(report: dict, root: Path, latest: str | None = None)
     dependencies = list(current_section.get("dependencies") or [])
     dependencies.append(row)
     current_section["dependencies"] = dependencies
+    current_section["count"] = len(dependencies)
     report["count"] = int(report.get("count") or 0) + 1
     return f" - {SETTINGS_PIN[0]}:{SETTINGS_PIN[1]}:{current}\n"
 
@@ -773,6 +774,12 @@ def plan_after_commit(
     return PushPlan(False, tuple(push_command(remote_sha)), action, None)
 
 
+def _unquote_porcelain(path: str) -> str:
+    if path.startswith('"') and path.endswith('"'):
+        return path[1:-1].replace('\\"', '"')
+    return path
+
+
 def parse_porcelain(text: str) -> list[tuple[str, str]]:
     entries = []
     for line in text.splitlines():
@@ -780,11 +787,9 @@ def parse_porcelain(text: str) -> list[tuple[str, str]]:
             continue
         code = line[:2]
         body = line[3:]
-        if body.startswith('"') and body.endswith('"'):
-            body = body[1:-1].replace('\\"', '"')
         if " -> " in body:
             body = body.split(" -> ", 1)[1]
-        entries.append((code, body))
+        entries.append((code, _unquote_porcelain(body)))
     return entries
 
 
@@ -1242,16 +1247,16 @@ def cmd_edit(args: argparse.Namespace) -> int:
         for row in result.applied:
             if row not in generic_applied:
                 print(f"applied `{row['group']}:{row['name']}` `{row['current']}` → `{row['chosen']}`")
-        if result.outcome == "clean":
+        if result.outcome in ("clean", "none-applied"):
             status = _run(["git", "status", "--porcelain"], root)
             if status.returncode != 0:
                 print("::error::git status rejected")
                 return 1
             if parse_porcelain(status.stdout):
-                print("::error::caller hook changed files on a clean report")
+                print(f"::error::caller hook changed files on a {result.outcome} report")
                 return 1
-    if result.applied or result.gradle_to:
-        add_changelog_bullet(root)
+        if len(result.applied) > len(generic_applied):
+            add_changelog_bullet(root)
     Path(args.result).write_text(json.dumps(result.as_json(), indent=2) + "\n", encoding="utf-8")
     return 0
 
@@ -1408,7 +1413,7 @@ def cmd_ship(args: argparse.Namespace) -> int:
             root,
             result,
             report_text,
-            f"{command[2]} rejected: " + _clip((opened.stderr or "") + (opened.stdout or "")),
+            f"gh pr {command[2]} rejected: " + _clip((opened.stderr or "") + (opened.stdout or "")),
         )
     try:
         after = _open_pr_numbers(root)

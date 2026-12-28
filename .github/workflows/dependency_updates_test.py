@@ -322,6 +322,7 @@ class NotAppliedTest(unittest.TestCase):
                 " - org.podval.conventions.settings:org.podval.conventions.settings.gradle.plugin:0.6.0\n",
             )
             self.assertEqual(report["outdated"]["count"], 0)
+            self.assertEqual(report["current"]["count"], 1)
             self.assertEqual(report["current"]["dependencies"][0]["version"], "0.6.0")
 
     def test_restore_settings_plugin_leaves_an_existing_marker(self):
@@ -825,6 +826,74 @@ class CallerHookTest(unittest.TestCase):
                 )
             )
             self.assertEqual(code, 1)
+
+    def test_none_applied_report_fails_when_hook_changes_files_without_applied_rows(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo"
+            root.mkdir()
+            write(root / "build.gradle", "plugins { id 'java' }\n")
+            write(root / "versions.txt", "1.0.0\n")
+            report_path = Path(tmp) / "report.json"
+            report_path.write_text(
+                __import__("json").dumps(
+                    dependency_report(report_row("com.example", "unmatched", "1.0.0", release="1.1.0"))
+                ),
+                encoding="utf-8",
+            )
+            result_path = Path(tmp) / "edit.json"
+            self._hook(
+                root,
+                "\n".join(
+                    [
+                        "#!/usr/bin/env python3",
+                        "import argparse, json",
+                        "from pathlib import Path",
+                        "parser = argparse.ArgumentParser()",
+                        "parser.add_argument('--root', required=True)",
+                        "parser.add_argument('--report', required=True)",
+                        "parser.add_argument('--generic-result', required=True)",
+                        "parser.add_argument('--out', required=True)",
+                        "args = parser.parse_args()",
+                        "root = Path(args.root)",
+                        "(root / 'versions.txt').write_text('1.1.0\\n', encoding='utf-8')",
+                        "Path(args.out).write_text(json.dumps({",
+                        "  'applied': [],",
+                        "  'not_applied': [],",
+                        "  'allowed_paths': ['versions.txt'],",
+                        "}) + '\\n', encoding='utf-8')",
+                        "",
+                    ]
+                ),
+            )
+            subprocess.run(["git", "init"], cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "config", "user.name", "test"], cwd=root, check=True, capture_output=True)
+            subprocess.run(
+                ["git", "config", "user.email", "test@example.com"],
+                cwd=root,
+                check=True,
+                capture_output=True,
+            )
+            subprocess.run(["git", "add", "."], cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "commit", "-m", "seed"], cwd=root, check=True, capture_output=True)
+            code = du.cmd_edit(
+                argparse.Namespace(
+                    root=str(root),
+                    report=str(report_path),
+                    repository="example/example",
+                    result=str(result_path),
+                )
+            )
+            self.assertEqual(code, 1)
+
+    def test_parse_porcelain_unquotes_renamed_paths(self):
+        self.assertEqual(
+            du.parse_porcelain('R  "old name.gradle" -> "new name.gradle"\n'),
+            [("R ", "new name.gradle")],
+        )
+        self.assertEqual(
+            du.parse_porcelain(' M "path with spaces/build.gradle"\n'),
+            [(" M", "path with spaces/build.gradle")],
+        )
 
 
 class PlanTest(unittest.TestCase):
