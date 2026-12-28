@@ -1026,18 +1026,23 @@ class IssueBodyTest(unittest.TestCase):
 class WorkflowFileTest(unittest.TestCase):
     def test_tool_checkout_uses_workflow_sha_and_not_clone_branch(self):
         text = WORKFLOW.read_text(encoding="utf-8")
-        self.assertIn("SHA: ${{ job.workflow_sha }}", text)
+        action = (
+            Path(__file__).resolve().parents[1] / "actions" / "checkout-workflow-tools" / "action.yml"
+        ).read_text(encoding="utf-8")
+        self.assertIn("uses: $/.github/actions/checkout-workflow-tools", text)
+        self.assertIn("sha: ${{ job.workflow_sha }}", text)
         self.assertNotIn("github.workflow_sha", text)
         self.assertNotIn("github.job_workflow_sha", text)
         self.assertNotIn("git clone -b", text)
         self.assertNotIn("git clone", text)
+        self.assertNotIn("git clone", action)
         for line in (
             'git init "$tool"',
             'git -C "$tool" remote add origin https://github.com/dubinsky/podval-gradle.git',
             'git -C "$tool" fetch --depth 1 origin "$SHA"',
             'git -C "$tool" checkout --detach FETCH_HEAD',
         ):
-            self.assertIn(line, text)
+            self.assertIn(line, action)
         self.assertIn("timeout-minutes: 45", text)
         self.assertIn("uses: $/.github/actions/composite-checkout", text)
         self.assertIn("mode: weekly", text)
