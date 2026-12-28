@@ -320,6 +320,11 @@ class ProtocolTest(unittest.TestCase):
         self.run_public()
         self.assertEqual(self.gh.duplicate_of, [(30, 23)])
         self.assertEqual(self.gh.posted[0][0], 23)
+        list_calls = [args for args, _ in self.gh.calls if args[:3] == ["gh", "issue", "list"]]
+        self.assertTrue(list_calls)
+        for args in list_calls:
+            self.assertIn("--search", args)
+            self.assertEqual(args[args.index("--search") + 1], f'in:title "{drift.TITLE}"')
 
     def test_retry_until_the_marker_line_is_present(self):
         self.gh.add_issue(23)

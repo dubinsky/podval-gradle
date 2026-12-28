@@ -111,6 +111,7 @@ def list_open_numbers():
         "issue", "list",
         "--repo", REPO,
         "--state", "open",
+        "--search", f'in:title "{TITLE}"',
         "--limit", "50",
         "--json", "number,title",
     ], token=issues_token()) or []

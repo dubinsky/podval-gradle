@@ -6,6 +6,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import dependency_updates as du
 
@@ -1148,6 +1149,25 @@ class WorkflowFileTest(unittest.TestCase):
                 f"x-access-token:{token}".encode()
             ).decode()
             self.assertEqual(header.stdout.strip(), expected)
+
+    def test_open_issue_number_filters_by_title(self) -> None:
+        recorded: list[list[str]] = []
+
+        def fake_run(argv: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
+            recorded.append(argv)
+            payload = json.dumps([
+                {"number": 7, "title": "Other"},
+                {"number": 42, "title": du.ISSUE_TITLE},
+            ])
+            return subprocess.CompletedProcess(argv, 0, payload, "")
+
+        with mock.patch.object(du, "_run", side_effect=fake_run):
+            number = du._open_issue_number(Path("."))
+        self.assertEqual(number, 42)
+        self.assertEqual(len(recorded), 1)
+        args = recorded[0]
+        self.assertIn("--search", args)
+        self.assertEqual(args[args.index("--search") + 1], f'in:title "{du.ISSUE_TITLE}"')
 
 
 if __name__ == "__main__":
