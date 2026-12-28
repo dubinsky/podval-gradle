@@ -7,20 +7,41 @@ import java.util.List;
 /** {@code podvalSettings { }} block on {@code org.podval.conventions.settings}. */
 public class ConventionsSettingsExtension {
   public static final String NAME = "podvalSettings";
+  public static final String BESOM_GROUP = "org.virtuslab";
 
-  private final List<Spec<String>> acceptors = new ArrayList<>();
+  @FunctionalInterface
+  private interface VersionAcceptor {
+    boolean accepts(String group, String module, String version);
+  }
+
+  private final List<VersionAcceptor> acceptors = new ArrayList<>();
 
   public void acceptVersionIf(Spec<String> spec) {
-    acceptors.add(spec);
+    acceptors.add((group, module, version) -> spec.isSatisfiedBy(version));
+  }
+
+  public void acceptVersionIf(String group, Spec<String> spec) {
+    acceptors.add((candidateGroup, module, version) ->
+      group.equals(candidateGroup) && spec.isSatisfiedBy(version)
+    );
+  }
+
+  public void acceptVersionIf(String group, String modulePrefix, Spec<String> spec) {
+    acceptors.add((candidateGroup, module, version) ->
+      group.equals(candidateGroup)
+        && module != null
+        && module.startsWith(modulePrefix)
+        && spec.isSatisfiedBy(version)
+    );
   }
 
   public void acceptBesomCoreVersions() {
-    acceptVersionIf(VersionFilters::isBesomCore);
+    acceptVersionIf(BESOM_GROUP, VersionFilters::isBesomCore);
   }
 
-  boolean accepted(String version) {
-    for (Spec<String> spec : acceptors) {
-      if (spec.isSatisfiedBy(version)) {
+  boolean accepted(String group, String module, String version) {
+    for (VersionAcceptor acceptor : acceptors) {
+      if (acceptor.accepts(group, module, version)) {
         return true;
       }
     }

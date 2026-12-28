@@ -53,12 +53,13 @@ public final class ConventionsSettingsPlugin implements Plugin<Settings> {
     // Read the extension at selection time: the settings body adds hooks after apply returns.
     settings.getGradle().rootProject(project ->
       project.getTasks().withType(DependencyUpdatesTask.class).configureEach(task -> {
-        task.rejectVersionIf(selection ->
-          VersionFilters.reject(
-            selection.getCandidate().getVersion(),
-            extension::accepted
-          )
-        );
+        task.rejectVersionIf(selection -> {
+          ModuleComponentIdentifier candidate = selection.getCandidate();
+          return VersionFilters.reject(
+            candidate.getVersion(),
+            version -> extension.accepted(candidate.getGroup(), candidate.getModule(), version)
+          );
+        });
         task.rejectVersionIf(selection -> {
           ModuleComponentIdentifier candidate = selection.getCandidate();
           return rejectNewerZinc(

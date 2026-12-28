@@ -32,6 +32,10 @@ public abstract class ConventionsExtension {
 
   public abstract Property<JavaLanguageVersion> getJvmLanguageVersion();
 
+  public void jvmLanguageVersion(int version) {
+    getJvmLanguageVersion().set(JavaLanguageVersion.of(version));
+  }
+
   public abstract Property<Integer> getJavaOutputVersion();
 
   public abstract Property<Boolean> getCompileJavaEnabled();
