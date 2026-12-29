@@ -12,25 +12,26 @@ This repository is the conventions plugin, the composite checkout, and this proc
 The composite checkout is `.cursor/environment.json` and `bin/cloud-install`.
 Maven coordinates and workflow pins are the README's subject, not this manual's.
 
-== The paragraph and the two injection sites
+== The paragraph and the injection sites
 
 The harness injects one paragraph.
-It does not inject `grok/bootstrap.md`.
+It does not inject `agents/bootstrap.md`.
 The paragraph does not change when the rules change.
 It has no title, no date, and no version.
-Pretty-print does not touch the two injected copies.
+Pretty-print does not touch the injected copies.
 They stay one physical paragraph, even past column 120.
 This listing is the copy a person pastes.
-The two injected copies are not this file.
+The injected copies are not this file.
 
 ----
-Before any git or Gradle command, read `grok/bootstrap.md` from the podval-gradle checkout when the workspace has it, otherwise read that file from master of https://github.com/dubinsky/podval-gradle, and follow it. A compaction summary is not that file. If this conversation does not contain a read of it from after the last compaction, read it again before any git or Gradle command.
+Before any git or Gradle command, read `agents/bootstrap.md` from the podval-gradle checkout when the workspace or a visible desktop sibling checkout has it, otherwise read that file from master of https://github.com/dubinsky/podval-gradle, and follow it. A compaction summary is not that file. If this conversation does not contain a read of it from after the last compaction, read it again before any git or Gradle command.
 ----
 
-The two injection sites are Customize → Rules, and `~/.grok/rules/account-rules.md`.
-No `AGENTS.md` receives the paragraph.
-Existing `AGENTS.md` files stay as they are, including each repository's own gate.
-`grok/bootstrap.md` still tells the agent to read that existing file.
+The injection sites are Grok/Cursor Customize → Rules, `~/.grok/rules/account-rules.md`, and Antigravity's
+`~/.gemini/config/plugins/podval-bootstrap/rules/AGENTS.md`.
+No `AGENTS.md` in any repository receives the paragraph.
+Existing repository `AGENTS.md` files stay as they are, including each repository's own gate.
+`agents/bootstrap.md` still tells the agent to read that existing file.
 
 Customize → Rules is the account paste.
 Cloud Agents apply those user rules to the person's sessions in every repository.
@@ -47,13 +48,20 @@ It reads this file.
 The desktop GUI injects every file in `~/.grok/rules/` and also reads the paste.
 The file's entire body is that same paragraph, and nothing else.
 The historical filename stays so the yadm path does not move.
-The body is not a copy of `grok/rules/`.
+The body is not a copy of `agents/rules/`.
 
-Those two copies are the injection.
+`~/.gemini/config/plugins/podval-bootstrap/` is Antigravity's global plugin copy, tracked by yadm as two real files,
+mode `100644`: `plugin.json` (the plugin manifest) and `rules/AGENTS.md` (whose entire body is that same paragraph, and
+nothing else).
+Antigravity auto-discovers and enables plugins under `~/.gemini/config/plugins/` across every workspace on the machine
+and injects `rules/AGENTS.md` into `<user_rules>` on every turn, including after compaction.
+The body is not a copy of `agents/rules/`.
+
+Those copies are the injection.
 They stay byte-identical.
 The desktop GUI can see the paragraph twice, from yadm and from the paste.
 The bytes match, so it is one instruction.
-One read of `grok/bootstrap.md` after the last compaction satisfies every injected copy.
+One read of `agents/bootstrap.md` after the last compaction satisfies every injected copy.
 
 The closure is the manifests.
 The Cloud Agents environment of that name is those repositories checked out together.
@@ -106,7 +114,7 @@ This manual is that person's document.
 An extra directory `docs/closure/` was rejected.
 This repository is already the conventions plugin and the composite checkout.
 Another segment would imply a second component.
-The agent files sit directly under `grok/`.
+The agent files sit directly under `agents/`.
 This file is `Grok.adoc` at the repository root.
 
 == Platform limits
@@ -133,11 +141,11 @@ A private repository that was not cloned is not readable.
 The person types one of these three strings and does not add a stop sentence.
 The person does not add "and open the pull request".
 
-`Plan <task>.` is that row in `grok/bootstrap.md`.
+`Plan <task>.` is that row in `agents/bootstrap.md`.
 
-`Implement <task>.` is that row in `grok/bootstrap.md`.
+`Implement <task>.` is that row in `agents/bootstrap.md`.
 
-`Release <repository>'s next version.` is that row in `grok/bootstrap.md`.
+`Release <repository>'s next version.` is that row in `agents/bootstrap.md`.
 
 == Dashboard path
 
@@ -152,14 +160,14 @@ It does not get a per-run brief from the Bot.
 == With the Bot and without it
 
 The Bot is optional.
-Its procedure is `grok/bot.md`.
+Its procedure is `agents/bot.md`.
 It starts the agent from chat, names the environment, and opens a docs pull request for a shared rule.
 Without the Bot, the person does those starts from the dashboard, from Slack or Teams with `@Build env=closure`, or
 accepts that a GitHub `@Build` comment cannot name the environment.
 Approving `publish` stays the person either way.
 The release agent dispatches `publish.yaml`, and a Central release waits for the upload run so it can dispatch `publish`.
 The last message prints the Publish workflow link and ends.
-`grok/bot.md` is the watch of that last run: each `publish` gate, then the conclusion.
+`agents/bot.md` is the watch of that last run: each `publish` gate, then the conclusion.
 The watch is an unauthenticated GET of the run and of its jobs, about once a minute.
 The Bot does not approve, and it does not start another agent turn.
 A release the Bot did not start is outside that watch.
@@ -170,7 +178,7 @@ It does not stay up across the later Central `publish` approval, or across a Por
 
 == Desktop and laptop update
 
-The update is `git pull` in the podval-gradle checkout, identified the way `grok/bootstrap.md` identifies it.
+The update is `git pull` in the podval-gradle checkout, identified the way `agents/bootstrap.md` identifies it.
 That is an `origin` URL `github.com/dubinsky/podval-gradle`, ssh or https, with or without `.git`.
 A directory that is merely named `podval-gradle` does not count.
 `~/Podval/podval-gradle` is not the required path.
@@ -409,6 +417,6 @@ This manual does not restate it.
 The release does not open pin pull requests.
 It does not search `/agent/repos` and it does not dispatch the weekly job.
 
-The continuation row in `grok/bootstrap.md` is gone.
+The continuation row in `agents/bootstrap.md` is gone.
 The poll in the pinned workflow is the POM check.
 Merging `publish-library.yaml` to `master` still does not change what a `publish.yaml` dispatch runs.

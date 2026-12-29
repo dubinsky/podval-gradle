@@ -9,11 +9,11 @@ A coding agent does not read this file.
 It is not this file, and it is not published.
 
 Start the cloud agent from chat and name the environment `closure`.
-Use the prompts in `grok/bootstrap.md`.
+Use the prompts in `agents/bootstrap.md`.
 Do not add a stop sentence.
 Do not append "and open the pull request" to `Implement`.
 Do not tack extra verification commands (such as redundant local `./gradlew check` runs) onto `Implement` prompts.
-State the task and let the repository's `AGENTS.md`, `grok/` rules, and CI govern verification.
+State the task and let the repository's `AGENTS.md`, `agents/` rules, and CI govern verification.
 
 A start from a Build of `closure` is the dashboard path.
 It already has the checkouts selected for that environment and, once the paste is the paragraph, the account paste.
@@ -23,7 +23,7 @@ When the Bot reuses a planning cloud agent for implementation, it renames that a
 The title then reflects the current phase.
 
 When the Bot starts a codebase review, it uses the usual start path and sends no per-run brief.
-The always-on rule file `grok/rules/codebase-review.md` is the brief.
+The always-on rule file `agents/rules/codebase-review.md` is the brief.
 When a pull request is provisional, or it defers cleanup, until a verification check or a live experiment, the Bot
 completes that held-back cleanup in the pull request after the check.
 It re-verifies the pull request.
@@ -149,15 +149,15 @@ The jobs read is a status read.
 The poll in the pinned workflow is the POM check.
 
 When a session states a shared rule that both the desktop and a cloud agent must follow, open a pull request against the
-matching file under `grok/` in `dubinsky/podval-gradle`.
+matching file under `agents/` in `dubinsky/podval-gradle`.
 Machine rules do not become pull requests.
 That list is YubiKey, polkit, yadm, IntelliJ, btrfs-only desktop procedure, and Playwright cleanup.
-The filesystem section already in `grok/rules/filesystem.md` is shared and stays shared.
+The filesystem section already in `agents/rules/filesystem.md` is shared and stays shared.
 Do not open a pull request to publish `finished-on-master.md` or any other desktop-only yadm file.
 
 When the Bot has an idea that would change how a future session, release, review, or agent run goes, it opens an
 issue in `dubinsky/podval-gradle` describing the idea, what prompted it, and the proposed change to the matching
-file under `grok/`.
+file under `agents/`.
 It tells the person the issue link in chat.
 It does not open a pull request or change any repository for that idea unless the person asks.
 An idea about one repository's code goes to that repository's issues instead.

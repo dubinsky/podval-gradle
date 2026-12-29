@@ -44,10 +44,11 @@ That switch does not move the ref.
 If HEAD was already detached at a SHA other than the target, git switch --detach <target> before the Gradle run.
 After that run, git switch the local branch of the target if that branch already points at the detached SHA.
 If it does not, leave HEAD detached and report the path and the SHA.
-Do not run git merge, git reset, or git pull.
+Do not run git merge, git reset, or git pull over a checkout that is dirty or has unpushed commits.
 Do not run git checkout or git switch to choose the commit includeBuild compiles.
 Unpushed commits stay on their branch.
 Do not leave a branch, or a local master that differs from origin/master, checked out while includeBuild compiles.
+On the desktop, keeping clean checkouts synced with `origin/master` and pruned follows `agents/rules/environments.md`.
 
 Do not run layout-composites on the desktop.
 The relative path in settings.gradle already names this checkout.
@@ -69,7 +70,7 @@ GitHub CI of that consumer compiles the source graph.
 Publishing that consumer still waits on the pins-only release gate.
 The repositories to push are the ones the feature changed.
 A dependency that was only compiled against does not need a commit, and does not need a pin bump, before that push.
-`grok/rules/pull-request.md` says when to push each branch and open its draft pull request.
+`agents/rules/pull-request.md` says when to push each branch and open its draft pull request.
 
 A library commit does not start a consumer's build.
 That holds on the desktop, in the cloud, and on GitHub.
@@ -77,7 +78,7 @@ Do not dispatch another repository's workflow.
 Follow that library's AGENTS.md for which checked-out consumers to run.
 A design, a plan, a compaction summary, or workspace memory does not replace that file.
 That file names the gate and the consumers.
-`grok/rules/pull-request.md` says when the full CI-covered gate runs.
+`agents/rules/pull-request.md` says when the full CI-covered gate runs.
 A push does not run that walk.
 
 ### Semantic change of an existing API
