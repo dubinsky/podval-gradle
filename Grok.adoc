@@ -50,6 +50,13 @@ The file's entire body is that same paragraph, and nothing else.
 The historical filename stays so the yadm path does not move.
 The body is not a copy of `agents/rules/`.
 
+`~/.gemini/config/plugins/podval-bootstrap/` is Antigravity's global plugin copy, tracked by yadm as two real files,
+mode `100644`: `plugin.json` (the plugin manifest) and `rules/AGENTS.md` (whose entire body is that same paragraph, and
+nothing else).
+Antigravity auto-discovers and enables plugins under `~/.gemini/config/plugins/` across every workspace on the machine
+and injects `rules/AGENTS.md` into `<user_rules>` on every turn, including after compaction.
+The body is not a copy of `agents/rules/`.
+
 Those copies are the injection.
 They stay byte-identical.
 The desktop GUI can see the paragraph twice, from yadm and from the paste.
