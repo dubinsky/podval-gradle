@@ -22,19 +22,19 @@ Read the list.
 Do not scan the directory.
 `readdir` order is not the list.
 
-1. `grok/rules/ask-before-implementing.md`
-2. `grok/rules/comments.md`
-3. `grok/rules/scala.md`
-4. `grok/rules/gradle.md`
-5. `grok/rules/default-branch.md`
-6. `grok/rules/history.md`
-7. `grok/rules/cloud-agent.md`
-8. `grok/rules/composite-builds.md`
-9. `grok/rules/filesystem.md`
-10. `grok/rules/codebase-review.md`
-11. `grok/rules/pull-request.md`
+1. `agents/rules/ask-before-implementing.md`
+2. `agents/rules/comments.md`
+3. `agents/rules/scala.md`
+4. `agents/rules/gradle.md`
+5. `agents/rules/default-branch.md`
+6. `agents/rules/history.md`
+7. `agents/rules/environments.md`
+8. `agents/rules/composite-builds.md`
+9. `agents/rules/filesystem.md`
+10. `agents/rules/codebase-review.md`
+11. `agents/rules/pull-request.md`
 
-`grok/rules/` is not auto-loaded by being that directory.
+`agents/rules/` is not auto-loaded by being that directory.
 
 Also read the `AGENTS.md` of the repository the command runs in.
 That is the existing per-repo gate, not a new paragraph.
@@ -45,15 +45,18 @@ A design, a plan, a compaction summary, or workspace memory does not replace tha
 
 The person does not add a stop sentence.
 The stop is the file the row names.
-`grok/bot.md` is not in this table.
+These prompt forms apply to any coding agent (Grok Build, Cursor, Antigravity).
+Harness-specific commands inside the referenced files (such as Grok Build's `/review` and `/subscribe`, or
+`agents/bot.md` for the Grok Bot) apply only on that harness.
+`agents/bot.md` is not in this table.
 The Bot reads it.
 An implementation agent does not.
 
 | Prompt the person uses | Also read | Do not read | Stop |
 |---|---|---|---|
-| `Plan <task>.` | the rules and the repository `AGENTS.md` | `grok/review.md`, the release skill | When the plan is written. Do not implement. |
-| `Implement <task>.` | `grok/review.md` | the release skill | As `grok/review.md` says. The prompt does not include "and open the pull request". |
-| `Release <repository>'s next version.` | `grok/skills/release/SKILL.md` | `grok/review.md` | As the skill says. |
+| `Plan <task>.` | the rules and the repository `AGENTS.md` | `agents/review.md`, the release skill | When the plan is written. Do not implement. |
+| `Implement <task>.` | `agents/review.md` | the release skill | As `agents/review.md` says. The prompt does not include "and open the pull request". |
+| `Release <repository>'s next version.` | `agents/skills/release/SKILL.md` | `agents/review.md` | As the skill says. |
 
 ## Checkout
 
@@ -84,23 +87,25 @@ Look in this order:
    Grok Build renames a directory when two selected repositories share a name.
    It does not rename this one.
    The origin read still matches.
-3. Otherwise the raw `master` URL below.
+3. On the desktop, a sibling checkout reachable from the workspace (for example `../podval-gradle` or
+   `../../Podval/podval-gradle`, as declared in `.podval/composites.yml`) whose config, read as above, matches.
+4. Otherwise the raw `master` URL below.
 
 When that checkout is present, read the file from it.
-Do not fetch `master` over it.
-Do not `git pull` over a present checkout.
-A stale checkout is the person's update, stated in `Grok.adoc`.
+Do not overwrite a dirty checkout or one with unpushed local commits on `master`.
+On the desktop, keeping clean checkouts up to date follows `agents/rules/environments.md`.
 The cloud start with staleness threshold 0 has already pulled the default branch.
 
 When the checkout is absent, fetch the file.
 The harness does not load that URL, and it does not load a file outside the clones.
 The URL prefix is `https://raw.githubusercontent.com/dubinsky/podval-gradle/master/`.
-This file is `https://raw.githubusercontent.com/dubinsky/podval-gradle/master/grok/bootstrap.md`.
+This file is `https://raw.githubusercontent.com/dubinsky/podval-gradle/master/agents/bootstrap.md`.
 The same prefix is how you read a file this file names when the checkout is absent.
 Do not clone the repository in order to read the file.
 A private repository that was not cloned is not readable.
 `dubinsky/podval-gradle` is public, so the fetch works in a one-repository session that did not clone it.
 
-The paragraph is injected in two places only: Customize → Rules, and `~/.grok/rules/account-rules.md`.
+The paragraph is injected in three places: Grok/Cursor Customize → Rules, `~/.grok/rules/account-rules.md`, and
+Antigravity's `~/.gemini/config/plugins/podval-bootstrap/rules/AGENTS.md`.
 The harness injects the paragraph.
 It does not inject this file.

@@ -1,7 +1,7 @@
 # Implementation review
 
 This file is not a rule.
-It is not in `grok/rules/`.
+It is not in `agents/rules/`.
 `Implement <task>.` is the whole prompt.
 The person does not paste a review paragraph, and the prompt does not include "and open the pull request".
 
@@ -20,29 +20,29 @@ A cloud session must not go look for the file.
 
 ## Finish rule absent
 
-This is a Cloud Agent or Grok Web.
+This is a Cloud Agent, Grok Web, or a desktop agent working via pull requests (such as Antigravity).
 
 ### Semantic library change
 
-Before `/review`, when the library change alters the runtime semantics or contract of an existing API without changing
+Before reviewing, when the library change alters the runtime semantics or contract of an existing API without changing
 its signature, check that every consumer call site and wrapper was found, including thin wrappers and forwarding
 overloads.
 Check that callers that relied on the old behavior were migrated.
 Check that consumer tests assert the new behavior directly.
-A missing wrapper caller is a bug for `/review`.
-A consumer test that only asserts `!contains` of an old rendered value is a bug for `/review`.
+A missing wrapper caller is a bug.
+A consumer test that only asserts `!contains` of an old rendered value is a bug.
 
 ### Convenience helper or replacement API
 
-Before `/review`, when the change adds a convenience helper or a replacement API, check sibling API symmetry and that
+Before reviewing, when the change adds a convenience helper or a replacement API, check sibling API symmetry and that
 consumers adopted the replacement API.
 
 ### Leftover noted as "still…"
 
-Before `/review`, a leftover noted as "still…" in a pull request is finished, or opened as an issue.
+Before reviewing, a leftover noted as "still…" in a pull request is finished, or opened as an issue.
 It is not left only in the pull request body.
 
-Run `/review` so a separate review agent reads the diff.
+On Grok Build, run `/review` so a separate review agent reads the diff.
 When `/review` reports bugs, fix those bugs and run `/review` again.
 Repeat until a `/review` reports no bugs or four `/review` runs are done.
 Do not run `/review` a fifth time.
@@ -55,6 +55,8 @@ When four `/review` runs are done and bugs are still open, state at the top of t
 remain, and list them.
 After the pull request is open, watch it with `/subscribe` and address later review comments and CI on that same agent.
 Opening the pull request does not subscribe by itself.
+On a harness without `/review` or `/subscribe` (such as Antigravity), review the diff directly against the checklist
+above before marking the pull request ready.
 
 ## Finish rule present
 
@@ -66,4 +68,4 @@ Do not restate how landing on local `master` works.
 
 A release is not this file.
 The release skill says not to run `/review` for a release commit and not to write a review section in that pull request.
-`grok/bootstrap.md` keeps the release row from reading this file.
+`agents/bootstrap.md` keeps the release row from reading this file.
