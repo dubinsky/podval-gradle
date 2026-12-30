@@ -8,6 +8,13 @@ A finding needs a real consumer call site or real content.
 Drop a theoretical edge case that exists only as a constructed example.
 Drop an intentional compile-only boundary named in `AGENTS.md`.
 
+A finding that depends on how an external library or tool API behaves cites the source of that behavior: the API
+documentation (Javadoc/Scaladoc) or the library source at the version the build uses.
+Without that citation, report it as a question, not a bug.
+
+When a finding depends on a consumer repository, take the repository's location from its git remote or the build that
+includes it, not from a directory name.
+
 A performance defect on a path that consumers actually run is a finding even without a new call site.
 The constructed-example rule still applies to purely hypothetical inputs.
 

@@ -42,6 +42,15 @@ consumers adopted the replacement API.
 Before reviewing, a leftover noted as "still…" in a pull request is finished, or opened as an issue.
 It is not left only in the pull request body.
 
+### External API and consumer repository
+
+Before reviewing, a finding that depends on how an external library or tool API behaves cites the source of that
+behavior: the API documentation (Javadoc/Scaladoc) or the library source at the version the build uses.
+Without that citation, report it as a question, not a bug.
+
+When a finding depends on a consumer repository, take the repository's location from its git remote or the build that
+includes it, not from a directory name.
+
 On Grok Build, run `/review` so a separate review agent reads the diff.
 When `/review` reports bugs, fix those bugs and run `/review` again.
 Repeat until a `/review` reports no bugs or four `/review` runs are done.
