@@ -76,7 +76,6 @@ A library commit does not start a consumer's build.
 That holds on the desktop, in the cloud, and on GitHub.
 Do not dispatch another repository's workflow.
 Follow that library's AGENTS.md for which checked-out consumers to run.
-A design, a plan, a compaction summary, or workspace memory does not replace that file.
 That file names the gate and the consumers.
 `agents/rules/pull-request.md` says when the full CI-covered gate runs.
 A push does not run that walk.
