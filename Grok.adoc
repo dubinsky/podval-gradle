@@ -23,7 +23,6 @@ They stay one physical paragraph, even past column 120.
 The copy a person pastes is `agents/bootstrap-pointer.md`.
 The injected copies are not this file.
 That file and each injected copy have the paragraph as the entire body, and nothing else.
-Those three sentences are the paste, and nothing else.
 
 The injection sites are a rule at https://cursor.com/customize/rules, `~/.grok/rules/account-rules.md`, and Antigravity's
 `~/.gemini/config/plugins/podval-bootstrap/rules/AGENTS.md`.
@@ -118,10 +117,17 @@ The harness does not load a GitHub URL or a file outside the clones.
 Agents Window and cloud agents do not load `.grok/rules`.
 The Terminal UI loads repository `.grok/rules` only for the repository the session started in.
 
-Chat and GitHub start limits are in `agents/bot.md`.
+As of 7 December 2026 the mention is `@Build` on Slack, Linear, and GitHub.
+Some Grok Build doc pages still show `@cursor` (My Machines, pools).
+This manual says `@Build`.
+A GitHub `@Build` comment cannot pass `env=` and therefore cannot name an environment.
+Slack and Teams can: `@Build env=closure`.
+There is no `@bot` on a GitHub issue.
 
-A one-repository cloud session and a private unread repository are in `agents/bootstrap.md`.
-`agents/rules/composite-builds.md` is the includeBuild rule for that session.
+`agents/bootstrap.md` tells a coding agent how to read this public repository when the checkout is absent,
+including a one-repository cloud session, and that a private repository that was not cloned is not readable.
+`agents/rules/composite-builds.md` tells a coding agent that a one-repository cloud session has no siblings,
+so includeBuild does not run and the pins win.
 
 == The prompts
 
@@ -150,11 +156,12 @@ It does not get a per-run brief from the Bot.
 
 The Bot is optional.
 Its procedure is `agents/bot.md`.
-Without the Bot, the person starts agents from the dashboard path above, or from the chat and GitHub starts
-`agents/bot.md` names.
+It starts the agent from chat, names the environment, and opens a docs pull request for a shared rule.
+Without the Bot, the person does those starts from the dashboard, from Slack or Teams with `@Build env=closure`, or
+accepts that a GitHub `@Build` comment cannot name the environment.
 Approving `publish` stays the person either way.
-The release path is `agents/skills/release/SKILL.md`.
-When the Bot started that release, `agents/bot.md` is the watch of the last `publish` run.
+The release path is `agents/skills/release/SKILL.md`, which tells the release agent how a cloud release ends.
+When the Bot started that release, `agents/bot.md` tells the Bot how to watch the last `publish` run.
 A release the Bot did not start is outside that watch.
 
 == Desktop and laptop update
@@ -330,11 +337,16 @@ Do not paste a token into a chat, an issue, or a file.
 
 === What the release does with it
 
-`agents/skills/release/SKILL.md` is the release agent's use of that variable.
+`agents/skills/release/SKILL.md` tells the release agent when to put that variable in front of `gh workflow run`.
 
 === The issues token
 
-Create `PODVAL_GRADLE_ISSUES_TOKEN` as the table above names.
+Create `PODVAL_GRADLE_ISSUES_TOKEN` the same way, with these differences.
+*Resource owner*: the owner of the repository that hosts the reusable workflows.
+*Repository access*: *Only select repositories*, that one repository.
+*Permissions*: *Issues*: *Read and write*.
+Then add it as a repository secret in each caller repository:
+Settings -> Secrets and variables -> Actions -> *New repository secret*, *Name* `PODVAL_GRADLE_ISSUES_TOKEN`.
 The README section "Composite drift reporter" shows the caller that passes it.
 
 == Publish threat model
@@ -350,7 +362,7 @@ Approval hands the secrets to the job in the commit that was approved, and that 
 `prevent_self_review` is off because the only account that can approve is the account that starts the agent.
 The agent does not approve.
 A Central release agent reads the upload run until that run completes, then dispatches `publish`.
-The Bot's watch of that run is `agents/bot.md`.
+`agents/bot.md` tells the Bot how to watch that run until `status` is `completed`.
 Those reads stay unauthenticated because a Bot GitHub connection that is not read-only can approve.
 The approval POST stays forbidden even when `current_user_can_approve` is true.
 Saying the approval line does not approve.
@@ -369,8 +381,8 @@ GitHub loads the caller workflow from the default branch, and that workflow call
 The README section "Pinning the workflows and the action" is the pin shape.
 This manual does not restate it.
 
-The release path is `agents/skills/release/SKILL.md`.
-`agents/rules/composite-builds.md` is the coding agent's dispatch rule.
+`agents/skills/release/SKILL.md` tells the release agent which pin and weekly-job actions it must not take.
+`agents/rules/composite-builds.md` tells a coding agent not to dispatch another repository's workflow.
 
 The continuation row in `agents/bootstrap.md` is gone.
 The poll in the pinned workflow is the POM check.

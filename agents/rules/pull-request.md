@@ -28,7 +28,10 @@ GitHub CI runs the full verification suite once.
 If CI fails, reproduce and debug the failing tests locally, push the fixes, and keep the pull request a draft while CI
 is failing or running.
 
-`agents/review.md` is the implementation review.
+On an implementation, a harness that provides `/review` (Grok Build) runs `/review`.
+On an implementation without `/review` (such as Antigravity), review the diff directly against the checks in
+`agents/review.md`.
+A release does not read `agents/review.md`.
 Mark the pull request ready for review once CI is green and any required verification that CI does not run has passed.
 
 When the pull request resolves a GitHub issue, put a GitHub closing keyword and that issue on its own line in the pull
