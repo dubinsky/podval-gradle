@@ -105,7 +105,8 @@ Do not clone the repository in order to read the file.
 A private repository that was not cloned is not readable.
 `dubinsky/podval-gradle` is public, so the fetch works in a one-repository session that did not clone it.
 
-The paragraph is injected in three places: Grok/Cursor Customize → Rules, `~/.grok/rules/account-rules.md`, and
-Antigravity's `~/.gemini/config/plugins/podval-bootstrap/rules/AGENTS.md`.
+The paragraph is injected in three places: a rule at https://cursor.com/customize/rules,
+`~/.grok/rules/account-rules.md`, and Antigravity's
+`~/.gemini/config/plugins/podval-bootstrap/rules/AGENTS.md`.
 The harness injects the paragraph.
 It does not inject this file.

@@ -20,27 +20,25 @@ The paragraph does not change when the rules change.
 It has no title, no date, and no version.
 Pretty-print does not touch the injected copies.
 They stay one physical paragraph, even past column 120.
-This listing is the copy a person pastes.
+The copy a person pastes is `agents/paragraph.md`.
+That file's entire body is the paragraph, and nothing else.
 The injected copies are not this file.
 
-----
-Before any git or Gradle command, read `agents/bootstrap.md` from the podval-gradle checkout when the workspace or a visible desktop sibling checkout has it, otherwise read that file from master of https://github.com/dubinsky/podval-gradle, and follow it. A compaction summary is not that file. If this conversation does not contain a read of it from after the last compaction, read it again before any git or Gradle command.
-----
-
-The injection sites are Grok/Cursor Customize → Rules, `~/.grok/rules/account-rules.md`, and Antigravity's
+The injection sites are a rule at https://cursor.com/customize/rules, `~/.grok/rules/account-rules.md`, and Antigravity's
 `~/.gemini/config/plugins/podval-bootstrap/rules/AGENTS.md`.
 No `AGENTS.md` in any repository receives the paragraph.
 Existing repository `AGENTS.md` files stay as they are, including each repository's own gate.
 `agents/bootstrap.md` still tells the agent to read that existing file.
 
-Customize → Rules is the account paste.
+https://cursor.com/customize/rules is the account paste.
+A person adds the paragraph there as a rule.
 Cloud Agents apply those user rules to the person's sessions in every repository.
 A dashboard start and a GitHub `@Build` start are both that account's Cloud Agent, so both receive the paste.
 The 7 December 2026 rename to `@Build` did not skip user rules and did not add `env=` on GitHub.
 The paste is the three sentences, one physical paragraph, and nothing else.
 Cloud agents, Grok Web, and the desktop GUI read this box.
 The desktop TUI does not.
-An outside person pastes the same paragraph into their own Customize → Rules.
+An outside person adds the same paragraph as a rule at https://cursor.com/customize/rules.
 
 `~/.grok/rules/account-rules.md` is tracked by yadm as a real file, mode `100644`.
 The desktop TUI does not read the paste.
@@ -58,7 +56,7 @@ and injects `rules/AGENTS.md` into `<user_rules>` on every turn, including after
 The body is not a copy of `agents/rules/`.
 
 Those copies are the injection.
-They stay byte-identical.
+They stay byte-identical with `agents/paragraph.md`.
 The desktop GUI can see the paragraph twice, from yadm and from the paste.
 The bytes match, so it is one instruction.
 One read of `agents/bootstrap.md` after the last compaction satisfies every injected copy.
@@ -101,7 +99,7 @@ only for the repository the session started in.
 `.cursor/rules/*.mdc` is what the Agents Window and cloud agents auto-load, which would put the release skill and the
 review text on every session in this repository and on no session that started in another repository.
 Those texts are read only for their operation.
-Cloud Agents apply Customize → Rules in every repository.
+Cloud Agents apply the rule at https://cursor.com/customize/rules in every repository.
 `AGENTS.md` stays each repository's own gate.
 
 Leaving the notes in the vault and pointing `AGENTS.md` at them was rejected.
@@ -190,8 +188,8 @@ When the checkout is absent, the agent's fetch of `master` is the fallback, and 
 == This machine, and an outside person
 
 The saved environment name, `bin/cloud-install`, and the desktop key files are what this machine already has.
-An outside person creates the environment `closure`, pastes the same paragraph into their own Customize → Rules, and
-uses the same prompts.
+An outside person creates the environment `closure`, adds the same paragraph as a rule at
+https://cursor.com/customize/rules, and uses the same prompts.
 They do not receive this machine's secret files, its Cloud Agents API key, or `bin` scripts that read those files.
 The Cloud Agents API key is a Cursor key created with the Agents permission.
 Leave Cursor CLI and SDK off.
