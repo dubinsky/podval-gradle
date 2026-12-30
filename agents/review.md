@@ -25,10 +25,7 @@ This is a Cloud Agent, Grok Web, or a desktop agent working via pull requests (s
 ### Semantic library change
 
 Before reviewing, when the library change alters the runtime semantics or contract of an existing API without changing
-its signature, check that every consumer call site and wrapper was found, including thin wrappers and forwarding
-overloads.
-Check that callers that relied on the old behavior were migrated.
-Check that consumer tests assert the new behavior directly.
+its signature, check that the semantic-change procedure in `agents/rules/composite-builds.md` was followed.
 A missing wrapper caller is a bug.
 A consumer test that only asserts `!contains` of an old rendered value is a bug.
 
@@ -44,12 +41,8 @@ It is not left only in the pull request body.
 
 ### External API and consumer repository
 
-Before reviewing, a finding that depends on how an external library or tool API behaves cites the source of that
-behavior: the API documentation (Javadoc/Scaladoc) or the library source at the version the build uses.
-Without that citation, report it as a question, not a bug.
-
-When a finding depends on a consumer repository, take the repository's location from its git remote or the build that
-includes it, not from a directory name.
+Before reviewing, apply the external-API citation rule and the consumer-repository location rule in
+`agents/rules/codebase-review.md`.
 
 On Grok Build, run `/review` so a separate review agent reads the diff.
 When `/review` reports bugs, fix those bugs and run `/review` again.
