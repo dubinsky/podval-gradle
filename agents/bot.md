@@ -45,7 +45,6 @@ It uses that live status before offering to push to the pull request, and before
 
 As of 7 December 2026 the mention is `@Build`, on Slack, Linear, and GitHub.
 Some Grok Build doc pages still show `@cursor` (My Machines, pools).
-This file says `@Build`.
 The rename does not add `env=` on GitHub.
 A GitHub `@Build` comment starts a cloud agent and cannot pass `env=`, so it cannot name an environment.
 Slack and Teams can: `@Build env=closure`.

@@ -21,8 +21,9 @@ It has no title, no date, and no version.
 Pretty-print does not touch the injected copies.
 They stay one physical paragraph, even past column 120.
 The copy a person pastes is `agents/bootstrap-pointer.md`.
-That file's entire body is the paragraph, and nothing else.
 The injected copies are not this file.
+That file and each injected copy have the paragraph as the entire body, and nothing else.
+Those three sentences are the paste, and nothing else.
 
 The injection sites are a rule at https://cursor.com/customize/rules, `~/.grok/rules/account-rules.md`, and Antigravity's
 `~/.gemini/config/plugins/podval-bootstrap/rules/AGENTS.md`.
@@ -30,25 +31,21 @@ No `AGENTS.md` in any repository receives the paragraph.
 Existing repository `AGENTS.md` files stay as they are, including each repository's own gate.
 `agents/bootstrap.md` still tells the agent to read that existing file.
 
-https://cursor.com/customize/rules is the account paste.
+The first of those sites is the account paste.
 A person adds the paragraph there as a rule.
 Cloud Agents apply those user rules to the person's sessions in every repository.
 A dashboard start and a GitHub `@Build` start are both that account's Cloud Agent, so both receive the paste.
 The 7 December 2026 rename to `@Build` did not skip user rules.
-The paste is the three sentences, one physical paragraph, and nothing else.
-Cloud agents, Grok Web, and the desktop GUI read this box.
+Cloud agents, Grok Web, and the desktop GUI read the paste.
 The desktop TUI does not.
 
-`~/.grok/rules/account-rules.md` is tracked by yadm as a real file, mode `100644`.
-The desktop TUI does not read the paste.
-It reads this file.
+The two yadm copies are real files, mode `100644`.
+`~/.grok/rules/account-rules.md` is the desktop TUI copy.
 The desktop GUI injects every file in `~/.grok/rules/` and also reads the paste.
-The file's entire body is that same paragraph, and nothing else.
 The historical filename stays so the yadm path does not move.
 
-`~/.gemini/config/plugins/podval-bootstrap/` is Antigravity's global plugin copy, tracked by yadm as two real files,
-mode `100644`: `plugin.json` (the plugin manifest) and `rules/AGENTS.md` (whose entire body is that same paragraph, and
-nothing else).
+`~/.gemini/config/plugins/podval-bootstrap/` is Antigravity's global plugin copy: `plugin.json` (the plugin manifest)
+and `rules/AGENTS.md`.
 Antigravity auto-discovers and enables plugins under `~/.gemini/config/plugins/` across every workspace on the machine
 and injects `rules/AGENTS.md` into `<user_rules>` on every turn, including after compaction.
 
@@ -92,12 +89,11 @@ GNU Stow's symlink layout was rejected for the same reason.
 Cloud agents do not read `~/.grok`.
 
 Committing the rules as `.grok/rules` or `.cursor/rules/*.mdc` inside this repository was rejected.
-Repository `.grok/rules` auto-loads only when the session's repository is this one, only the Terminal UI loads it, and
-only for the repository the session started in.
-`.cursor/rules/*.mdc` is what the Agents Window and cloud agents auto-load, which would put the release skill and the
-review text on every session in this repository and on no session that started in another repository.
+The loading limits in <<platform-limits>> are why a repository rule file does not reach every session.
+`.cursor/rules/*.mdc` auto-load would put the release skill and the review text on every session in this repository
+and on no session that started in another repository.
 Those texts are read only for their operation.
-Cloud Agents apply the rule at https://cursor.com/customize/rules in every repository.
+Cloud Agents apply the account paste in every repository.
 `AGENTS.md` stays each repository's own gate.
 
 Leaving the notes in the vault and pointing `AGENTS.md` at them was rejected.
@@ -113,6 +109,7 @@ Another segment would imply a second component.
 The agent files sit directly under `agents/`.
 This file is `Grok.adoc` at the repository root.
 
+[#platform-limits]
 == Platform limits
 
 Compaction does not keep a fetched file.
@@ -121,18 +118,10 @@ The harness does not load a GitHub URL or a file outside the clones.
 Agents Window and cloud agents do not load `.grok/rules`.
 The Terminal UI loads repository `.grok/rules` only for the repository the session started in.
 
-As of 7 December 2026 the mention is `@Build` on Slack, Linear, and GitHub.
-Some Grok Build doc pages still show `@cursor` (My Machines, pools).
-This manual says `@Build`.
-A GitHub `@Build` comment cannot pass `env=` and therefore cannot name an environment.
-Slack and Teams can: `@Build env=closure`.
-There is no `@bot` on a GitHub issue.
-A GitHub routine cannot be filtered to a word in a comment.
+Chat and GitHub start limits are in `agents/bot.md`.
 
-A one-repository cloud session has no siblings, includeBuild does not run, and the pins win.
-A private repository that was not cloned is not readable.
-`agents/bootstrap.md` is the coding agent's read of those two limits.
-`agents/rules/composite-builds.md` is the includeBuild rule.
+A one-repository cloud session and a private unread repository are in `agents/bootstrap.md`.
+`agents/rules/composite-builds.md` is the includeBuild rule for that session.
 
 == The prompts
 
@@ -161,14 +150,12 @@ It does not get a per-run brief from the Bot.
 
 The Bot is optional.
 Its procedure is `agents/bot.md`.
-It starts the agent from chat, names the environment, and opens a docs pull request for a shared rule.
-Without the Bot, the person does those starts from the dashboard, from Slack or Teams with `@Build env=closure`, or
-accepts that a GitHub `@Build` comment cannot name the environment.
+Without the Bot, the person starts agents from the dashboard path above, or from the chat and GitHub starts
+`agents/bot.md` names.
 Approving `publish` stays the person either way.
 The release path is `agents/skills/release/SKILL.md`.
 When the Bot started that release, `agents/bot.md` is the watch of the last `publish` run.
 A release the Bot did not start is outside that watch.
-GitHub's email to the required reviewer and the Actions page are then the alerts for each gate.
 
 == Desktop and laptop update
 
@@ -182,8 +169,8 @@ When the checkout is absent, the agent's fetch of `master` is the fallback, and 
 == This machine, and an outside person
 
 The saved environment name, `bin/cloud-install`, and the desktop key files are what this machine already has.
-An outside person creates the environment `closure`, adds the same paragraph as a rule at
-https://cursor.com/customize/rules, and uses the same prompts.
+An outside person creates the environment `closure`, adds the same paragraph as a rule in the account paste, and
+uses the same prompts.
 They do not receive this machine's secret files, its Cloud Agents API key, or `bin` scripts that read those files.
 The Cloud Agents API key is a Cursor key created with the Agents permission.
 Leave Cursor CLI and SDK off.
@@ -191,7 +178,6 @@ A Grok API key calls the model API and does not call the Cloud Agents API.
 A key whose text starts with `grok_` cannot set Cloud Agent secrets.
 `.envrc` does not export the Cloud Agents key.
 A desktop script reads that file.
-Plugin consumers stop at the README.
 
 The steps to recreate the environment:
 
@@ -251,7 +237,6 @@ A token that has one copy per resource owner adds `_<OWNER>` after `TOKEN`.
 reusable workflows.
 It is a GitHub Actions secret that a calling workflow reads.
 |Repository permission *Issues: Read and write*, on that one repository.
-*Metadata: Read-only* is added automatically.
 Nothing else.
 |A GitHub Actions secret of each repository whose workflow calls `composite-integration-report.yml`, under
 Settings -> Secrets and variables -> Actions -> Repository secrets.
@@ -261,10 +246,11 @@ Issue writes never use the caller's `GITHUB_TOKEN`.
 |`PODVAL_GRADLE_DISPATCH_TOKEN_<OWNER>`
 |Lets a Cloud Agent dispatch `publish.yaml` during a release.
 |Repository permission *Actions: Read and write*, on each repository of `<OWNER>` that has a `publish.yaml`.
-*Metadata: Read-only* is added automatically.
 Nothing else.
 |A Cloud Agents runtime secret, not a GitHub secret.
 |===
+
+*Metadata: Read-only* is added automatically on each of those tokens.
 
 A fine-grained token has exactly one resource owner, which is one user or one organization.
 The dispatch token therefore has one copy per owner of the repositories you release.
@@ -316,9 +302,7 @@ Do this once for each owner.
   Rotating is repeating these steps and replacing the secret value.
 . *Repository access*: *Only select repositories*.
   Select every repository of that owner that has `.github/workflows/publish.yaml`.
-. *Permissions* -> *Repository permissions*: *Actions*: *Read and write*.
-  Leave every other permission at *No access*.
-  *Metadata*: *Read-only* appears by itself.
+. Set the repository permissions named for this token in the table above.
 . Choose *Generate token* and copy the value.
   GitHub shows it once.
 
@@ -350,12 +334,7 @@ Do not paste a token into a chat, an issue, or a file.
 
 === The issues token
 
-Create `PODVAL_GRADLE_ISSUES_TOKEN` the same way, with these differences.
-*Resource owner*: the owner of the repository that hosts the reusable workflows.
-*Repository access*: *Only select repositories*, that one repository.
-*Permissions*: *Issues*: *Read and write*.
-Then add it as a repository secret in each caller repository:
-Settings -> Secrets and variables -> Actions -> *New repository secret*, *Name* `PODVAL_GRADLE_ISSUES_TOKEN`.
+Create `PODVAL_GRADLE_ISSUES_TOKEN` as the table above names.
 The README section "Composite drift reporter" shows the caller that passes it.
 
 == Publish threat model
@@ -372,11 +351,8 @@ Approval hands the secrets to the job in the commit that was approved, and that 
 The agent does not approve.
 A Central release agent reads the upload run until that run completes, then dispatches `publish`.
 The Bot's watch of that run is `agents/bot.md`.
-Those reads stay unauthenticated GETs of the run and of its jobs.
-The watch sends no token, because a Bot GitHub connection that is not read-only can approve.
-It does not call `pending_deployments`: the approval POST is on that resource.
-The POST stays forbidden even when `current_user_can_approve` is true.
-The watch does not pass a comment to the approval API, does not print the response, and does not read `wait_timer`.
+Those reads stay unauthenticated because a Bot GitHub connection that is not read-only can approve.
+The approval POST stays forbidden even when `current_user_can_approve` is true.
 Saying the approval line does not approve.
 A fork pull request does not receive the secrets.
 A pull request opened as the owner is not a fork.
@@ -394,9 +370,7 @@ The README section "Pinning the workflows and the action" is the pin shape.
 This manual does not restate it.
 
 The release path is `agents/skills/release/SKILL.md`.
-That file is also where the release agent is told not to open pin pull requests, not to search `/agent/repos`,
-and not to dispatch the weekly job.
-`agents/rules/composite-builds.md` is the coding agent's rule against dispatching another repository's workflow.
+`agents/rules/composite-builds.md` is the coding agent's dispatch rule.
 
 The continuation row in `agents/bootstrap.md` is gone.
 The poll in the pinned workflow is the POM check.
