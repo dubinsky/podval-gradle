@@ -20,7 +20,7 @@ The paragraph does not change when the rules change.
 It has no title, no date, and no version.
 Pretty-print does not touch the injected copies.
 They stay one physical paragraph, even past column 120.
-The copy a person pastes is `agents/paragraph.md`.
+The copy a person pastes is `agents/bootstrap-pointer.md`.
 That file's entire body is the paragraph, and nothing else.
 The injected copies are not this file.
 
@@ -56,7 +56,7 @@ and injects `rules/AGENTS.md` into `<user_rules>` on every turn, including after
 The body is not a copy of `agents/rules/`.
 
 Those copies are the injection.
-They stay byte-identical with `agents/paragraph.md`.
+They stay byte-identical with `agents/bootstrap-pointer.md`.
 The desktop GUI can see the paragraph twice, from yadm and from the paste.
 The bytes match, so it is one instruction.
 One read of `agents/bootstrap.md` after the last compaction satisfies every injected copy.
