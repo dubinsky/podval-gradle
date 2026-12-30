@@ -97,8 +97,7 @@ git tag -a vx.y.z -m x.y.z
 ```
 
 On Grok Web or a Cloud Agent, do not create the tag in this step.
-Rebase and squash each land a new SHA.
-A tag on the pull-request commit is not an ancestor of `master`.
+`agents/rules/history.md` is why a tag on the pull-request commit is not the default-branch SHA.
 The GitHub section creates the tag after the release commit is on the default branch.
 
 ## Publish
@@ -210,8 +209,6 @@ Do not write a review section in the pull request.
 A release commit is not an implementation change.
 The implementation-review paragraph does not apply.
 
-`master` is a straight line.
-Merge commits are disabled.
 When the branch has one commit, rebase or squash lands that subject on a new SHA.
 When the branch has more than one commit, the merge is a squash.
 A rebase would put every commit on `master`.
