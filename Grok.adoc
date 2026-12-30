@@ -123,6 +123,7 @@ This manual says `@Build`.
 A GitHub `@Build` comment cannot pass `env=` and therefore cannot name an environment.
 Slack and Teams can: `@Build env=closure`.
 There is no `@bot` on a GitHub issue.
+A GitHub routine cannot be filtered to a word in a comment.
 
 `agents/bootstrap.md` tells a coding agent how to read this public repository when the checkout is absent,
 including a one-repository cloud session, and that a private repository that was not cloned is not readable.
