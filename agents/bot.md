@@ -43,13 +43,6 @@ It does not leave the leftover only in chat.
 Before the Bot assumes a pull request is still open, it re-checks the live status of that pull request.
 It uses that live status before offering to push to the pull request, and before acting on its state.
 
-As of 7 December 2026 the mention is `@Build`, on Slack, Linear, and GitHub.
-Some Grok Build doc pages still show `@cursor` (My Machines, pools).
-The rename does not add `env=` on GitHub.
-A GitHub `@Build` comment starts a cloud agent and cannot pass `env=`, so it cannot name an environment.
-Slack and Teams can: `@Build env=closure`.
-There is no `@bot` on a GitHub issue that starts this Bot.
-
 A Grok Bot routine can wake on issue assignment, or on a comment narrowed to one pull request or to selected users.
 A GitHub routine cannot be filtered to comments that contain a word.
 Do not specify a routine that depends on that filter.
