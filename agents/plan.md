@@ -40,7 +40,4 @@ Follow `agents/review-loop.md`.
 
 The plan report says which parts were reviewed, what changed, and any bugs still open.
 
-If the harness cannot start a separate review agent, do not review the plan yourself.
-Report the plan and say the review did not run.
-
 Then stop.
