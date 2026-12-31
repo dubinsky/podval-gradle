@@ -60,7 +60,8 @@ public final class ConventionsPlugin implements Plugin<Project> {
     project.getPluginManager().withPlugin("scala", unused -> {
       ScalaPluginExtension scala = project.getExtensions().getByType(ScalaPluginExtension.class);
       // convention(absent Provider) replaces an earlier convention, so apply the
-      // property only when it is present. gradleProperty is a configuration-cache input.
+      // property only when it is present. The configuration-time isPresent() check
+      // is the configuration-cache input.
       Provider<String> scalaVersionProperty = project.getProviders().gradleProperty("scalaVersion");
       if (scalaVersionProperty.isPresent()) {
         scala.getScalaVersion().convention(scalaVersionProperty);
