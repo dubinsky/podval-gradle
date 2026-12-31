@@ -620,6 +620,79 @@ final class ConventionsPluginTest extends PluginTestSupport {
   }
 
   @Test
+  void earlierScalaVersionConventionSurvivesWhenPropertyAbsent() throws IOException {
+    writeSettingsWithConventions();
+    writeBuild(
+      """
+      plugins {
+        id 'scala'
+      }
+      scala.scalaVersion.convention('3.7.4')
+      apply plugin: 'org.podval.conventions'
+      tasks.register('assertScalaVersion') {
+        doLast {
+          assert scala.scalaVersion.get() == '3.7.4'
+        }
+      }
+      """
+    );
+    BuildResult result = runner("assertScalaVersion").build();
+    assertEquals(TaskOutcome.SUCCESS, result.task(":assertScalaVersion").getOutcome());
+  }
+
+  @Test
+  void scalaVersionPropertyWinsOverEarlierConvention() throws IOException {
+    writeSettingsWithConventions();
+    Files.writeString(
+      projectDir.resolve("gradle.properties"),
+      "scalaVersion=3.9.0\n",
+      StandardCharsets.UTF_8
+    );
+    writeBuild(
+      """
+      plugins {
+        id 'scala'
+      }
+      scala.scalaVersion.convention('2.13.18')
+      apply plugin: 'org.podval.conventions'
+      tasks.register('assertScalaVersion') {
+        doLast {
+          assert scala.scalaVersion.get() == '3.9.0'
+        }
+      }
+      """
+    );
+    BuildResult result = runner("assertScalaVersion").build();
+    assertEquals(TaskOutcome.SUCCESS, result.task(":assertScalaVersion").getOutcome());
+  }
+
+  @Test
+  void scalaVersionAssignmentWinsOverProperty() throws IOException {
+    writeSettingsWithConventions();
+    Files.writeString(
+      projectDir.resolve("gradle.properties"),
+      "scalaVersion=3.9.0\n",
+      StandardCharsets.UTF_8
+    );
+    writeBuild(
+      """
+      plugins {
+        id 'scala'
+        id 'org.podval.conventions'
+      }
+      scala.scalaVersion = '2.13.18'
+      tasks.register('assertScalaVersion') {
+        doLast {
+          assert scala.scalaVersion.get() == '2.13.18'
+        }
+      }
+      """
+    );
+    BuildResult result = runner("assertScalaVersion").build();
+    assertEquals(TaskOutcome.SUCCESS, result.task(":assertScalaVersion").getOutcome());
+  }
+
+  @Test
   void configurationCacheOnHelp() throws IOException {
     writeSettingsWithConventions();
     writeBuild(
