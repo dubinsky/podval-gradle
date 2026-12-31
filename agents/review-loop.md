@@ -6,6 +6,11 @@ It is not in `agents/rules/`.
 
 The report is the plan report on a Plan run, and the pull request body on an Implement run.
 
+When the loop requires a separate reviewer and the agent cannot start one, the agent stops.
+It asks whoever started it — the person or the Bot, whichever is driving it — to launch a separate reviewer with the plan or the diff.
+It then continues this loop with that reviewer's findings as if it had launched the reviewer itself.
+It does not substitute a self-review for that separate review.
+
 Stop when a review reports no bugs or after four reviews.
 Do not run a fifth review.
 Do not fix the bugs the fourth review reports.
