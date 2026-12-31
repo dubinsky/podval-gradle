@@ -19,7 +19,9 @@
 
 Before filing or reopening an issue, check closed issues with state reason `not_planned` and comments that say the
 behavior is as designed.
-Do not reopen such an issue without new, concrete consumer evidence.
+A not-planned issue may be reopened when there is new evidence: a consumer report, or documented or publicly exposed
+behavior that does not work.
+Do not reopen such an issue merely because the as-designed reasoning was based on known consumers.
 
 A finding qualifies when it breaks behavior that is documented or publicly exposed: README, docs, Scaladoc/Javadoc,
 public API, task or extension properties, supported platforms, or a Gradle contract the code claims to follow.
