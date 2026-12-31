@@ -70,4 +70,5 @@ Do not restate how landing on local `master` works.
 
 A release is not this file.
 The release skill says not to run `/review` for a release commit and not to write a review section in that pull request.
-`agents/bootstrap.md` keeps the release row from reading this file.
+`agents/bootstrap.md` keeps the Plan row and the release row from reading this file.
+A Plan run reads `agents/plan.md` instead.
