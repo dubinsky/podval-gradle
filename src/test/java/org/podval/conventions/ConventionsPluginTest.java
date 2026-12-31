@@ -608,15 +608,15 @@ final class ConventionsPluginTest extends PluginTestSupport {
         id 'scala'
         id 'org.podval.conventions'
       }
+      def version = scala.scalaVersion.get()
       tasks.register('assertScalaVersion') {
         doLast {
-          assert scala.scalaVersion.get() == '3.9.0'
+          assert version == '3.9.0'
         }
       }
       """
     );
-    BuildResult result = runner("assertScalaVersion").build();
-    assertEquals(TaskOutcome.SUCCESS, result.task(":assertScalaVersion").getOutcome());
+    assertScalaVersionConfigurationCacheReuse();
   }
 
   @Test
@@ -636,13 +636,99 @@ final class ConventionsPluginTest extends PluginTestSupport {
       }
       """
     );
-    BuildResult result = runner("assertScalaVersion", "-PscalaVersion=3.9.0").build();
-    assertEquals(TaskOutcome.SUCCESS, result.task(":assertScalaVersion").getOutcome());
-    BuildResult cachedFirst = runner("assertScalaVersion", "-PscalaVersion=3.9.0", "--configuration-cache").build();
-    assertEquals(TaskOutcome.SUCCESS, cachedFirst.task(":assertScalaVersion").getOutcome());
-    BuildResult cachedSecond = runner("assertScalaVersion", "-PscalaVersion=3.9.0", "--configuration-cache").build();
-    assertEquals(TaskOutcome.SUCCESS, cachedSecond.task(":assertScalaVersion").getOutcome());
-    assertTrue(cachedSecond.getOutput().contains("Reusing configuration cache."), cachedSecond.getOutput());
+    assertScalaVersionConfigurationCacheReuse("-PscalaVersion=3.9.0");
+  }
+
+  @Test
+  void conventionsAppliedBeforeScalaUsesProperty() throws IOException {
+    writeSettingsWithConventions();
+    Files.writeString(
+      projectDir.resolve("gradle.properties"),
+      "scalaVersion=3.9.0\n",
+      StandardCharsets.UTF_8
+    );
+    writeBuild(
+      """
+      plugins {
+        id 'org.podval.conventions'
+        id 'scala'
+      }
+      def version = scala.scalaVersion.get()
+      tasks.register('assertScalaVersion') {
+        doLast {
+          assert version == '3.9.0'
+        }
+      }
+      """
+    );
+    assertScalaVersionConfigurationCacheReuse();
+  }
+
+  @Test
+  void earlierScalaVersionConventionSurvivesWhenConventionsAppliedBeforeScala() throws IOException {
+    writeSettingsWithConventions();
+    writeBuild(
+      """
+      pluginManager.withPlugin('scala') {
+        scala.scalaVersion.convention('3.7.4')
+      }
+      apply plugin: 'org.podval.conventions'
+      apply plugin: 'scala'
+      def version = scala.scalaVersion.get()
+      tasks.register('assertScalaVersion') {
+        doLast {
+          assert version == '3.7.4'
+        }
+      }
+      """
+    );
+    assertScalaVersionConfigurationCacheReuse();
+  }
+
+  @Test
+  void configurationCacheInvalidatesWhenScalaVersionPresenceOrValueChanges() throws IOException {
+    writeSettingsWithConventions();
+    writeBuild(
+      """
+      plugins {
+        id 'scala'
+      }
+      scala.scalaVersion.convention('3.7.4')
+      apply plugin: 'org.podval.conventions'
+      def version = scala.scalaVersion.get()
+      tasks.register('printScalaVersion') {
+        doLast {
+          println 'SCALA_VERSION=' + version
+        }
+      }
+      """
+    );
+
+    BuildResult absent = runner("printScalaVersion", "--configuration-cache").build();
+    assertTrue(absent.getOutput().contains("SCALA_VERSION=3.7.4"), absent.getOutput());
+
+    Files.writeString(
+      projectDir.resolve("gradle.properties"),
+      "scalaVersion=3.9.0\n",
+      StandardCharsets.UTF_8
+    );
+    BuildResult set = runner("printScalaVersion", "--configuration-cache").build();
+    assertFalse(set.getOutput().contains("Reusing configuration cache."), set.getOutput());
+    assertTrue(set.getOutput().contains("SCALA_VERSION=3.9.0"), set.getOutput());
+
+    Files.writeString(
+      projectDir.resolve("gradle.properties"),
+      "scalaVersion=2.13.18\n",
+      StandardCharsets.UTF_8
+    );
+    BuildResult changed = runner("printScalaVersion", "--configuration-cache").build();
+    assertFalse(changed.getOutput().contains("Reusing configuration cache."), changed.getOutput());
+    assertTrue(changed.getOutput().contains("SCALA_VERSION=2.13.18"), changed.getOutput());
+
+    Files.deleteIfExists(projectDir.resolve("gradle.properties"));
+    BuildResult cleared = runner("printScalaVersion", "--configuration-cache").build();
+    assertFalse(cleared.getOutput().contains("Reusing configuration cache."), cleared.getOutput());
+    assertTrue(cleared.getOutput().contains("SCALA_VERSION=3.7.4"), cleared.getOutput());
   }
 
   @Test
@@ -718,14 +804,30 @@ final class ConventionsPluginTest extends PluginTestSupport {
     assertScalaVersionConfigurationCacheReuse();
   }
 
-  private void assertScalaVersionConfigurationCacheReuse() {
-    BuildResult result = runner("assertScalaVersion").build();
+  private void assertScalaVersionConfigurationCacheReuse(String... extraArgs) {
+    BuildResult result = runner(scalaVersionArgs(extraArgs)).build();
     assertEquals(TaskOutcome.SUCCESS, result.task(":assertScalaVersion").getOutcome());
-    BuildResult cachedFirst = runner("assertScalaVersion", "--configuration-cache").build();
+    String[] cachedArgs = scalaVersionArgs(extraArgs, "--configuration-cache");
+    BuildResult cachedFirst = runner(cachedArgs).build();
     assertEquals(TaskOutcome.SUCCESS, cachedFirst.task(":assertScalaVersion").getOutcome());
-    BuildResult cachedSecond = runner("assertScalaVersion", "--configuration-cache").build();
+    BuildResult cachedSecond = runner(cachedArgs).build();
     assertEquals(TaskOutcome.SUCCESS, cachedSecond.task(":assertScalaVersion").getOutcome());
     assertTrue(cachedSecond.getOutput().contains("Reusing configuration cache."), cachedSecond.getOutput());
+  }
+
+  private static String[] scalaVersionArgs(String... extraArgs) {
+    String[] args = new String[extraArgs.length + 1];
+    args[0] = "assertScalaVersion";
+    System.arraycopy(extraArgs, 0, args, 1, extraArgs.length);
+    return args;
+  }
+
+  private static String[] scalaVersionArgs(String[] extraArgs, String last) {
+    String[] args = new String[extraArgs.length + 2];
+    args[0] = "assertScalaVersion";
+    System.arraycopy(extraArgs, 0, args, 1, extraArgs.length);
+    args[args.length - 1] = last;
+    return args;
   }
 
   @Test
