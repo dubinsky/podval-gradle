@@ -44,17 +44,9 @@ It is not left only in the pull request body.
 Before reviewing, apply the external-API citation rule and the consumer-repository location rule in
 `agents/rules/codebase-review.md`.
 
+Follow `agents/review-loop.md`.
 On Grok Build, run `/review` so a separate review agent reads the diff.
 When `/review` reports bugs, fix those bugs and run `/review` again.
-Repeat until a `/review` reports no bugs or four `/review` runs are done.
-Do not run `/review` a fifth time.
-Do not fix the bugs the fourth `/review` reports.
-A nit, a style note, or a residual risk is not a bug.
-List it in the pull request body.
-Leave it unfixed.
-Do not run another `/review` because of one.
-When four `/review` runs are done and bugs are still open, state at the top of the pull request body that open bugs
-remain, and list them.
 After the pull request is open, watch it with `/subscribe` and address later review comments and CI on that same agent.
 Opening the pull request does not subscribe by itself.
 On a harness without `/review` or `/subscribe` (such as Antigravity), review the diff directly against the checklist
@@ -70,4 +62,3 @@ Do not restate how landing on local `master` works.
 
 A release is not this file.
 The release skill says not to run `/review` for a release commit and not to write a review section in that pull request.
-`agents/bootstrap.md` keeps the release row from reading this file.
