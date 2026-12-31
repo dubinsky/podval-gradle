@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-31
+
+- Git-only tag. Maven Central remains at 0.6.0.
 - `org.podval.conventions` sets `scala.scalaVersion` from the `scalaVersion` Gradle property only when that property is present, so an earlier convention survives when the property is absent.
 
 ## [0.11.0] - 2026-12-28
