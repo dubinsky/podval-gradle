@@ -54,8 +54,8 @@ An implementation agent does not.
 
 | Prompt the person uses | Also read | Do not read | Stop |
 |---|---|---|---|
-| `Plan <task>.` | `agents/plan.md`, `agents/review-loop.md`, the rules, and the repository `AGENTS.md` | `agents/review.md`, the release skill | As `agents/plan.md` says. Do not implement. |
-| `Implement <task>.` | `agents/review.md`, `agents/review-loop.md` | `agents/plan.md`, the release skill | As `agents/review.md` says. The prompt does not include "and open the pull request". |
+| `Plan <task>.` | `agents/plan.md`, the rules, and the repository `AGENTS.md` | `agents/review.md`, the release skill | As `agents/plan.md` says. Do not implement. |
+| `Implement <task>.` | `agents/review.md` | `agents/plan.md`, the release skill | As `agents/review.md` says. The prompt does not include "and open the pull request". |
 | `Release <repository>'s next version.` | `agents/skills/release/SKILL.md` | `agents/plan.md`, `agents/review.md`, `agents/review-loop.md` | As the skill says. |
 
 ## Checkout

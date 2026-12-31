@@ -4,7 +4,6 @@ This file is not a rule.
 It is not in `agents/rules/`.
 `Plan <task>.` is the whole prompt.
 The person does not paste a review paragraph.
-Do not implement.
 
 Write the plan first.
 Do not report it yet.
@@ -29,9 +28,6 @@ Do not run `/review`.
 Start the review agent with the harness facility that starts a separate agent.
 On Grok Build that facility is a subagent.
 Give that agent the citations those parts rely on, and the documented and public behavior they change.
-Tell it to read the cited documentation or source, and the files that document the behavior those parts change.
-Those reads are the check.
-They are not extra parts of the plan.
 Tell it that it is reviewing a plan, that it does not edit the plan, and that it does not implement.
 It reports bugs, questions, and nits.
 
@@ -41,8 +37,6 @@ A finding that depends on an external API without that citation is a question, n
 
 The author revises the plan for each bug the reviewer reports, then the reviewer runs again.
 Follow `agents/review-loop.md`.
-List each nit in the plan report.
-When four reviews are done and bugs are still open, that statement goes at the top of the plan report.
 
 The plan report says which parts were reviewed, what changed, and any bugs still open.
 
