@@ -6,6 +6,7 @@ import org.gradle.api.plugins.JavaApplication;
 import org.gradle.api.plugins.JavaPlugin;
 import org.gradle.api.plugins.JavaPluginExtension;
 import org.gradle.api.plugins.scala.ScalaPluginExtension;
+import org.gradle.api.provider.Provider;
 import org.gradle.api.tasks.JavaExec;
 import org.gradle.api.tasks.compile.JavaCompile;
 import org.gradle.api.tasks.scala.ScalaCompile;
@@ -29,6 +30,8 @@ import java.util.List;
  * When {@code scala} is applied and {@code podval.formatScala} is true, writes the shared
  * {@code .scalafmt.conf} and applies Spotless. That flag defaults to false and is read in
  * {@code afterEvaluate}.
+ * When {@code scala} is applied, {@code scala.scalaVersion} is conventioned from the
+ * {@code scalaVersion} Gradle property only when that property is present.
  * {@code dependencyUpdates} comes from {@code org.podval.conventions.settings}.
  */
 public final class ConventionsPlugin implements Plugin<Project> {
@@ -56,7 +59,12 @@ public final class ConventionsPlugin implements Plugin<Project> {
 
     project.getPluginManager().withPlugin("scala", unused -> {
       ScalaPluginExtension scala = project.getExtensions().getByType(ScalaPluginExtension.class);
-      scala.getScalaVersion().convention(project.getProviders().gradleProperty("scalaVersion"));
+      // convention(absent Provider) replaces an earlier convention, so apply the
+      // property only when it is present. gradleProperty is a configuration-cache input.
+      Provider<String> scalaVersionProperty = project.getProviders().gradleProperty("scalaVersion");
+      if (scalaVersionProperty.isPresent()) {
+        scala.getScalaVersion().convention(scalaVersionProperty);
+      }
       // zincVersion stays on ScalaBasePlugin.DEFAULT_ZINC_VERSION.
       // ConventionsSettingsPlugin.rejectNewerZinc keeps newer org.scala-sbt:zinc_*
       // candidates out of dependencyUpdates.
