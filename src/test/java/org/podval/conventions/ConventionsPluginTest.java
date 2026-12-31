@@ -620,6 +620,32 @@ final class ConventionsPluginTest extends PluginTestSupport {
   }
 
   @Test
+  void scalaVersionFromProjectProperty() throws IOException {
+    writeSettingsWithConventions();
+    writeBuild(
+      """
+      plugins {
+        id 'scala'
+        id 'org.podval.conventions'
+      }
+      def version = scala.scalaVersion.get()
+      tasks.register('assertScalaVersion') {
+        doLast {
+          assert version == '3.9.0'
+        }
+      }
+      """
+    );
+    BuildResult result = runner("assertScalaVersion", "-PscalaVersion=3.9.0").build();
+    assertEquals(TaskOutcome.SUCCESS, result.task(":assertScalaVersion").getOutcome());
+    BuildResult cachedFirst = runner("assertScalaVersion", "-PscalaVersion=3.9.0", "--configuration-cache").build();
+    assertEquals(TaskOutcome.SUCCESS, cachedFirst.task(":assertScalaVersion").getOutcome());
+    BuildResult cachedSecond = runner("assertScalaVersion", "-PscalaVersion=3.9.0", "--configuration-cache").build();
+    assertEquals(TaskOutcome.SUCCESS, cachedSecond.task(":assertScalaVersion").getOutcome());
+    assertTrue(cachedSecond.getOutput().contains("Reusing configuration cache."), cachedSecond.getOutput());
+  }
+
+  @Test
   void earlierScalaVersionConventionSurvivesWhenPropertyAbsent() throws IOException {
     writeSettingsWithConventions();
     writeBuild(
@@ -629,15 +655,15 @@ final class ConventionsPluginTest extends PluginTestSupport {
       }
       scala.scalaVersion.convention('3.7.4')
       apply plugin: 'org.podval.conventions'
+      def version = scala.scalaVersion.get()
       tasks.register('assertScalaVersion') {
         doLast {
-          assert scala.scalaVersion.get() == '3.7.4'
+          assert version == '3.7.4'
         }
       }
       """
     );
-    BuildResult result = runner("assertScalaVersion").build();
-    assertEquals(TaskOutcome.SUCCESS, result.task(":assertScalaVersion").getOutcome());
+    assertScalaVersionConfigurationCacheReuse();
   }
 
   @Test
@@ -655,15 +681,15 @@ final class ConventionsPluginTest extends PluginTestSupport {
       }
       scala.scalaVersion.convention('2.13.18')
       apply plugin: 'org.podval.conventions'
+      def version = scala.scalaVersion.get()
       tasks.register('assertScalaVersion') {
         doLast {
-          assert scala.scalaVersion.get() == '3.9.0'
+          assert version == '3.9.0'
         }
       }
       """
     );
-    BuildResult result = runner("assertScalaVersion").build();
-    assertEquals(TaskOutcome.SUCCESS, result.task(":assertScalaVersion").getOutcome());
+    assertScalaVersionConfigurationCacheReuse();
   }
 
   @Test
@@ -681,15 +707,25 @@ final class ConventionsPluginTest extends PluginTestSupport {
         id 'org.podval.conventions'
       }
       scala.scalaVersion = '2.13.18'
+      def version = scala.scalaVersion.get()
       tasks.register('assertScalaVersion') {
         doLast {
-          assert scala.scalaVersion.get() == '2.13.18'
+          assert version == '2.13.18'
         }
       }
       """
     );
+    assertScalaVersionConfigurationCacheReuse();
+  }
+
+  private void assertScalaVersionConfigurationCacheReuse() {
     BuildResult result = runner("assertScalaVersion").build();
     assertEquals(TaskOutcome.SUCCESS, result.task(":assertScalaVersion").getOutcome());
+    BuildResult cachedFirst = runner("assertScalaVersion", "--configuration-cache").build();
+    assertEquals(TaskOutcome.SUCCESS, cachedFirst.task(":assertScalaVersion").getOutcome());
+    BuildResult cachedSecond = runner("assertScalaVersion", "--configuration-cache").build();
+    assertEquals(TaskOutcome.SUCCESS, cachedSecond.task(":assertScalaVersion").getOutcome());
+    assertTrue(cachedSecond.getOutput().contains("Reusing configuration cache."), cachedSecond.getOutput());
   }
 
   @Test
