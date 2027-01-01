@@ -11,11 +11,12 @@ It asks whoever started it â€” the person or the Bot, whichever is driving it â€
 It then continues this loop with that reviewer's findings as if it had launched the reviewer itself.
 It does not substitute a self-review for that separate review.
 
-Stop when a review reports no bugs or after four reviews.
-Do not run a fifth review.
-Do not fix the bugs the fourth review reports.
+Stop when a review reports no bugs or when the review limit is reached.
+The review limit is four, or the shorter limit `agents/plan.md` sets.
+Do not run a review past that limit.
+Do not fix the bugs the last allowed review reports.
 A nit, a style note, or a residual risk is not a bug.
 List it in the report.
 Leave it unfixed.
 Do not run another review because of one.
-When four reviews are done and bugs are still open, state that at the top of the report and list them.
+When the limit is reached and bugs are still open, state that at the top of the report and list them.

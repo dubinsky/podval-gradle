@@ -55,3 +55,12 @@ owner.
 
 Do not implement an issue whose owner comment defers it.
 A breaking API change lists the consumer migration it requires.
+
+Group findings by cause, and for each group name the invariant or structural change that would remove the whole class
+(a single source of truth, unrepresentable state, one normalization stage, a round-trip law).
+When a class recurs, prefer a law or property test, and a differential test against a reference implementation if one
+exists, over another per-input example.
+Rejecting unrealistic inputs with one documented rule is a valid fix.
+The same rule stated in more than one place in the docs is a finding; keep one authoritative place and link to it.
+When a pass finds mostly neighbors of recently fixed issues, file one redesign issue per class, listing those findings
+as evidence, instead of one issue per finding.
