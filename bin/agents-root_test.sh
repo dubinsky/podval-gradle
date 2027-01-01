@@ -144,19 +144,9 @@ deep_directory_finds_sibling() {
   make_checkout "$root/xml" "https://github.com/dubinsky/xml.git"
   make_checkout "$gradle" "https://github.com/dubinsky/podval-gradle.git"
   mkdir -p "$nested"
-  set +e
-  (cd -- "$nested" && unset AGENTS_ROOT_SEARCH && "$SCRIPT") >"$WORK/stdout" 2>"$WORK/stderr"
-  RUN_STATUS=$?
-  set -e
-  RUN_STDOUT=$(cat "$WORK/stdout")
-  RUN_STDERR=$(cat "$WORK/stderr")
+  run_root "$nested" "$root"
   expect_status deep_directory_finds_sibling 0
-  if [[ -d /agent/repos/podval-gradle ]]; then
-    [[ "$RUN_STDOUT" == "/agent/repos/podval-gradle" || "$RUN_STDOUT" == "$gradle" ]] \
-      || fail "deep_directory stdout: $RUN_STDOUT"
-  else
-    [[ "$RUN_STDOUT" == "$gradle" ]] || fail "deep_directory stdout: $RUN_STDOUT"
-  fi
+  [[ "$RUN_STDOUT" == "$gradle" ]] || fail "deep_directory stdout: $RUN_STDOUT"
 }
 
 matching_https_origin
