@@ -1,7 +1,7 @@
 # Review loop limits
 
 This file is not a rule.
-It is not in `agents/rules/`.
+It is not always-on.
 `agents/plan.md` and `agents/review.md` point here.
 
 The report is the plan report on a Plan run, and the pull request body on an Implement run.

@@ -15,7 +15,7 @@ Maven coordinates and workflow pins are the README's subject, not this manual's.
 == The paragraph and the injection sites
 
 The harness injects one paragraph.
-It does not inject `agents/bootstrap.md`.
+It does not inject `agents/README.md`.
 The paragraph does not change when the rules change.
 It has no title, no date, and no version.
 Pretty-print does not touch the injected copies.
@@ -28,7 +28,7 @@ The injection sites are a rule at https://cursor.com/customize/rules, `~/.grok/r
 `~/.gemini/config/plugins/podval-bootstrap/rules/AGENTS.md`.
 No `AGENTS.md` in any repository receives the paragraph.
 Existing repository `AGENTS.md` files stay as they are, including each repository's own gate.
-`agents/bootstrap.md` still tells the agent to read that existing file.
+`agents/README.md` still tells the agent to read that existing file.
 
 The first of those sites is the account paste.
 A person adds the paragraph there as a rule.
@@ -49,11 +49,12 @@ Antigravity auto-discovers and enables plugins under `~/.gemini/config/plugins/`
 and injects `rules/AGENTS.md` into `<user_rules>` on every turn, including after compaction.
 
 Those copies are the injection.
-Neither yadm body is a copy of `agents/rules/`.
+Neither yadm body is a copy of `agents/rules.md`.
 They stay byte-identical with `agents/bootstrap-pointer.md`.
 The desktop GUI can see the paragraph twice, from yadm and from the paste.
 The bytes match, so it is one instruction.
-One read of `agents/bootstrap.md` after the last compaction satisfies every injected copy.
+One read of `agents/README.md` after the last compaction satisfies every injected copy.
+Until the person replaces the injected copies, `agents/bootstrap.md` remains a redirect to `agents/README.md`.
 
 The closure is the manifests.
 The Cloud Agents environment of that name is those repositories checked out together.
@@ -125,9 +126,9 @@ Slack and Teams can: `@Build env=closure`.
 There is no `@bot` on a GitHub issue.
 A GitHub routine cannot be filtered to a word in a comment.
 
-`agents/bootstrap.md` tells a coding agent how to read this public repository when the checkout is absent,
+`agents/README.md` tells a coding agent how to read this public repository when the checkout is absent,
 including a one-repository cloud session, and that a private repository that was not cloned is not readable.
-`agents/rules/composite-builds.md` tells a coding agent that a one-repository cloud session has no siblings,
+`agents/composites.md` tells a coding agent that a one-repository cloud session has no siblings,
 so includeBuild does not run and the pins win.
 
 == The prompts
@@ -135,11 +136,11 @@ so includeBuild does not run and the pins win.
 The person types one of these three strings and does not add a stop sentence.
 The person does not add "and open the pull request".
 
-`Plan <task>.` is that row in `agents/bootstrap.md`.
+`Plan <task>.` is that row in `agents/README.md`.
 
-`Implement <task>.` is that row in `agents/bootstrap.md`.
+`Implement <task>.` is that row in `agents/README.md`.
 
-`Release <repository>'s next version.` is that row in `agents/bootstrap.md`.
+`Release <repository>'s next version.` is that row in `agents/README.md`.
 
 == Dashboard path
 
@@ -167,7 +168,7 @@ A release the Bot did not start is outside that watch.
 
 == Desktop and laptop update
 
-The update is `git pull` in the podval-gradle checkout, identified the way `agents/bootstrap.md` identifies it.
+The update is `git pull` in the podval-gradle checkout, identified the way `agents/README.md` identifies it.
 `~/Podval/podval-gradle` is not the required path.
 The next session reads the new file because of the paragraph.
 The body is not copied into yadm and not pasted.
@@ -383,7 +384,7 @@ The README section "Pinning the workflows and the action" is the pin shape.
 This manual does not restate it.
 
 `agents/skills/release/SKILL.md` tells the release agent which pin and weekly-job actions it must not take.
-`agents/rules/composite-builds.md` tells a coding agent not to dispatch another repository's workflow.
+The shared-branch section of `agents/rules.md` tells a coding agent not to dispatch another repository's workflow.
 
-The continuation row in `agents/bootstrap.md` is gone.
+The continuation row in `agents/README.md` is gone.
 The poll in the pinned workflow is the POM check.

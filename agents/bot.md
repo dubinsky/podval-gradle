@@ -9,7 +9,7 @@ A coding agent does not read this file.
 It is not this file, and it is not published.
 
 Start the cloud agent from chat and name the environment `closure`.
-Use the prompts in `agents/bootstrap.md`.
+Use the prompts in `agents/README.md`.
 Do not add a stop sentence.
 Do not append "and open the pull request" to `Implement`.
 Do not tack extra verification commands (such as redundant local `./gradlew check` runs) onto `Implement` prompts.
@@ -23,7 +23,8 @@ When the Bot reuses a planning cloud agent for implementation, it renames that a
 The title then reflects the current phase.
 
 When the Bot starts a codebase review, it uses the usual start path and sends no per-run brief.
-The always-on rule file `agents/rules/codebase-review.md` is the brief.
+The task document `agents/codebase-review.md` is the brief.
+The Bot tells the coding agent to read that file.
 When a pull request is provisional, or it defers cleanup, until a verification check or a live experiment, the Bot
 completes that held-back cleanup in the pull request after the check.
 It re-verifies the pull request.
@@ -144,7 +145,7 @@ When a session states a shared rule that both the desktop and a cloud agent must
 matching file under `agents/` in `dubinsky/podval-gradle`.
 Machine rules do not become pull requests.
 That list is YubiKey, polkit, yadm, IntelliJ, btrfs-only desktop procedure, and Playwright cleanup.
-The filesystem section already in `agents/rules/filesystem.md` is shared and stays shared.
+The filesystem section already in `agents/style.md` is shared and stays shared.
 Do not open a pull request to publish `finished-on-master.md` or any other desktop-only yadm file.
 
 When the Bot has an idea that would change how a future session, release, review, or agent run goes, it opens an
