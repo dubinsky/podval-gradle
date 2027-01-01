@@ -101,13 +101,35 @@ sibling_checkout() {
   [[ "$RUN_STDOUT" == "$gradle" ]] || fail "sibling_checkout stdout: $RUN_STDOUT"
 }
 
-two_matches_fail() {
+first_match_wins() {
   local root="$WORK/two"
   make_checkout "$root/one" "https://github.com/dubinsky/podval-gradle.git"
   make_checkout "$root/two" "git@github.com:dubinsky/podval-gradle.git"
-  run_root "$root"
-  expect_status two_matches_fail 1
-  [[ "$RUN_STDERR" == *"more than one podval-gradle checkout"* ]] || fail "two_matches stderr: $RUN_STDERR"
+  run_root "$root/one" "$root/one:$root/two"
+  expect_status first_match_wins 0
+  [[ "$RUN_STDOUT" == "$root/one" ]] || fail "first_match_wins stdout: $RUN_STDOUT"
+}
+
+deep_directory_finds_sibling() {
+  local root="$WORK/deep"
+  local nested="$root/xml/src/main"
+  local gradle="$root/podval-gradle"
+  make_checkout "$root/xml" "https://github.com/dubinsky/xml.git"
+  make_checkout "$gradle" "https://github.com/dubinsky/podval-gradle.git"
+  mkdir -p "$nested"
+  set +e
+  (cd -- "$nested" && unset AGENTS_ROOT_SEARCH && "$SCRIPT") >"$WORK/stdout" 2>"$WORK/stderr"
+  RUN_STATUS=$?
+  set -e
+  RUN_STDOUT=$(cat "$WORK/stdout")
+  RUN_STDERR=$(cat "$WORK/stderr")
+  expect_status deep_directory_finds_sibling 0
+  if [[ -d /agent/repos/podval-gradle ]]; then
+    [[ "$RUN_STDOUT" == "/agent/repos/podval-gradle" || "$RUN_STDOUT" == "$gradle" ]] \
+      || fail "deep_directory stdout: $RUN_STDOUT"
+  else
+    [[ "$RUN_STDOUT" == "$gradle" ]] || fail "deep_directory stdout: $RUN_STDOUT"
+  fi
 }
 
 matching_https_origin
@@ -117,4 +139,5 @@ renamed_directory
 linked_worktree
 non_matching_origin_is_absent
 sibling_checkout
-two_matches_fail
+first_match_wins
+deep_directory_finds_sibling

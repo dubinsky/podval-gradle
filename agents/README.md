@@ -61,14 +61,12 @@ Run `bin/agents-root`. It prints one line: the absolute path of the podval-gradl
 `https://raw.githubusercontent.com/dubinsky/podval-gradle/master/agents/README.md` when no checkout is found.
 The script reads `origin` with `git remote get-url` and does not fetch, pull, or move a ref.
 A directory that is merely named `podval-gradle` does not count.
-If the script exits non-zero, stop and report its stderr.
-
 When the printed line is a checkout path, read this file and the files it names from that checkout.
 Do not overwrite a dirty checkout or one with unpushed local commits on `master`.
 On the desktop, keeping clean checkouts up to date follows the environments section of `agents/rules.md`.
 The cloud start with staleness threshold 0 has already pulled the default branch.
 
-When the printed line is the raw URL, or when `bin/agents-root` is absent, fetch this file from that URL.
+When the printed line is the raw URL, or when `bin/agents-root` is absent, fetch this file from `https://raw.githubusercontent.com/dubinsky/podval-gradle/master/agents/README.md`.
 The harness does not load that URL, and it does not load a file outside the clones.
 The URL prefix is `https://raw.githubusercontent.com/dubinsky/podval-gradle/master/`.
 The same prefix is how you read a file this file names when the checkout is absent.

@@ -126,8 +126,9 @@ Slack and Teams can: `@Build env=closure`.
 There is no `@bot` on a GitHub issue.
 A GitHub routine cannot be filtered to a word in a comment.
 
-`bin/agents-root` tells a coding agent how to read this public repository when the checkout is absent,
+`agents/README.md` tells a coding agent how to read this public repository when the checkout is absent,
 including a one-repository cloud session, and that a private repository that was not cloned is not readable.
+`bin/agents-root` finds that checkout, or prints the raw `master` URL of `agents/README.md`.
 `agents/composites.md` tells a coding agent that a one-repository cloud session has no siblings,
 so includeBuild does not run and the pins win.
 
