@@ -110,6 +110,15 @@ first_match_wins() {
   [[ "$RUN_STDOUT" == "$root/one" ]] || fail "first_match_wins stdout: $RUN_STDOUT"
 }
 
+subdirectory_prints_toplevel() {
+  local dir="$WORK/subdir/podval-gradle"
+  make_checkout "$dir" "https://github.com/dubinsky/podval-gradle.git"
+  mkdir -p "$dir/bin"
+  run_root "$dir/bin" "$dir/bin"
+  expect_status subdirectory_prints_toplevel 0
+  [[ "$RUN_STDOUT" == "$dir" ]] || fail "subdirectory stdout: $RUN_STDOUT"
+}
+
 deep_directory_finds_sibling() {
   local root="$WORK/deep"
   local nested="$root/xml/src/main"
@@ -140,4 +149,5 @@ linked_worktree
 non_matching_origin_is_absent
 sibling_checkout
 first_match_wins
+subdirectory_prints_toplevel
 deep_directory_finds_sibling

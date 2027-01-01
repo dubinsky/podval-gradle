@@ -36,7 +36,7 @@ checkout_path() {
   url=$(git -C "$dir" remote get-url origin 2>/dev/null || true)
   [[ -n "$url" ]] || return 1
   normalize_origin "$url" || return 1
-  (cd -- "$dir" && pwd)
+  git -C "$dir" rev-parse --show-toplevel
 }
 
 first_in_tree() {
