@@ -1,7 +1,8 @@
 # Composite builds
 
-Read this file before creating or checking out a shared feature branch, and before a Gradle command that includeBuilds a
-sibling.
+Read this file before creating or checking out a shared feature branch, before a Gradle command that includeBuilds a
+sibling, and before implementing a library change that alters the runtime semantics or contract of an existing API
+without changing its signature.
 Always-on shared-branch naming and the ban on dispatching another repository's workflow are in `agents/rules.md`.
 
 Gradle includeBuild substitutes the checkout that is present and ignores the version.

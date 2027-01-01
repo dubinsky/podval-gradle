@@ -8,7 +8,7 @@ The always-on rules are `agents/rules.md`.
 
 A read of this file, or of a file it names, counts only if it happened after the last compaction in this conversation.
 A summary, a memory entry, or a quote from before that compaction does not count.
-Re-read the file before the git or Gradle command that depends on it.
+Re-read this file and every named file the command depends on before that git or Gradle command.
 The injected paragraph names this file, or `agents/bootstrap.md`, which redirects here.
 One read of this file after the last compaction satisfies every injected copy.
 Do not add a hook, a cache, or a pin.
@@ -26,10 +26,15 @@ That is the existing per-repo gate, not a new paragraph.
 No `AGENTS.md` receives the injected paragraph.
 A design, a plan, a compaction summary, or workspace memory does not replace that file.
 
+## Situational files
+
+These files are not always-on.
+
 Read `agents/style.md` before editing Scala, comments, or a test that depends on directory order, inode identity, or
 timestamp granularity.
-Read `agents/composites.md` before creating or checking out a shared feature branch, and before a Gradle command that
-includeBuilds a sibling.
+Read `agents/composites.md` before creating or checking out a shared feature branch, before a Gradle command that
+includeBuilds a sibling, and before implementing a library change that alters the runtime semantics or contract of an
+existing API without changing its signature.
 Read `agents/codebase-review.md` when the task is a codebase review, and when `agents/review.md` or `agents/plan.md`
 says to apply the finding rules.
 

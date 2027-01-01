@@ -95,8 +95,10 @@ Do not stash, reset, merge, or rebase over unpushed work.
 After a pull request merges into `master` (by rebase or squash), delete the finished local feature branch
 (`git branch -d <branch>`, or `git branch -D <branch>` once confirmed landed on `origin/master`), leaving only
 `master` and any still-active unmerged work.
-Always pass `--prune` when fetching (`git fetch --prune`).
-When closing a pull request without merging, pass `--delete-branch` (or delete the remote branch).
+Always pass `--prune` when fetching (`git fetch --prune`) so deleted remote branches (`origin/<branch>`) do not
+linger as stale local remote-tracking refs.
+When closing a pull request without merging, pass `--delete-branch` (or delete the remote branch) so orphaned remote
+branches do not accumulate.
 When the desktop finish rule (`finished-on-master.md`) is injected, it governs landing changes on local `master`.
 Otherwise (including Antigravity desktop sessions working through pull requests), follow the pull-request section.
 
@@ -134,8 +136,9 @@ GitHub CI runs the full verification suite once.
 If CI fails, reproduce and debug locally, push the fixes, and keep the pull request a draft while CI is failing or
 running.
 
-On an implementation, a harness that provides `/review` runs `/review`.
-Without `/review`, review the diff against `agents/review.md`.
+On an implementation, a harness that provides `/review` (Grok Build) runs `/review`.
+On an implementation without `/review` (such as Antigravity), review the diff directly against the checks in
+`agents/review.md`.
 A release does not read `agents/review.md`.
 Mark the pull request ready for review once CI is green and any required verification that CI does not run has passed.
 
