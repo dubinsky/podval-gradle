@@ -37,7 +37,7 @@ A finding that depends on an external API without that citation is a question, n
 
 The author revises the plan for each bug the reviewer reports, then the reviewer runs again.
 Follow `agents/review-loop.md`.
-Plan review of a rule-only prose change stops after two reviews.
+Plan review of a rule-only prose change runs at most two reviews, even when `agents/review-loop.md` allows four.
 Leftover questions stay with the reviewer's judgment.
 
 The plan report says which parts were reviewed, what changed, and any bugs still open.
