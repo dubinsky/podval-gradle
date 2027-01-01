@@ -1,6 +1,10 @@
-## Codebase review
+# Codebase review
 
-### What to look for
+This file is not always-on.
+Read it when the task is a codebase review, and when `agents/review.md` or `agents/plan.md` says to apply the finding
+rules.
+
+## What to look for
 
 - **Abstractions and simplification:** Look for abstractions that make the code shorter, cleaner, and clearer across
   multiple existing sites.
@@ -15,7 +19,7 @@
 - **Tests that give false confidence:** Look for tests that cover only the happy path and miss negative cases, or tests
   that rely on shared mutable state or non-deterministic ordering.
 
-### Filtering and filing
+## Filtering and filing
 
 Before filing or reopening an issue, check closed issues with state reason `not_planned` and comments that say the
 behavior is as designed.

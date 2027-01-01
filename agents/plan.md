@@ -1,7 +1,7 @@
 # Plan review
 
 This file is not a rule.
-It is not in `agents/rules/`.
+It is not always-on.
 `Plan <task>.` is the whole prompt.
 The person does not paste a review paragraph.
 
@@ -32,7 +32,7 @@ Tell it that it is reviewing a plan, that it does not edit the plan, and that it
 It reports bugs, questions, and nits.
 
 It checks those parts against the cited documentation or source (the external-API citation rule in
-`agents/rules/codebase-review.md`) and against the documented and public behavior they change.
+`agents/codebase-review.md`) and against the documented and public behavior they change.
 A finding that depends on an external API without that citation is a question, not a bug.
 
 The author revises the plan for each bug the reviewer reports, then the reviewer runs again.

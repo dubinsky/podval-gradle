@@ -1,7 +1,7 @@
 # Implementation review
 
 This file is not a rule.
-It is not in `agents/rules/`.
+It is not always-on.
 `Implement <task>.` is the whole prompt.
 The person does not paste a review paragraph, and the prompt does not include "and open the pull request".
 
@@ -25,7 +25,7 @@ This is a Cloud Agent, Grok Web, or a desktop agent working via pull requests (s
 ### Semantic library change
 
 Before reviewing, when the library change alters the runtime semantics or contract of an existing API without changing
-its signature, check that the semantic-change procedure in `agents/rules/composite-builds.md` was followed.
+its signature, check that the semantic-change procedure in `agents/composites.md` was followed.
 A missing wrapper caller is a bug.
 A consumer test that only asserts `!contains` of an old rendered value is a bug.
 
@@ -42,7 +42,7 @@ It is not left only in the pull request body.
 ### External API and consumer repository
 
 Before reviewing, apply the external-API citation rule and the consumer-repository location rule in
-`agents/rules/codebase-review.md`.
+`agents/codebase-review.md`.
 
 Follow `agents/review-loop.md`.
 On Grok Build, run `/review` so a separate review agent reads the diff.

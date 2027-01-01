@@ -97,7 +97,7 @@ git tag -a vx.y.z -m x.y.z
 ```
 
 On Grok Web or a Cloud Agent, do not create the tag in this step.
-`agents/rules/history.md` is why a tag on the pull-request commit is not the default-branch SHA.
+The history section of `agents/rules.md` is why a tag on the pull-request commit is not the default-branch SHA.
 The GitHub section creates the tag after the release commit is on the default branch.
 
 ## Publish
