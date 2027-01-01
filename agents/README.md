@@ -42,8 +42,9 @@ says to apply the finding rules.
 
 The person does not add a stop sentence.
 The stop is the file the row names.
-These prompt forms apply to any coding agent.
-Harness-specific commands in the referenced files apply only on that harness.
+These prompt forms apply to any coding agent (Grok Build, Cursor, Antigravity).
+Harness-specific commands inside the referenced files (such as Grok Build's `/review` and `/subscribe`, a Grok Build
+subagent, or `agents/bot.md` for the Grok Bot) apply only on that harness.
 `agents/bot.md` is not in this table.
 The Bot reads it.
 An implementation agent does not.
@@ -71,6 +72,9 @@ Look in this order:
 1. `/agent/repos/podval-gradle`, if that directory's origin matches.
 2. Any other workspace checkout whose origin matches, including a one-repository session whose workspace root is this
    repository, a linked worktree, and a cloud directory Grok Build renamed.
+   Grok Build renames a directory when two selected repositories share a name.
+   It does not rename this one.
+   The origin read still matches.
 3. On the desktop, a sibling checkout reachable from the workspace (for example `../podval-gradle` or
    `../../Podval/podval-gradle`, as declared in `.podval/composites.yml`) whose origin matches.
 4. Otherwise the raw `master` URL below.
