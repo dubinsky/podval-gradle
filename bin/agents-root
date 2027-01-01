@@ -3,6 +3,7 @@
 # git remote get-url reads origin and does not move a ref.
 set -euo pipefail
 unset CDPATH
+unset GIT_DIR GIT_WORK_TREE
 
 RAW_README="https://raw.githubusercontent.com/dubinsky/podval-gradle/master/agents/README.md"
 
@@ -36,7 +37,7 @@ checkout_path() {
   url=$(git -C "$dir" remote get-url origin 2>/dev/null || true)
   [[ -n "$url" ]] || return 1
   normalize_origin "$url" || return 1
-  git -C "$dir" rev-parse --show-toplevel
+  git -C "$dir" rev-parse --show-toplevel 2>/dev/null
 }
 
 first_in_tree() {
@@ -82,6 +83,11 @@ if [[ -n "${AGENTS_ROOT_SEARCH:-}" ]]; then
     fi
   done
   emit "$RAW_README"
+fi
+
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+if path=$(checkout_path "$script_dir"); then
+  emit "$path"
 fi
 
 if path=$(checkout_path /agent/repos/podval-gradle); then

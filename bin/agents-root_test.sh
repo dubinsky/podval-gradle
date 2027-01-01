@@ -110,6 +110,24 @@ first_match_wins() {
   [[ "$RUN_STDOUT" == "$root/one" ]] || fail "first_match_wins stdout: $RUN_STDOUT"
 }
 
+script_checkout_wins_over_cwd() {
+  local owner="$WORK/owner/podval-gradle"
+  local decoy="$WORK/decoy/podval-gradle"
+  local elsewhere="$WORK/elsewhere"
+  make_checkout "$owner" "https://github.com/dubinsky/podval-gradle.git"
+  make_checkout "$decoy" "https://github.com/dubinsky/podval-gradle.git"
+  mkdir -p "$owner/bin" "$elsewhere"
+  cp "$SCRIPT" "$owner/bin/agents-root"
+  chmod +x "$owner/bin/agents-root"
+  set +e
+  (cd -- "$elsewhere" && unset AGENTS_ROOT_SEARCH && "$owner/bin/agents-root") >"$WORK/stdout" 2>"$WORK/stderr"
+  RUN_STATUS=$?
+  set -e
+  RUN_STDOUT=$(cat "$WORK/stdout")
+  expect_status script_checkout_wins_over_cwd 0
+  [[ "$RUN_STDOUT" == "$owner" ]] || fail "script_checkout stdout: $RUN_STDOUT"
+}
+
 subdirectory_prints_toplevel() {
   local dir="$WORK/subdir/podval-gradle"
   make_checkout "$dir" "https://github.com/dubinsky/podval-gradle.git"
@@ -149,5 +167,6 @@ linked_worktree
 non_matching_origin_is_absent
 sibling_checkout
 first_match_wins
+script_checkout_wins_over_cwd
 subdirectory_prints_toplevel
 deep_directory_finds_sibling
