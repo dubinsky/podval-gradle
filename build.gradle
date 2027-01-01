@@ -162,6 +162,15 @@ def scriptTests = [
       'bin/cloud-install',
       '.github/actions/composite-checkout/composites.py'
     ]
+  ],
+  [
+    name: 'testAgentsRoot',
+    description: 'Runs agents-root_test.sh.',
+    command: ['bash', 'bin/agents-root_test.sh'],
+    inputs: [
+      'bin/agents-root',
+      'bin/agents-root_test.sh'
+    ]
   ]
 ]
 def scriptTestTasks = scriptTests.collect { spec ->

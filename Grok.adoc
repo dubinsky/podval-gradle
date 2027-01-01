@@ -128,6 +128,7 @@ A GitHub routine cannot be filtered to a word in a comment.
 
 `agents/README.md` tells a coding agent how to read this public repository when the checkout is absent,
 including a one-repository cloud session, and that a private repository that was not cloned is not readable.
+`bin/agents-root` finds that checkout, or prints the raw `master` URL of `agents/README.md`.
 `agents/composites.md` tells a coding agent that a one-repository cloud session has no siblings,
 so includeBuild does not run and the pins win.
 
@@ -168,7 +169,7 @@ A release the Bot did not start is outside that watch.
 
 == Desktop and laptop update
 
-The update is `git pull` in the podval-gradle checkout, identified the way `agents/README.md` identifies it.
+The update is `git pull` in the podval-gradle checkout, identified by `bin/agents-root`.
 `~/Podval/podval-gradle` is not the required path.
 The next session reads the new file because of the paragraph.
 The body is not copied into yadm and not pasted.

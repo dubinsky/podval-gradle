@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# Print the podval-gradle checkout path, or the raw master URL of agents/README.md.
+# git remote get-url reads origin and does not move a ref.
+set -euo pipefail
+unset CDPATH
+unset GIT_DIR GIT_WORK_TREE
+
+RAW_README="https://raw.githubusercontent.com/dubinsky/podval-gradle/master/agents/README.md"
+
+normalize_origin() {
+  local url="$1"
+  local owner="" name=""
+  url="${url%/}"
+  if [[ "$url" =~ ^git@github\.com:([^/]+)/(.+)$ ]]; then
+    owner="${BASH_REMATCH[1]}"
+    name="${BASH_REMATCH[2]}"
+  elif [[ "$url" =~ ^ssh://git@github\.com/([^/]+)/(.+)$ ]]; then
+    owner="${BASH_REMATCH[1]}"
+    name="${BASH_REMATCH[2]}"
+  elif [[ "$url" =~ ^https://([^/@]+@)?github\.com/([^/]+)/(.+)$ ]]; then
+    owner="${BASH_REMATCH[2]}"
+    name="${BASH_REMATCH[3]}"
+  else
+    return 1
+  fi
+  name="${name%.git}"
+  if [[ "$owner" == "dubinsky" && "$name" == "podval-gradle" ]]; then
+    return 0
+  fi
+  return 1
+}
+
+checkout_path() {
+  local dir="$1"
+  local url=""
+  [[ -d "$dir" ]] || return 1
+  url=$(git -C "$dir" remote get-url origin 2>/dev/null || true)
+  [[ -n "$url" ]] || return 1
+  normalize_origin "$url" || return 1
+  git -C "$dir" rev-parse --show-toplevel 2>/dev/null
+}
+
+first_in_tree() {
+  local root="$1"
+  local child path=""
+  [[ -d "$root" ]] || return 1
+  if path=$(checkout_path "$root"); then
+    printf '%s\n' "$path"
+    return 0
+  fi
+  for child in "$root"/*; do
+    [[ -d "$child" ]] || continue
+    if path=$(checkout_path "$child"); then
+      printf '%s\n' "$path"
+      return 0
+    fi
+  done
+  for child in "$root"/*; do
+    [[ -d "$child" ]] || continue
+    local grandchild
+    for grandchild in "$child"/*; do
+      [[ -d "$grandchild" ]] || continue
+      if path=$(checkout_path "$grandchild"); then
+        printf '%s\n' "$path"
+        return 0
+      fi
+    done
+  done
+  return 1
+}
+
+emit() {
+  printf '%s\n' "$1"
+  exit 0
+}
+
+if [[ -n "${AGENTS_ROOT_SEARCH:-}" ]]; then
+  IFS=':' read -r -a roots <<< "$AGENTS_ROOT_SEARCH"
+  for root in "${roots[@]}"; do
+    [[ -n "$root" ]] || continue
+    if path=$(first_in_tree "$root"); then
+      emit "$path"
+    fi
+  done
+  emit "$RAW_README"
+fi
+
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+if path=$(checkout_path "$script_dir"); then
+  emit "$path"
+fi
+
+if path=$(checkout_path /agent/repos/podval-gradle); then
+  emit "$path"
+fi
+
+dir=$PWD
+while [[ -n "$dir" && "$dir" != "/" ]]; do
+  if path=$(first_in_tree "$dir"); then
+    emit "$path"
+  fi
+  dir=$(cd -- "$dir/.." && pwd)
+done
+
+if [[ -d /agent/repos ]] && path=$(first_in_tree /agent/repos); then
+  emit "$path"
+fi
+
+emit "$RAW_README"
