@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+# Print the podval-gradle checkout path, or the raw master URL of agents/README.md.
+# git remote get-url reads origin and does not move a ref.
+set -euo pipefail
+unset CDPATH
+
+RAW_README="https://raw.githubusercontent.com/dubinsky/podval-gradle/master/agents/README.md"
+
+normalize_origin() {
+  local url="$1"
+  local owner="" name=""
+  url="${url%/}"
+  if [[ "$url" =~ ^git@github\.com:([^/]+)/(.+)$ ]]; then
+    owner="${BASH_REMATCH[1]}"
+    name="${BASH_REMATCH[2]}"
+  elif [[ "$url" =~ ^ssh://git@github\.com/([^/]+)/(.+)$ ]]; then
+    owner="${BASH_REMATCH[1]}"
+    name="${BASH_REMATCH[2]}"
+  elif [[ "$url" =~ ^https://([^/@]+@)?github\.com/([^/]+)/(.+)$ ]]; then
+    owner="${BASH_REMATCH[2]}"
+    name="${BASH_REMATCH[3]}"
+  else
+    return 1
+  fi
+  name="${name%.git}"
+  if [[ "$owner" == "dubinsky" && "$name" == "podval-gradle" ]]; then
+    return 0
+  fi
+  return 1
+}
+
+checkout_path() {
+  local dir="$1"
+  local url=""
+  [[ -d "$dir" ]] || return 1
+  url=$(git -C "$dir" remote get-url origin 2>/dev/null || true)
+  [[ -n "$url" ]] || return 1
+  normalize_origin "$url" || return 1
+  (cd -- "$dir" && pwd)
+}
+
+declare -A SEEN=()
+MATCHES=()
+
+consider() {
+  local dir="$1"
+  local path=""
+  path=$(checkout_path "$dir") || return 0
+  [[ -n "${SEEN[$path]+x}" ]] && return 0
+  SEEN["$path"]=1
+  MATCHES+=("$path")
+}
+
+consider_children() {
+  local root="$1"
+  local child
+  [[ -d "$root" ]] || return 0
+  for child in "$root"/*; do
+    [[ -d "$child" ]] || continue
+    consider "$child"
+  done
+}
+
+consider_tree() {
+  local root="$1"
+  local child
+  [[ -d "$root" ]] || return 0
+  consider "$root"
+  consider_children "$root"
+  for child in "$root"/*; do
+    [[ -d "$child" ]] || continue
+    consider_children "$child"
+  done
+}
+
+if [[ -n "${AGENTS_ROOT_SEARCH:-}" ]]; then
+  IFS=':' read -r -a roots <<< "$AGENTS_ROOT_SEARCH"
+  for root in "${roots[@]}"; do
+    [[ -n "$root" ]] || continue
+    consider_tree "$root"
+  done
+else
+  if path=$(checkout_path /agent/repos/podval-gradle); then
+    printf '%s\n' "$path"
+    exit 0
+  fi
+  consider_tree "$PWD"
+  parent=$(cd -- "$PWD/.." && pwd)
+  consider_tree "$parent"
+  grandparent=$(cd -- "$PWD/../.." && pwd)
+  consider_tree "$grandparent"
+  if [[ -d /agent/repos ]]; then
+    consider_tree /agent/repos
+  fi
+fi
+
+if [[ ${#MATCHES[@]} -eq 1 ]]; then
+  printf '%s\n' "${MATCHES[0]}"
+  exit 0
+fi
+if [[ ${#MATCHES[@]} -gt 1 ]]; then
+  echo "agents-root: more than one podval-gradle checkout:" >&2
+  printf '%s\n' "${MATCHES[@]}" >&2
+  exit 1
+fi
+
+printf '%s\n' "$RAW_README"

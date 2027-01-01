@@ -57,41 +57,25 @@ An implementation agent does not.
 
 ## Checkout
 
-Identify the checkout the same way for this file and for every file this file names.
-"The workspace has it" means a checkout whose `origin` URL is `github.com/dubinsky/podval-gradle`, either
-`git@github.com:dubinsky/podval-gradle.git` or `https://github.com/dubinsky/podval-gradle.git`, with or without the
-`.git` suffix.
+Run `bin/agents-root`. It prints one line: the absolute path of the podval-gradle checkout, or
+`https://raw.githubusercontent.com/dubinsky/podval-gradle/master/agents/README.md` when no checkout is found.
+The script reads `origin` with `git remote get-url` and does not fetch, pull, or move a ref.
 A directory that is merely named `podval-gradle` does not count.
-Read that URL with `git -C <checkout> remote get-url origin`.
-That command retrieves the URL and does not move a ref.
-Do not fetch, pull, or move a ref in order to identify the checkout.
-If `origin` cannot be read, the checkout does not count.
+If the script exits non-zero, stop and report its stderr.
 
-Look in this order:
-
-1. `/agent/repos/podval-gradle`, if that directory's origin matches.
-2. Any other workspace checkout whose origin matches, including a one-repository session whose workspace root is this
-   repository, a linked worktree, and a cloud directory Grok Build renamed.
-   Grok Build renames a directory when two selected repositories share a name.
-   It does not rename this one.
-   The origin read still matches.
-3. On the desktop, a sibling checkout reachable from the workspace (for example `../podval-gradle` or
-   `../../Podval/podval-gradle`, as declared in `.podval/composites.yml`) whose origin matches.
-4. Otherwise the raw `master` URL below.
-
-When that checkout is present, read the file from it.
+When the printed line is a checkout path, read this file and the files it names from that checkout.
 Do not overwrite a dirty checkout or one with unpushed local commits on `master`.
 On the desktop, keeping clean checkouts up to date follows the environments section of `agents/rules.md`.
 The cloud start with staleness threshold 0 has already pulled the default branch.
 
-When the checkout is absent, fetch the file.
+When the printed line is the raw URL, or when `bin/agents-root` is absent, fetch this file from that URL.
 The harness does not load that URL, and it does not load a file outside the clones.
 The URL prefix is `https://raw.githubusercontent.com/dubinsky/podval-gradle/master/`.
-This file is `https://raw.githubusercontent.com/dubinsky/podval-gradle/master/agents/README.md`.
 The same prefix is how you read a file this file names when the checkout is absent.
 Do not clone the repository in order to read the file.
 A private repository that was not cloned is not readable.
 `dubinsky/podval-gradle` is public, so the fetch works in a one-repository session that did not clone it.
+If a fetch of this file from raw `master` returns 404, stop and say the file is not on `master` yet.
 
 The harness injects the paragraph.
 It does not inject this file.
